@@ -376,8 +376,14 @@
 .portfolio-teacher-profile small{margin-top:3px;color:#47635d}
 @media print{.portfolio-profile-heading,.portfolio-teacher-profile{break-inside:avoid}}
 
-.task5-target-table th,.task5-target-table td{vertical-align:top}
-.task5-target-mark{display:grid;gap:3px;min-width:9rem;padding:7px 9px;border-radius:6px;color:#193447}
+.task5-target-list,.task5-target-subjects{padding:0;list-style:none}
+.task5-target-list{display:grid;gap:8px;margin:8px 0 16px}
+.task5-target-row{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,3fr);gap:10px;padding:10px;border:1px solid #d5e4e0;border-radius:9px;background:#fff}
+.task5-target-student{display:grid;align-content:start;gap:4px;overflow-wrap:anywhere}
+.task5-target-student small{color:#466269}
+.task5-target-subjects{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,7.75rem),1fr));gap:6px;margin:0}
+.task5-target-mark{display:grid;align-content:start;gap:3px;min-width:0;padding:7px 8px;border-radius:6px;line-height:1.3;font-size:.88rem;overflow-wrap:anywhere}
+@media(max-width:640px){.task5-target-row{grid-template-columns:minmax(0,1fr);gap:6px}}
 .task5-target-mark.critical{background:#f8dadf;color:#761326}
 .task5-target-mark.red{background:#ffe6dd;color:#82331f}
 .task5-target-mark.yellow{background:#fff1c7;color:#694900}

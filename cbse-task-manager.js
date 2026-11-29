@@ -1694,26 +1694,20 @@ function task5PerformanceTargets(rows){
   group.append(el('summary','Class '+classId+' · '+students.length+' students'));
   section.append(group);
   if(!students.length){group.append(el('p','No matching performance targets.'));continue;}
-  const wrap=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals task5-target-table');
-  wrap.tabIndex=0;wrap.setAttribute('aria-label','Class '+classId+' performance targets');
-  const header=table.createTHead().insertRow(),body=table.createTBody();
-  const max=Math.max(...students.map(student=>student.subjects.length));
-  for(const name of ['Name','Class / section','Target subjects',...Array.from({length:max},(_,index)=>'Subject '+(index+1))]){
-   const th=el('th',name);th.scope='col';header.append(th);
-  }
+  const list=el('ul',undefined,'task5-target-list');
   for(const student of students){
-   const row=body.insertRow(),name=el('th',student.name);name.scope='row';row.append(name);
-   row.insertCell().textContent=student.section;
-   row.insertCell().append(el('strong',String(student.subjects.length)));
-   for(let index=0;index<max;index++){
-    const cell=row.insertCell(),subject=student.subjects[index];
-    if(!subject){cell.textContent='—';continue;}
-    const marks=el('div',undefined,'task5-target-mark '+subject.band);
+   const row=el('li',undefined,'task5-target-row'),identity=el('div',undefined,'task5-target-student');
+   const total=student.subjects.length;
+   identity.append(el('strong',student.name),el('small',student.section+' · '+total+' target '+(total===1?'subject':'subjects')));
+   const subjects=el('ul',undefined,'task5-target-subjects');
+   for(const subject of student.subjects){
+    const marks=el('li',undefined,'task5-target-mark '+subject.band);
     marks.append(el('strong',subject.subject),el('span',subject.score+'/'+subject.maximum+' · '+labels[subject.band]));
-    cell.append(marks);
+    subjects.append(marks);
    }
+   row.append(identity,subjects);list.append(row);
   }
-  wrap.append(table);group.append(wrap);
+  group.append(list);
  }
  return section;
 }
