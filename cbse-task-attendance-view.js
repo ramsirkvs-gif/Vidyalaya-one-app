@@ -83,9 +83,10 @@ function evidencePicker(editor,enabled){
   finally{preparing=false;}
  };
  controls.append(pickerButton('Choose files',choose),pickerButton('Take photo',camera));
- editor.append(el('strong','Optional evidence'),controls,choose,camera,list,status,
-  el('p',enabled?'Signed parent acknowledgements, parent letters, meeting records or home-visit photos. PDF, JPEG or PNG, up to five files and 2.5 MB total.':
-   'Evidence upload opens when the Principal sets the Drive folder.'));
+ editor.append(el('strong','Upload signed parent acknowledgement'),
+  el('p',enabled?'Signed parent acknowledgements, parent letters, meeting records or home-visit photos. PDF, JPEG or PNG. Up to five files and 2.5 MB total.':
+   'Evidence upload opens when the Principal sets the Drive folder.'),
+  controls,choose,camera,list,status);
  return {files,isPreparing:()=>preparing};
 }
 
