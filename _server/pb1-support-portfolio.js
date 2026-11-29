@@ -52,7 +52,7 @@ export function portfolioCases(report,teacherIds){
  });
 }
 
-export function portfolioView(cases,mission,actions,teacherIds,draft,directory={},advisories={}){
+export function portfolioView(cases,mission,actions,teacherIds,draft,directory={},advisories={},staffView=false){
  const teachers=new Map(),students=new Map(),people=studentIndex(draft),mcqIndex=mcqAttendanceIndex(mission);
  for(const {row,paper,key,canRecordIssues,canRecordPlan} of cases){
   if(!students.has(row.key)){
@@ -69,7 +69,7 @@ export function portfolioView(cases,mission,actions,teacherIds,draft,directory={
   }
   const records=Object.values(mission.records||{}).filter(record=>record.studentKey===row.key&&
    (!record.subjectId||record.subjectId===paper.subjectId)&&
-   (!teacherIds||record.visibility==='general'||teacherIds.has(record.authorId)));
+   (record.visibility==='general'||!staffView&&(!teacherIds||teacherIds.has(record.authorId))));
   const evidence=records.map(record=>({date:record.date,source:RECORD_KINDS[record.kind]||'Portal record',detail:[record.notes,record.outcome].filter(Boolean).join(' · ')}));
   const remedial=studentRemedialParticipation(mission,row.key,[paper.subjectId]);
   for(const session of remedial)
@@ -85,7 +85,7 @@ export function portfolioView(cases,mission,actions,teacherIds,draft,directory={
   assessments.push({date:paper.date,name:'PB-1',score:row.current.score,maximum:row.current.maximum,pb1:true});
   assessments.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
   for(const task of Object.values(mission.tasks||{})){
-   if(task.studentKey!==row.key||task.status!=='done'||teacherIds&&!teacherIds.has(task.staffId))continue;
+   if(task.studentKey!==row.key||task.status!=='done'||staffView&&task.visibility!=='general'||teacherIds&&!teacherIds.has(task.staffId))continue;
    evidence.push({date:task.due,source:'Completed Mission task',detail:[task.title,task.outcome].filter(Boolean).join(' · ')});
   }
   evidence.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));

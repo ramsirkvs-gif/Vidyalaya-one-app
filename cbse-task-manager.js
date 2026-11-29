@@ -1000,15 +1000,17 @@ function principalReportEditor(parent,card,id,t,c){
 }
 function teacherTaskHeading(task,tag='h2',urgentText='Most urgent task · Handle with care'){const heading=el(tag,undefined,'task-title-heading');if(task.priority===TASK_PRIORITIES[0]){heading.classList.add('task-urgent-heading');const icon=el('span','🚨','task-alarm-icon');icon.setAttribute('aria-hidden','true');heading.append(icon,el('span',urgentText,'task-importance-label'),el('span',task.title,'task-heading-title'));}else heading.textContent=task.title;return heading;}
 async function openNamedPB1Results(exam,remedial=false){
- const read=()=>request({action:'task-read',operation:'pb1-named',exam,remedial});
+ return withStaffViewing(()=>request({action:'task-read',operation:'pb1-named',exam,remedial}),'Show student names','Show names');
+}
+async function withStaffViewing(read,title,continueLabel){
  try{return await read();}catch(error){if(!error.curtainRequired)throw error;}
  return new Promise(resolve=>{
-  const dialog=el('dialog',undefined,'task-start-dialog'),heading=el('h2','Show student names');
+  const dialog=el('dialog',undefined,'task-start-dialog'),heading=el('h2',title);
   heading.id='pb1-viewing-title';dialog.setAttribute('aria-labelledby',heading.id);
   const login=el('form'),password=field(login,'Staff viewing password','pb1-viewing-password','password');
   password.required=true;password.autocomplete='off';
   const error=el('p',undefined,'task-error');error.setAttribute('role','alert');
-  const submit=el('button','Show names'),cancel=el('button','Cancel');cancel.type='button';cancel.onclick=()=>dialog.close();
+  const submit=el('button',continueLabel),cancel=el('button','Cancel');cancel.type='button';cancel.onclick=()=>dialog.close();
   login.append(submit,cancel,error);dialog.append(heading,login);
   let result;
   login.onsubmit=async event=>{
@@ -1735,10 +1737,16 @@ async function openSupportPortfolio(teacherMode=false){
  const card=el('section',undefined,'task-card'),title=el('h2','Task 5 — '+PB1_CONFERENCE_TITLE);
  card.append(title,el('p',PB1_CONFERENCE_DATES));
  host.replaceChildren(button('Back to task list',back),card);
- const read=(staffId,pin)=>request(asPrincipal?{action:'task-principal',operation:'portfolio-read'}:
-  {action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-read',staffId,pin},asPrincipal);
+ const read=()=>request(asPrincipal?{action:'task-principal',operation:'portfolio-read'}:
+  {action:'task-read',operation:'portfolio-staff-read'},asPrincipal);
+ function assignedTeacher(update,teachers,name){
+  const select=field(update,'Select your name',name,'select');
+  options(select,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])],teachers.length===1?teachers[0].id:'');
+  select.required=true;
+  return select;
+ }
  const content=el('div');
- function render(data,staffId='',view={}){
+ function render(data,view={}){
   const photos=new Map(data.students.filter(student=>student.photo).map(student=>[student.key,student.photo]));
   content.replaceChildren(task5PerformanceTargets(data.performanceTargets||[],photos,openTargetPortfolio));
   content.append(el('h3','Teacher and class portfolios'));
@@ -1767,8 +1775,13 @@ async function openSupportPortfolio(teacherMode=false){
   const matchesTeacher=item=>!teacher.value||item.teacherKeys?.includes(teacher.value);
   const matchesSubject=(student,item)=>matchesTeacher(item)&&(!subjects.value||subjectLabel(student,item)===subjects.value);
   const list=el('ul',undefined,'portfolio-student-list'),count=el('p',undefined,'portfolio-student-count'),detail=el('div');
-  detail.tabIndex=-1;
+  detail.tabIndex=-1;detail.dataset.task5StudentDetail='true';
   content.append(classPicker,filters,count,list,detail);
+  function detailAfterSave(){
+   const refreshed=content.querySelector('[data-task5-student-detail]');
+   refreshed?.focus({preventScroll:true});
+   refreshed?.scrollIntoView({block:'start'});
+  }
   function openTargetPortfolio(target){
    if(!data.students.some(student=>student.key===target.key)||!discard())return;
    activeClass=target.classId;
@@ -1791,7 +1804,7 @@ async function openSupportPortfolio(teacherMode=false){
     label+' · '+(attendance[index]==null?'No figure in the import':attendance[index]+'%')).join(' | ')
     :'Attendance figures awaiting Task 6 import';
    detail.append(el('p','Cumulative attendance · '+attendanceSummary));
-   if(asPrincipal||student.issues?.length||staffId&&student.canRecordIssues&&!allSubjects){
+   if(asPrincipal||student.issues?.length||student.commentTeachers?.length&&!allSubjects){
     const issues=el('section',undefined,'task-card');
     issues.append(el('h4','Class teacher / Co-class teacher comments'));
     for(const entry of student.issues||[]){
@@ -1807,8 +1820,10 @@ async function openSupportPortfolio(teacherMode=false){
       if(!student.issues?.some(entry=>entry[key]))issues.append(el('p',label+' · Pending'));
      }
     }
-    if(staffId&&student.canRecordIssues&&!allSubjects){
-     const update=form(),entryId=crypto.randomUUID();
+    if(!asPrincipal&&student.commentTeachers?.length&&!allSubjects){
+     const editor=el('details'),update=form(),entryId=crypto.randomUUID();
+     editor.append(el('summary','Add class teacher comments'),update);
+     const reporter=assignedTeacher(update,student.commentTeachers,'portfolio-issue-teacher');
      const notes=field(update,'Brief issues about the student','portfolio-issues','textarea');
      notes.maxLength=1500;
      const attendance=field(update,'Attendance monitoring','portfolio-attendance-monitoring','textarea');
@@ -1821,13 +1836,15 @@ async function openSupportPortfolio(teacherMode=false){
       event.preventDefault();
       const secret=pin.value;pin.value='';
       run(async()=>{
-       const saved=await request({action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-save',staffId,pin:secret,
+       await request({action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-save',staffId:reporter.value,pin:secret,
         kind:'issues',caseKey:student.issueKey,entryId,issues:notes.value,attendanceMonitoring:attendance.value,primeMentorship:mentorship.value});
-       render(saved,staffId,{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value,teacher:teacher.value});
+       update.dataset.portalDirty='false';
+       render(await read(),{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value,teacher:teacher.value});
+       detailAfterSave();
        message('Class teacher comments saved.');
       });
      };
-     issues.append(update);
+     issues.append(editor);
     }
     detail.append(issues);
    }
@@ -1899,10 +1916,10 @@ async function openSupportPortfolio(teacherMode=false){
       if(!item.actions.some(entry=>entry[key]))section.append(el('p',label+' · Pending'));
      }
     }
-    if(staffId&&item.canRecordPlan){
+    if(!asPrincipal&&item.commentTeachers?.length&&!allSubjects){
      const editor=el('details'),update=form(),entryId=crypto.randomUUID();
-     editor.open=true;
-     editor.append(el('summary','Subject teacher comments and action plan'),update);
+     editor.append(el('summary','Add subject teacher comments and action plan'),update);
+     const reporter=assignedTeacher(update,item.commentTeachers,'portfolio-subject-teacher');
      const causes=field(update,'Causes of the current PB-1 performance','portfolio-causes','textarea');
      const taken=field(update,'Action taken','portfolio-taken','textarea');
      const plan=field(update,'Mission Perfect 100 action plan till PB-2','portfolio-plan','textarea');
@@ -1919,9 +1936,11 @@ async function openSupportPortfolio(teacherMode=false){
       event.preventDefault();
       const secret=pin.value;pin.value='';
       run(async()=>{
-       const saved=await request({action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-save',staffId,pin:secret,
+       await request({action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-save',staffId:reporter.value,pin:secret,
         caseKey:item.key,entryId,causes:causes.value,taken:taken.value,plan:plan.value,progress:progress.value,review:review.value,remedialReport:remedialReport.value,mcqReport:mcqReport.value});
-       render(saved,staffId,{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value,teacher:teacher.value});
+       update.dataset.portalDirty='false';
+       render(await read(),{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value,teacher:teacher.value});
+       detailAfterSave();
        message('Portfolio update saved.');
       });
      };
@@ -2069,23 +2088,15 @@ async function openSupportPortfolio(teacherMode=false){
   card.append(source,state,controls,task5Overview(data.overview),content);
   drawPublication();render(data);return;
  }
- const {teachers,published,overview}=await request({action:'task-read',operation:'portfolio-directory'});
+ const {published,overview}=await request({action:'task-read',operation:'portfolio-directory'});
  if(!published){card.append(el('p','Task 5 is awaiting publication.'));return;}
- card.append(task5Overview(overview),el('p','Sign in with your PIN and select a student. Subject teachers can enter causes, action taken and plans till PB-2. Class teachers and co-class teachers can record attendance monitoring and Prime Mentorship.'));
- const login=form(),person=field(login,'Select your name','portfolio-teacher','select'),
-  pin=field(login,'Personal PIN','portfolio-pin','password');
- options(person,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])]);
- person.required=pin.required=true;pin.autocomplete='off';pin.inputMode='numeric';
- login.append(el('button','Open assigned portfolios'));
- login.onsubmit=event=>{
-  event.preventDefault();
-  if(content.querySelector('[data-portal-dirty=true]')&&!confirm('Discard the unsaved portfolio update?'))return;
-  const secret=pin.value,id=person.value;
-  pin.value='';
-  content.replaceChildren();
-  run(async()=>{const data=await read(id,secret);login.dataset.portalDirty='false';render(data,id);});
- };
- card.append(login,content);
+ card.append(task5Overview(overview),el('p','Browse the student portfolios below. Assigned teachers use their PIN to save comments and reports.'),content);
+ const data=await withStaffViewing(read,'Open Task 5 staff portfolios','Open portfolios');
+ if(data)render(data);
+ else content.append(button('Open staff portfolios',async()=>{
+  const refreshed=await withStaffViewing(read,'Open Task 5 staff portfolios','Open portfolios');
+  if(refreshed)render(refreshed);
+ }));
 }
 
 function drawStaff(){

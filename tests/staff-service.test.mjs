@@ -746,3 +746,37 @@ test('closed Task 2 stays hidden from staff even with a saved publication',async
  await assert.rejects(f.service('task-principal',{operation:'monitoring-publish'},'principal'),/closed to staff/);
  assert.deepEqual(f.data.cbse.taskMonitoring.published,published);
 });
+
+test('published Task 5 staff browsing requires staff viewing access and PIN saves stay role-scoped',async()=>{
+ const {data,service}=fixture(),{cbse}=data;
+ const {pb1ApprovalKey,PB1_SAMAGAM_SOURCE}=await import('../cbse-academic-exam-kind.js');
+ cbse.draft.classes.X.sections.a.subjects.english.code='184';
+ cbse.facultyDraft.classes.X.roles={a:{classTeacher:'one'}};
+ cbse.facultyDraft.classes.X.teachers.two={name:'Unassigned Teacher',designation:'TGT',status:'active'};
+ cbse.mission.allocations={eng:{classId:'X',sectionId:'a',subjectId:'english',staffId:'X:one'}};
+ const studentKey='X:a:one',paperKey=pb1ApprovalKey('X','a','english');
+ cbse.mission.pb1Approvals={[paperKey]:{approvedAt:1,source:PB1_SAMAGAM_SOURCE,maximum:80,marks:{
+  [studentKey]:{score:17,maximum:80,exam:{type:'PB-1',name:'PB-1',date:'2026-11-12'},importSource:PB1_SAMAGAM_SOURCE}
+ }}};
+ cbse.mission.records.restricted.studentKey=studentKey;
+ cbse.mission.records.general={kind:'weekly',studentKey,visibility:'general',notes:'GENERAL_NOTE'};
+ await service('set-pin',{staffId:'X:one',pin:'123'},'principal');
+ await service('set-pin',{staffId:'X:two',pin:'234'},'principal');
+ const read={operation:'portfolio-staff-read'};
+ await assert.rejects(service('task-read',read),/viewing|password/i);
+ const login=await service('view-login',{password:'synthetic-curtain'}),session={viewerToken:login.viewerToken};
+ await assert.rejects(service('task-read',read,'','test',session),/awaiting publication/);
+ await service('task-principal',{operation:'portfolio-publish'},'principal');
+ const staffView=()=>service('task-read',read,'','test',session);
+ await service('task-principal',{operation:'portfolio-advisory-save',caseKey:JSON.stringify([studentKey,'english']),instructions:'PRIVATE_ADVISORY',additional:'',revision:0},'principal');
+ const view=await staffView(),student=view.students[0],subject=student.subjects[0];
+ assert.equal(student.key,studentKey);
+ assert.deepEqual(student.commentTeachers.map(person=>person.id),['X:one']);
+ assert.deepEqual(subject.commentTeachers.map(person=>person.id),['X:one']);
+ assert.doesNotMatch(JSON.stringify(view),/PRIVATE_NOTE|PRIVATE_ADVISORY|advisory/);
+ assert.match(JSON.stringify(view),/GENERAL_NOTE/);
+ const save={operation:'task-manager',taskOperation:'portfolio-save',caseKey:subject.key,entryId:'12345678-1234-1234-1234-123456789012',taken:'Contacted family',plan:'',progress:'',review:''};
+ await assert.rejects(service('pin-submit',{...save,staffId:'X:two',pin:'234'}),/assigned subject teacher/);
+ await service('pin-submit',{...save,staffId:'X:one',pin:'123'});
+ assert.equal((await staffView()).students[0].subjects[0].actions[0].taken,'Contacted family');
+});

@@ -500,13 +500,24 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(!actor.uid&&!published)throw new AccessError('Task 5 is awaiting publication.',403);
   if(input.taskOperation!=='portfolio-save'){
-   const [{draft,faculty,mission},actions,advisories,attendance,attendanceImported]=await Promise.all([
+   const [{draft,faculty,mission},actions,advisories,attendance,attendanceImported,viewerAccess]=await Promise.all([
     context(),read('cbse/taskPB1Portfolio'),actor.uid?read('cbse/taskPB1Advisories'):null,
-    read('cbse/taskAttendance/targets'),read('cbse/taskAttendance/imported')
+    read('cbse/taskAttendance/targets'),read('cbse/taskAttendance/imported'),actor.staffView?read('cbse/staffAccess'):null
    ]);
    const {cases,ids,directory,performanceTargets}=supportPortfolioData(draft,faculty,mission,actor);
    const byCase=source=>Object.fromEntries(cases.flatMap(({key,row})=>[key,JSON.stringify(['issues',row.key])]).map(key=>[key,source?.[createHash('sha256').update(key).digest('hex')]]));
-   const view=portfolioView(cases,mission,byCase(actions),ids,draft,directory,byCase(advisories));
+   const view=portfolioView(cases,mission,byCase(actions),ids,draft,directory,byCase(advisories),!!actor.staffView);
+   if(actor.staffView){
+    const identity=id=>teacherIdentityIds(id,faculty,mission);
+    const enabled=Object.fromEntries(entries(directory).filter(([id])=>viewerAccess?.[id]?.enabled));
+    const choices=keys=>evaluatorDirectory(enabled,viewerAccess||{},identity,new Set(keys));
+    const byStudent=new Map();
+    for(const entry of cases)byStudent.set(entry.row.key,entry.classTeacherKeys);
+    for(const student of view.students){
+     student.commentTeachers=choices(byStudent.get(student.key)||[]);
+     for(const subject of student.subjects)subject.commentTeachers=choices(subject.teacherKeys);
+    }
+   }
    if(attendanceImported)for(const student of view.students)student.attendanceSnapshot=attendance?.[student.key]||[null,null];
    return {...view,published,performanceTargets:performanceTargets(),
     ...(actor.uid?{overview:pb1ConferenceOverview(),samagamImportedAt:mission.samagamPB1?.importedAt||null}:{})};
@@ -839,6 +850,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    }
    if((admin&&String(input.operation||'').startsWith('attendance6-'))||(!admin&&input.operation==='attendance6-directory'))
     return attendanceTask(input,adminIdentity||{});
+   if(!admin&&input.operation==='portfolio-staff-read'){
+    const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
+    if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}
+    return supportPortfolio({},{staffView:true});
+   }
    if(!admin&&input.operation==='portfolio-directory')return supportPortfolio(input,{});
    if(admin&&['portfolio-read','portfolio-advisory-save','portfolio-publish','portfolio-unpublish'].includes(input.operation))return supportPortfolio(input,{uid:adminIdentity.uid});
    if(['retest-read','retest-import','retest-save','retest-publish','retest-unpublish'].includes(input.operation))return retestWorkspace(input,adminIdentity,session);
