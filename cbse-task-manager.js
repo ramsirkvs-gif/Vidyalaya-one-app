@@ -1683,7 +1683,7 @@ function task5Overview(overview){
  return section;
 }
 
-function task5PerformanceTargets(rows,photos){
+function task5PerformanceTargets(rows,photos,openPortfolio){
  const section=el('section',undefined,'task-card');
  section.append(el('h3','Student performance targets'),
   el('p','Final Samagam PB-1 results in Critical Fail, Fail or Borderline.'));
@@ -1696,8 +1696,10 @@ function task5PerformanceTargets(rows,photos){
   if(!students.length){group.append(el('p','No matching performance targets.'));continue;}
   const list=el('ul',undefined,'task5-target-list');
   for(const student of students){
-   const row=el('li'),details=el('details',undefined,'task5-target-row'),
-    strip=el('summary',undefined,'portfolio-student-strip'),copy=el('span',undefined,'portfolio-student-copy');
+   const row=el('li',undefined,'task5-target-row'),strip=button('',()=>openPortfolio(student)),
+    copy=el('span',undefined,'portfolio-student-copy');
+   strip.className='portfolio-student-strip';
+   strip.setAttribute('aria-label','Open portfolio for '+student.name);
    const total=student.subjects.length;
    copy.append(el('strong',student.name),el('small',[
     student.section,student.roll?'Roll '+student.roll:'',total+' target '+(total===1?'subject':'subjects')
@@ -1711,7 +1713,7 @@ function task5PerformanceTargets(rows,photos){
     marks.append(el('strong',subject.subject),el('span',subject.score+'/'+subject.maximum+' · '+labels[subject.band]));
     subjects.append(marks);
    }
-   details.append(strip,subjects);row.append(details);list.append(row);
+   row.append(strip,subjects);list.append(row);
   }
   group.append(list);
  }
@@ -1729,10 +1731,10 @@ async function openSupportPortfolio(teacherMode=false){
  const content=el('div');
  function render(data,staffId='',view={}){
   const photos=new Map(data.students.filter(student=>student.photo).map(student=>[student.key,student.photo]));
-  content.replaceChildren(task5PerformanceTargets(data.performanceTargets||[],photos));
+  content.replaceChildren(task5PerformanceTargets(data.performanceTargets||[],photos,openTargetPortfolio));
   content.append(el('h3','Teacher and class portfolios'));
   content.append(el('p','Recorded efforts, action taken and action plans · HQ report reference '+data.updated));
-  if(!data.students.length){content.append(el('p','No reported PB-1 fail cases are available for this view.'));return;}
+  if(!data.students.length){content.append(el('p','No PB-1 target portfolios are available for this view.'));return;}
   const classOf=student=>student.classId||(/^XII/.test(student.section)?'XII':'X');
   const subjectLabel=(student,item)=>classOf(student)==='X'&&/^(?:maths|mathematics)\s+(?:basic|standard)$/i.test(item.subject.trim())?'Maths':item.subject;
   const classCounts=new Map(['X','XII'].map(classId=>[classId,data.students.filter(student=>classOf(student)===classId).length]));
@@ -1758,6 +1760,15 @@ async function openSupportPortfolio(teacherMode=false){
   const list=el('ul',undefined,'portfolio-student-list'),count=el('p',undefined,'portfolio-student-count'),detail=el('div');
   detail.tabIndex=-1;
   content.append(classPicker,filters,count,list,detail);
+  function openTargetPortfolio(target){
+   if(!data.students.some(student=>student.key===target.key)||!discard())return;
+   activeClass=target.classId;
+   selected=target.key;
+   teacher.value=previousTeacher='';
+   drawClass(target.section);
+   detail.focus({preventScroll:true});
+   detail.scrollIntoView({block:'start'});
+  }
   function drawStudent(allSubjects=false){
    detail.replaceChildren();
    const student=data.students.find(item=>item.key===selected);

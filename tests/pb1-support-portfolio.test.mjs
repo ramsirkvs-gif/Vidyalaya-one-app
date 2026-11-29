@@ -4,11 +4,12 @@ import {portfolioCases,portfolioPerformanceTargets} from '../_server/pb1-support
 import {pb1ConferenceOverview} from '../_server/pb1-hq-verification.js';
 import {PB1_SAMAGAM_SOURCE} from '../cbse-academic-exam-kind.js';
 
-test('Task 5 includes failed results from final Samagam papers in the HQ return',()=>{
+test('Task 5 includes failed and borderline results from final Samagam papers',()=>{
  const paper={classId:'X',section:'A',paperName:'English',subjectId:'184',approvedAt:1};
- const result={scope:0,key:'X:a:one',current:{importSource:PB1_SAMAGAM_SOURCE,percentage:30,failed:true}};
- const report={scopes:[paper],rows:[result,{...result,current:{...result.current,failed:false}}]};
- assert.deepEqual(portfolioCases(report).map(entry=>entry.row),[result]);
+ const result={scope:0,key:'X:a:one',current:{importSource:PB1_SAMAGAM_SOURCE,percentage:30,failed:true,band:'red'}};
+ const borderline={...result,key:'X:a:two',current:{...result.current,percentage:40,failed:false,band:'yellow'}};
+ const report={scopes:[paper],rows:[result,borderline,{...result,current:{...result.current,failed:false,band:'green'}}]};
+ assert.deepEqual(portfolioCases(report).map(entry=>entry.row),[result,borderline]);
 });
 
 test('conference stream totals reconcile with Class XII and the overview contains aggregate figures only',()=>{

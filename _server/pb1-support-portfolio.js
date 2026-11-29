@@ -36,7 +36,10 @@ export function portfolioPerformanceTargets(report,canView=()=>true){
 export function portfolioCases(report,teacherIds){
  return report.rows.flatMap(row=>{
   const paper=report.scopes[row.scope],mark=row.current;
-  if(!reported.has(paperKey(paper))||!paper.approvedAt||!mark||mark.absent||!Number.isFinite(mark.percentage)||(mark.importSource===PB1_SAMAGAM_SOURCE?!mark.failed:mark.percentage>=33))return [];
+  if(!paper.approvedAt||!mark||mark.absent||!Number.isFinite(mark.percentage))return [];
+  const eligible=mark.importSource===PB1_SAMAGAM_SOURCE?isPB1PerformanceTarget(mark):
+   reported.has(paperKey(paper))&&mark.percentage<33;
+  if(!eligible)return [];
   if(teacherIds&&!paper.teachers.some(teacher=>teacherIds.has(teacher.key)))return [];
   return [{row,paper,key:portfolioCaseKey(row.key,paper)}];
  });

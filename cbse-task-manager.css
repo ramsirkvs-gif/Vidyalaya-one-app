@@ -348,8 +348,8 @@
 
 .portfolio-class-picker button[aria-pressed=true]{background:#175849;border-color:#175849;color:#fff}
 .portfolio-student-list{display:grid;gap:8px;list-style:none;margin:0 0 20px;padding:0}
-.task-app :is(button,summary).portfolio-student-strip{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;margin:0;padding:10px 12px;border:1px solid #d8e5ef;border-radius:13px;background:#fff;box-shadow:0 2px 8px #325d810a;text-align:left;white-space:normal}
-.task-app .portfolio-student-strip:hover,.task-app button.portfolio-student-strip[aria-pressed=true],.task-app .task5-target-row[open]>summary{background:#f0f7ff;border-color:#87aace}
+.task-app button.portfolio-student-strip{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;margin:0;padding:10px 12px;border:1px solid #d8e5ef;border-radius:13px;background:#fff;box-shadow:0 2px 8px #325d810a;text-align:left;white-space:normal}
+.task-app .portfolio-student-strip:hover,.task-app button.portfolio-student-strip[aria-pressed=true]{background:#f0f7ff;border-color:#87aace}
 .portfolio-student-avatar{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#e4effb;color:#294e76;font-weight:700}
 .portfolio-student-copy{display:grid;gap:3px;min-width:0;color:#254c69;overflow-wrap:anywhere}
 .portfolio-student-copy small{color:#597185}
@@ -378,9 +378,6 @@
 
 .task5-target-list,.task5-target-subjects{padding:0;list-style:none}
 .task5-target-list{display:grid;gap:8px;margin:8px 0 16px}
-.task5-target-row>summary{box-sizing:border-box;cursor:pointer;list-style:none}
-.task5-target-row>summary::-webkit-details-marker{display:none}
-.task5-target-row[open]>summary .portfolio-student-arrow{transform:rotate(90deg)}
 .task5-target-row>.task5-target-subjects{padding:8px 0 0}
 .task5-target-subjects{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,7.75rem),1fr));gap:6px;margin:0}
 .task5-target-mark{display:grid;align-content:start;gap:3px;min-width:0;padding:7px 8px;border-radius:6px;line-height:1.3;font-size:.88rem;overflow-wrap:anywhere}
