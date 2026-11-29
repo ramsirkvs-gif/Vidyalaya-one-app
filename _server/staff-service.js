@@ -498,12 +498,15 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(!actor.uid&&!published)throw new AccessError('Task 5 is awaiting publication.',403);
   if(input.taskOperation!=='portfolio-save'){
-   const [{draft,faculty,mission},actions,advisories]=await Promise.all([
-    context(),read('cbse/taskPB1Portfolio'),actor.uid?read('cbse/taskPB1Advisories'):null
+   const [{draft,faculty,mission},actions,advisories,attendance,attendanceImported]=await Promise.all([
+    context(),read('cbse/taskPB1Portfolio'),actor.uid?read('cbse/taskPB1Advisories'):null,
+    read('cbse/taskAttendance/targets'),read('cbse/taskAttendance/imported')
    ]);
    const {cases,ids,directory,performanceTargets}=supportPortfolioData(draft,faculty,mission,actor);
    const byCase=source=>Object.fromEntries(cases.flatMap(({key,row})=>[key,JSON.stringify(['issues',row.key])]).map(key=>[key,source?.[createHash('sha256').update(key).digest('hex')]]));
-   return {...portfolioView(cases,mission,byCase(actions),ids,draft,directory,byCase(advisories)),published,performanceTargets:performanceTargets(),
+   const view=portfolioView(cases,mission,byCase(actions),ids,draft,directory,byCase(advisories));
+   if(attendanceImported)for(const student of view.students)student.attendanceSnapshot=attendance?.[student.key]||[null,null];
+   return {...view,published,performanceTargets:performanceTargets(),
     ...(actor.uid?{overview:pb1ConferenceOverview(),samagamImportedAt:mission.samagamPB1?.importedAt||null}:{})};
   }
   if(typeof input.caseKey!=='string'||input.caseKey.length>700||

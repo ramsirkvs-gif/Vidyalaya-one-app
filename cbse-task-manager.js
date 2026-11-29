@@ -1786,6 +1786,11 @@ async function openSupportPortfolio(teacherMode=false){
    copy.append(el('h3',student.name),el('p',student.section+(student.roll?' · Roll '+student.roll:'')));
    heading.append(portfolioPortrait(student.name,student.photo),copy);
    detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
+   const attendance=student.attendanceSnapshot;
+   const attendanceSummary=attendance?['31 October','29 November'].map((label,index)=>
+    label+' · '+(attendance[index]==null?'No figure in the import':attendance[index]+'%')).join(' | ')
+    :'Attendance figures awaiting Task 6 import';
+   detail.append(el('p','Cumulative attendance · '+attendanceSummary));
    if(asPrincipal||student.issues?.length||staffId&&student.canRecordIssues&&!allSubjects){
     const issues=el('section',undefined,'task-card');
     issues.append(el('h4','Class teacher / Co-class teacher comments'));

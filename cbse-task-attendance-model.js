@@ -3,18 +3,21 @@ import {studentIndex} from './cbse-mission-model.js';
 
 export const ATTENDANCE_TASK_TITLE='Low Attendance Monitoring and Action Taken';
 export const ATTENDANCE_MONTHS=['October','November'];
+const nameKey=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');
 export function attendanceTaskImport(csv,draft,threshold,people=studentIndex(draft)){
  if(typeof csv!=='string'||csv.length>150000)throw Error('Choose an attendance CSV up to 150 KB.');
  if(!Number.isFinite(threshold)||threshold<=0||threshold>100)throw Error('Enter a low-attendance threshold from above 0 to 100.');
  const [header,...rows]=parseCSVRows(csv.replace(/^\uFEFF/,''));
- if(header?.map(cell=>cell.trim().toLowerCase()).join(',')!=='class,section,roll,october,november'||!rows.length||rows.length>2000)
-  throw Error('Use Class, Section, Roll, October, November columns and include at least one student.');
+ const columns=header?.map(cell=>cell.trim().toLowerCase()).join(',');
+ const byName=columns==='class,section,name,october,november';
+ if((!byName&&columns!=='class,section,roll,october,november')||!rows.length||rows.length>2000)
+  throw Error('Use Class, Section, Roll (or Name), October and November columns.');
  const roster=Object.values(people),seen=new Set(),targets={};
  for(const [index,values] of rows.entries()){
   const [classId,section,roll,...months]=values.map(cell=>cell.trim().toUpperCase());
-  const matches=roster.filter(person=>person.classId===classId&&String(person.section).toUpperCase()===section&&String(person.roll)===roll);
+  const matches=roster.filter(person=>person.classId===classId&&String(person.section).toUpperCase()===section&&(byName?nameKey(person.name)===nameKey(roll):String(person.roll)===roll));
   if(!['IX','X','XI','XII'].includes(classId)||matches.length!==1||values.length!==5||seen.has(matches[0].key))
-   throw Error('Row '+(index+2)+': use a unique class, section and roll number from the saved roster.');
+   throw Error('Row '+(index+2)+': use a unique class, section and '+(byName?'name':'roll number')+' from the saved roster.');
   const percentages=months.map(value=>value===''?null:/^\d+(?:\.\d+)?%?$/.test(value)?Number(value.replace('%','')):NaN);
   if(!percentages.some(value=>value!==null)||percentages.some(value=>value!==null&&(!Number.isFinite(value)||value<0||value>100)))
    throw Error('Row '+(index+2)+': enter at least one attendance percentage from 0 to 100.');

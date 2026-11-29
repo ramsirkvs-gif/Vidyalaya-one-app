@@ -83,13 +83,20 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   const state=await send('attendance6-read');
   const settings=form(),file=field(settings,'October and November attendance CSV','attendance6-csv','file');
   file.accept='.csv,text/csv';
+  const pdfs=field(settings,'KVS low-attendance reports (all eight PDFs)','attendance6-pdfs','file');
+  pdfs.accept='.pdf,application/pdf';pdfs.multiple=true;
   const threshold=field(settings,'Low attendance threshold (%)','attendance6-threshold','number',String(state.threshold));
   threshold.min='0.01';threshold.max='100';threshold.step='0.01';
   const drive=field(settings,'Attendance evidence Google Drive folder link','attendance6-folder','url',state.folder?'https://drive.google.com/drive/folders/'+state.folder:'');
   async function update(operation,values){
    await send(operation,values);settings.dataset.portalDirty='false';await openAttendanceTask(host,{principal,request,button,field,form,run,discard,back,message,portrait});
   }
-  settings.append(el('p','Use Class, Section, Roll, October, November as the CSV headers. Enter attendance percentages from 0 to 100.'));
+  settings.append(el('p','Select all eight original KVS reports and choose Import KVS PDFs. For a CSV, use Class, Section, Roll or Name, October and November.'));
+  settings.append(button('Import KVS PDFs',async()=>{
+   const {readLowAttendanceReports}=await import('./cbse-task-attendance-pdf.js');
+   const csv=await readLowAttendanceReports(pdfs.files);
+   await update('attendance6-import',{csv,threshold:Number(threshold.value)});
+  }));
   settings.append(button('Import attendance CSV',async()=>{
    if(!file.files[0])throw Error('Choose the attendance CSV.');
    if(file.files[0].size>150000)throw Error('Choose an attendance CSV up to 150 KB.');

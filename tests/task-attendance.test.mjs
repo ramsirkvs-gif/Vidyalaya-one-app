@@ -60,3 +60,13 @@ test('Task 6 accepts the Class IX and XI exam rosters and uses saved Roll Call s
  assert.deepEqual((await f.teacher({taskOperation:'attendance6-read'})).rows.map(row=>row.classId),['IX']);
  assert.deepEqual((await f.teacher({taskOperation:'attendance6-read'},'X:two','234')).rows.map(row=>row.classId),['XI']);
 });
+
+test('attendance imports can match a unique name within a class and section',()=>{
+ const people={
+  first:{key:'first',classId:'XI',section:'A',name:'Example A. Student',roll:'15'},
+  second:{key:'second',classId:'XI',section:'B',name:'Example A Student',roll:'26'}
+ };
+ const csv='Class,Section,Name,October,November\nXI,A,Example A Student,67.5,70';
+ assert.deepEqual(attendanceTaskImport(csv,{},75,people).targets,{first:[67.5,70]});
+ assert.throws(()=>attendanceTaskImport(csv,{},75,{...people,duplicate:{...people.first,key:'duplicate'}}),/unique/);
+});
