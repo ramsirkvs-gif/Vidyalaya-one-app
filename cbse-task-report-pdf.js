@@ -323,7 +323,7 @@ export async function createParentAttendanceNoticePDF(student){
  write('Date: '+date,{align:'right'});
  write('To the Parent / Guardian of '+student.name,{bold:true,gap:0});
  write('Class '+classSection+' | Roll No. '+student.roll,{gap:4});
- write('Subject: Request for your support in improving school attendance',{bold:true,size:11,gap:3});
+ write('Subject: Low attendance notice and request for prompt improvement',{bold:true,size:11,gap:3});
  write('Dear Parent / Guardian,');
  write('We are writing to share your child’s cumulative attendance as recorded in the October and November 2026 low-attendance reports. Regular attendance helps your child stay engaged in lessons and make steady progress.',{align:'justify',gap:3});
  doc.autoTable({
@@ -334,7 +334,7 @@ export async function createParentAttendanceNoticePDF(student){
  });
  space(doc.lastAutoTable.finalY-position()+5);
  if(student.months.includes(null))write('A dash means your child was not listed in that month’s low-attendance report.',{size:9});
- write('CBSE requires a minimum of 75% attendance for eligibility to appear in the Class X and XII Board examinations. We request your cooperation in helping your child attend school regularly and in informing the Class Teacher promptly about any unavoidable absence.',{align:'justify',gap:3});
+ write('Under the CBSE attendance norms followed by KVS, students in Classes X and XII are required to maintain at least 75% attendance to be eligible for the Board examinations. If attendance remains below 75%, your child may be ineligible to appear for the applicable Board examination, subject to CBSE rules. Please help your child attend school regularly and inform the Class Teacher promptly about any unavoidable absence.',{align:'justify',gap:3});
  write('If illness or any other difficulty is affecting attendance, please contact the Class Teacher so we can understand the circumstances and agree on practical steps together. Thank you for your support.',{align:'justify',gap:3});
  ensure(49);
  space(8);
