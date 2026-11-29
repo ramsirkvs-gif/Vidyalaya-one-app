@@ -102,7 +102,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   reporter.required=true;
   const action=field(editor,'Action taken / comment','attendance6-action','textarea');
   action.maxLength=1500;
-  const evidence=field(editor,'Optional evidence · parent letters, home-visit photos or other records','attendance6-evidence','file');
+  const evidence=field(editor,'Optional evidence · parent letters, meeting records or home-visit photos','attendance6-evidence','file');
   evidence.accept='.pdf,.jpg,.jpeg,.png';evidence.multiple=true;evidence.disabled=!evidenceEnabled;
   if(evidenceEnabled)editor.append(el('p','PDF, JPEG or PNG. Up to five files, 2.5 MB total.'));
   if(!evidenceEnabled)editor.append(el('p','Evidence upload opens when the Principal sets the Drive folder.'));

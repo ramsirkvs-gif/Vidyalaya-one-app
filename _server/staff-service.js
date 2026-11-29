@@ -366,9 +366,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    targetTeacherKeys:()=>[...new Set(report.rows.filter(row=>isPB1PerformanceTarget(row.current)).map(row=>row.scope))]
     .flatMap(scope=>{const paper=report.scopes[scope];return [...permissions(paper).classTeacherKeys,...paper.teachers.map(({key})=>key)];})};
  }
+ const attendanceEvidenceFolder=task=>task?.folder||'1NhIaSWdNh4iT8EUu-fDERup7W4v7UUAk';
  async function attendanceTask(input,actor={}){
   const operation=input.taskOperation||input.operation;
-  const state=await read('cbse/taskAttendance')||{};
+  const state=await read('cbse/taskAttendance')||{},folder=attendanceEvidenceFolder(state);
   if(operation==='attendance6-photos'){
    if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 is awaiting publication.',403);
    const keys=input.studentKeys;
@@ -442,8 +443,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(state.updates?.[caseKey]?.[entryId])return {ok:true};
    let evidence;
    if(files.length){
-    if(!/^[-\w]{10,150}$/.test(state.folder||''))throw new AccessError('The Principal needs to set the attendance evidence Drive folder.',409);
-    try{evidence=await uploadAttendanceFiles(files,{folder:state.folder,key:caseKey+entryId});}
+    if(!/^[-\w]{10,150}$/.test(folder))throw new AccessError('The Principal needs to set a valid attendance evidence Drive folder.',409);
+    try{evidence=await uploadAttendanceFiles(files,{folder,key:caseKey+entryId});}
     catch(error){throw new AccessError(error.message,error.status||400);}
    }
    const entry={actionTaken,...(evidence?{evidence}:{}),teacher:actor.name,at:now()};
@@ -453,7 +454,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const actual=roster(current.draft,current.taskClassIX,current.taskHalfYearly)[studentKey];
     const resolved=resolvedViewingData(current.draft,current.facultyDraft,current.mission||emptyMission());
     if(!task?.published||!Object.hasOwn(task.targets||{},studentKey)||!actual||!access?.enabled||access.version!==actor.version||
-       !canEdit(actual,assignments(resolved.faculty,resolved.mission,current.draft,current.rollCall?.objectionAssignments).bySection)||(evidence&&task.folder!==state.folder))return;
+       !canEdit(actual,assignments(resolved.faculty,resolved.mission,current.draft,current.rollCall?.objectionAssignments).bySection)||(evidence&&attendanceEvidenceFolder(task)!==folder))return;
     const updates=task.updates?.[caseKey]||{};
     return {...current,taskAttendance:{...task,updates:{...task.updates,[caseKey]:{...updates,[entryId]:updates[entryId]||entry}}}};
    },{restTransaction});
@@ -478,7 +479,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      ({actionTaken,comment,teacher,at,evidenceCount:Array.isArray(evidence)?evidence.length:evidence?1:0})):updates}];
   }).sort((a,b)=>Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null))||a.name.localeCompare(b.name));
   return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,
-   ...(actor.staffView?{evidenceEnabled:!!state.folder}:{folder:state.folder||''})};
+   ...(actor.staffView?{evidenceEnabled:!!folder}:{folder})};
  }
  async function supportPortfolio(input,actor){
   const publicationPath='cbse/taskPB1PortfolioPublished';

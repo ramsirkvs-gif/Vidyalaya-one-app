@@ -71,3 +71,10 @@ test('attendance imports can match a unique name within a class and section',()=
  assert.deepEqual(attendanceTaskImport(csv,{},75,people).targets,{first:[67.5,70]});
  assert.throws(()=>attendanceTaskImport(csv,{},75,{...people,duplicate:{...people.first,key:'duplicate'}}),/unique/);
 });
+
+test('Task 6 supplies the school evidence folder unless the Principal sets an override',async()=>{
+ const f=taskFixture(),read={operation:'attendance6-read'};
+ assert.equal((await f.admin(read)).folder,'1NhIaSWdNh4iT8EUu-fDERup7W4v7UUAk');
+ await f.admin({operation:'attendance6-folder',folder:'https://drive.google.com/drive/folders/syntheticFolder123'});
+ assert.equal((await f.admin(read)).folder,'syntheticFolder123');
+});
