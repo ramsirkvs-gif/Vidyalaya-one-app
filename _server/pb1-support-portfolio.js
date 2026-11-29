@@ -26,7 +26,7 @@ export function portfolioPerformanceTargets(report,canView=()=>true){
  for(const {scope,key,name,roll,current} of report.rows){
   const paper=report.scopes[scope];
   if(!isPB1PerformanceTarget(current)||!canView(paper))continue;
-  if(!students.has(key))students.set(key,{name,roll,classId:paper.classId,section:paper.classId+paper.section,subjects:[]});
+  if(!students.has(key))students.set(key,{key,name,roll,classId:paper.classId,section:paper.classId+paper.section,subjects:[]});
   students.get(key).subjects.push({subject:paper.paperName||paper.subject,score:current.score,maximum:current.maximum,band:current.band});
  }
  for(const student of students.values())student.subjects.sort((a,b)=>targetBands.indexOf(a.band)-targetBands.indexOf(b.band)||a.subject.localeCompare(b.subject));

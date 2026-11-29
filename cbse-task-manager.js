@@ -1683,7 +1683,7 @@ function task5Overview(overview){
  return section;
 }
 
-function task5PerformanceTargets(rows){
+function task5PerformanceTargets(rows,photos){
  const section=el('section',undefined,'task-card');
  section.append(el('h3','Student performance targets'),
   el('p','Final Samagam PB-1 results in Critical Fail, Fail or Borderline.'));
@@ -1696,16 +1696,22 @@ function task5PerformanceTargets(rows){
   if(!students.length){group.append(el('p','No matching performance targets.'));continue;}
   const list=el('ul',undefined,'task5-target-list');
   for(const student of students){
-   const row=el('li',undefined,'task5-target-row'),identity=el('div',undefined,'task5-target-student');
+   const row=el('li'),details=el('details',undefined,'task5-target-row'),
+    strip=el('summary',undefined,'portfolio-student-strip'),copy=el('span',undefined,'portfolio-student-copy');
    const total=student.subjects.length;
-   identity.append(el('strong',student.name),el('small',student.section+' · '+total+' target '+(total===1?'subject':'subjects')));
+   copy.append(el('strong',student.name),el('small',[
+    student.section,student.roll?'Roll '+student.roll:'',total+' target '+(total===1?'subject':'subjects')
+   ].filter(Boolean).join(' · ')));
+   const arrow=el('span','›','portfolio-student-arrow');
+   arrow.setAttribute('aria-hidden','true');
+   strip.append(portfolioPortrait(student.name,photos.get(student.key)),copy,arrow);
    const subjects=el('ul',undefined,'task5-target-subjects');
    for(const subject of student.subjects){
     const marks=el('li',undefined,'task5-target-mark '+subject.band);
     marks.append(el('strong',subject.subject),el('span',subject.score+'/'+subject.maximum+' · '+labels[subject.band]));
     subjects.append(marks);
    }
-   row.append(identity,subjects);list.append(row);
+   details.append(strip,subjects);row.append(details);list.append(row);
   }
   group.append(list);
  }
@@ -1722,7 +1728,8 @@ async function openSupportPortfolio(teacherMode=false){
   {action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-read',staffId,pin},asPrincipal);
  const content=el('div');
  function render(data,staffId='',view={}){
-  content.replaceChildren(task5PerformanceTargets(data.performanceTargets||[]));
+  const photos=new Map(data.students.filter(student=>student.photo).map(student=>[student.key,student.photo]));
+  content.replaceChildren(task5PerformanceTargets(data.performanceTargets||[],photos));
   content.append(el('h3','Teacher and class portfolios'));
   content.append(el('p','Recorded efforts, action taken and action plans · HQ report reference '+data.updated));
   if(!data.students.length){content.append(el('p','No reported PB-1 fail cases are available for this view.'));return;}
