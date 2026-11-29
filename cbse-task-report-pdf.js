@@ -178,10 +178,8 @@ export async function downloadPB1HQVerificationPDF(verification,scope){
  doc.save('HQ-RO-Analysis-Verification'+suffix+'.pdf');
 }
 
-export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
- const PDF=await pdfLibrary(),doc=new PDF({unit:'mm',format:'a4'});
- const title='Preventive Advisory Letter',margin=16,width=doc.internal.pageSize.getWidth()-2*margin;
- const bottom=doc.internal.pageSize.getHeight()-18;
+async function drawSchoolLetterhead(doc,title,margin){
+ const width=doc.internal.pageSize.getWidth()-2*margin;
  const logos=await Promise.all(['portal-original-kvs-logo.png','portal-original-pm-shri-logo.png'].map(async file=>{
   const response=await fetch(new URL('./'+file,import.meta.url));
   if(!response.ok)throw Error('The school letterhead could not load. Try downloading again.');
@@ -206,6 +204,12 @@ export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
  doc.setFontSize(17);
  doc.text(title,center,33,{align:'center'});
  doc.setDrawColor('#a9bdb2').line(margin,39,margin+width,39);
+ return canvas;
+}
+
+function letterBody(doc,canvas,margin,bottom){
+ const width=doc.internal.pageSize.getWidth()-2*margin;
+ const ctx=canvas.getContext('2d');
  let y=48;
  function ensure(height){
   if(y+height<=bottom)return;
@@ -244,6 +248,56 @@ export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
    y+=gap;
   }
  }
+ return {write,ensure,space:height=>{y+=height;},position:()=>y};
+}
+
+export async function downloadAttendanceAdvisoryPDF({classSection,classTeachers,coClassTeachers,students,trend,threshold,instructions}){
+ const PDF=await pdfLibrary(),doc=new PDF({unit:'mm',format:'a4'});
+ const margin=16,width=doc.internal.pageSize.getWidth()-2*margin;
+ const bottom=doc.internal.pageSize.getHeight()-18;
+ const canvas=await drawSchoolLetterhead(doc,'Low Attendance Advisory',margin);
+ const {write,ensure,position}=letterBody(doc,canvas,margin,bottom);
+ const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',dateStyle:'long'}).format(new Date());
+ write('Date '+date);
+ write('To the Class Teacher and Co-Class Teacher of Class '+classSection,{bold:true});
+ write('Class Teacher: '+(classTeachers.join(' / ')||'Assignment pending'));
+ write('Co-Class Teacher: '+(coClassTeachers.join(' / ')||'Assignment pending'));
+ write('Subject: Follow-up on low attendance in Class '+classSection,{bold:true});
+ write('Please jointly review the attendance cases below and complete the following actions.');
+ write('Action required',{bold:true});
+ write(instructions);
+ ensure(13);
+ write('Principal',{bold:true});
+ ensure(34);
+ write('Class '+classSection+' | Cumulative low-attendance status',{bold:true});
+ write(students.length+' students below '+threshold+'% in either report.');
+ write('November vs October: '+trend.improved+' improved, '+trend.decreased+' decreased, '+trend.unchanged+
+  ' unchanged, '+trend.missing+' with one figure missing.');
+ write('A dash indicates that the student was not listed in that month’s low-attendance report.');
+ doc.autoTable({
+  startY:position(),margin:{top:16,left:margin,right:margin,bottom:16},
+  head:[['Roll','Student','31 Oct 2026','29 Nov 2026','November vs October']],
+  body:students.map(({roll,name,months:[october,november]})=>[
+   roll,name,october===null?'—':october+'%',november===null?'—':november+'%',
+   october===null||november===null?'One figure missing':
+    november>october?'Improved':november<october?'Decreased':'Unchanged'
+  ]),
+  styles:{fontSize:9,cellPadding:2},headStyles:{fillColor:'#175849'},rowPageBreak:'avoid'
+ });
+ const pages=doc.getNumberOfPages();
+ for(let page=1;page<=pages;page++){
+  doc.setPage(page).setFont('helvetica','normal').setFontSize(8).setTextColor('#536a70');
+  doc.text('Class '+classSection+' | '+page+' / '+pages,margin+width,bottom+10,{align:'right'});
+ }
+ doc.save('Task-6-Low-Attendance-Advisory-'+classSection+'.pdf');
+}
+
+export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
+ const PDF=await pdfLibrary(),doc=new PDF({unit:'mm',format:'a4'});
+ const margin=16,width=doc.internal.pageSize.getWidth()-2*margin;
+ const bottom=doc.internal.pageSize.getHeight()-18;
+ const canvas=await drawSchoolLetterhead(doc,'Preventive Advisory Letter',margin);
+ const {write,ensure,space,position}=letterBody(doc,canvas,margin,bottom);
  write('Date '+date);
  write('To the Subject Teacher',{bold:true});
  write('PB-1 student-wise support and follow-up',{bold:true,size:11});
@@ -251,7 +305,7 @@ export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
  const sharedLines=new Set(instructions.split(/\r?\n/).map(line=>line.trim()).filter(Boolean));
  for(const [i,{student,subjects}] of cases.entries()){
   ensure(22);
-  y+=3;
+  space(3);
   write((i+1)+'. '+[student.name,student.section,student.roll?'Roll '+student.roll:''].filter(Boolean).join(' | '),{bold:true,size:12});
   write('Mission Perfect 100 | '+(student.remedialCount??0)+' verified remedial classes attended | '+(student.mcq?.length??0)+' evaluated MCQ papers');
   for(const {item,assessmentLines,advisory} of subjects){
@@ -269,23 +323,23 @@ export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
   }
  }
  ensure(14);
- y+=5;
+ space(5);
  write('Principal',{bold:true});
  ensure(28);
- y+=5;
+ space(5);
  write('Student-wise teacher response',{bold:true,size:13});
  const response=(label,value)=>{
   ensure(11);
   write(label,{bold:true,gap:1});
   if(value)write(value);
   else{
-   doc.setDrawColor('#87999b').line(margin,y+3,margin+width,y+3);
-   y+=8;
+   doc.setDrawColor('#87999b').line(margin,position()+3,margin+width,position()+3);
+   space(8);
   }
  };
  for(const [i,{student,subjects}] of cases.entries()){
   ensure(20);
-  y+=3;
+  space(3);
   write((i+1)+'. '+[student.name,student.section,student.roll?'Roll '+student.roll:''].filter(Boolean).join(' | '),{bold:true,size:11});
   response('1. Brief issues about the student (CT / Co-CT)',student.issues?.find(entry=>entry.issues)?.issues);
   const attendance=student.issues?.find(entry=>entry.attendanceMonitoring)?.attendanceMonitoring;
@@ -309,13 +363,13 @@ export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
   }
  }
  ensure(20);
- y+=9;
+ space(9);
  write('Subject teacher signature ______________________________    Date ______________',{bold:true});
  const pages=doc.getNumberOfPages();
  doc.setFont('helvetica','normal').setFontSize(8);
  for(let page=1;page<=pages;page++){
   doc.setPage(page);
-  doc.text('Page '+page+' of '+pages,center,bottom+8,{align:'center'});
+  doc.text('Page '+page+' of '+pages,margin+width/2,bottom+8,{align:'center'});
  }
  doc.save('Preventive-Advisory-Letter.pdf');
 }
