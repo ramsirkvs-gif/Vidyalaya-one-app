@@ -3,6 +3,46 @@ import {el,options} from './cbse-ui.js';
 import {rollTimestamp} from './cbse-roll-call-time.js';
 import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts} from './cbse-task-attendance-model.js';
 
+async function showPDFPages(dialog,preview,blob,name){
+ const status=el('p','Loading PDF…'),pages=el('div',undefined,'task6-document-toolbar');
+ const previous=el('button','Previous page'),next=el('button','Next page');
+ status.setAttribute('role','status');
+ for(const control of [previous,next]){control.type='button';control.disabled=true;}
+ pages.append(previous,status,next);
+ preview.before(pages);
+ let pdf,page=1;
+ const closed=()=>!dialog.open;
+ dialog.addEventListener('close',()=>{void pdf?.close().catch(()=>{});},{once:true});
+ async function render(){
+  previous.disabled=next.disabled=true;
+  status.textContent='Loading page '+page+'…';
+  try{
+   const canvas=await pdf.canvas(page);
+   if(closed())return;
+   canvas.setAttribute('aria-label','Page '+page+' of '+name);
+   preview.replaceChildren(canvas);
+   preview.scrollTop=0;
+   status.textContent='Page '+page+' of '+pdf.pages;
+  }catch{
+   if(!closed())status.textContent='This page could not be shown. Open the PDF in a new tab or download it.';
+  }finally{
+   previous.disabled=page<=1;
+   next.disabled=page>=pdf.pages;
+  }
+ }
+ try{
+  const {openMCQDocument}=await import('./cbse-mcq-pdf.js');
+  if(closed())return;
+  pdf=await openMCQDocument(blob);
+  if(closed()){await pdf.close();return;}
+  previous.onclick=()=>{page--;void render();};
+  next.onclick=()=>{page++;void render();};
+  await render();
+ }catch{
+  if(!closed())status.textContent='This PDF could not be previewed. Open it in a new tab or download it.';
+ }
+}
+
 function showDocument({name,blob}){
  const dialog=el('dialog',undefined,'task6-document-dialog');
  const title=el('strong',name),toolbar=el('div',undefined,'task6-document-toolbar');
@@ -13,17 +53,17 @@ function showDocument({name,blob}){
  close.type='button';close.onclick=()=>dialog.close();
  toolbar.append(title,download,close);
  const isPDF=blob.type==='application/pdf';
- const preview=el(isPDF?'iframe':'img',undefined,'task6-document-preview');
+ const preview=el(isPDF?'div':'img',undefined,'task6-document-preview');
  if(isPDF){
-  preview.title=name;
+  preview.classList.add('task6-pdf-pages');
   const open=el('a','Open PDF in new tab');
   open.href=url;open.target='_blank';open.rel='noopener noreferrer';
   toolbar.insertBefore(open,close);
- }else preview.alt=name;
- preview.src=url;
+ }else{preview.alt=name;preview.src=url;}
  dialog.append(toolbar,preview);
  dialog.addEventListener('close',()=>{dialog.remove();URL.revokeObjectURL(url);},{once:true});
  document.body.append(dialog);dialog.showModal();close.focus();
+ if(isPDF)void showPDFPages(dialog,preview,blob,name);
 }
 
 async function evidenceFile(file){
