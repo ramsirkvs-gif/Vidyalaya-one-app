@@ -4,6 +4,7 @@ import {emptyDraft} from '../cbse-model.js';
 import {emptyFaculty} from '../cbse-faculty-model.js';
 import {emptyMission} from '../cbse-mission-model.js';
 import {automaticCredits,creditSummary,applyCreditClaim,CREDIT_RULES} from '../cbse-contribution-credit-model.js';
+import {PB1_SAMAGAM_SOURCE,pb1ApprovalKey} from "../cbse-academic-exam-kind.js";
 function fixture(){const draft=emptyDraft(),faculty=emptyFaculty(),mission=emptyMission();draft.classes.X.sections.a.students={one:{name:'Test Student',roll:'1',subjects:{}}};for(const cl of ['X','XII'])faculty.classes[cl].teachers.one={name:'Test Teacher',designation:'PGT',status:'active'};mission.staff.prt={name:'PRT Co-opted',kind:'prt',status:'active'};mission.remedialPlans={plan:{teacherId:'X:one',subjectName:'English',studentKeys:['X:a:one'],status:'planned',dates:['2026-11-10'],sessions:{'2026-11-10':{status:'verified',submittedAt:1,verifiedAt:2,verifiedBy:'principal',presentKeys:['X:a:one','X:a:one','X:a:other']}}}};mission.contactAudit={a:{targetType:'student',targetId:'X:a:one',fields:['location'],previous:{location:''},next:{location:'private address'},changedBy:'XII:one',changedAt:3},b:{targetType:'student',targetId:'X:a:one',fields:['phones'],previous:{phones:''},next:{phones:'private phone'},changedBy:'X:one',changedAt:4}};return {draft,faculty,mission,evaluations:{one:{evaluatorId:'XII:one',paperId:'QPE001',studentKey:'X:a:one',score:0,maximum:5,evaluatedAt:4,photo:'PRIVATE_PHOTO'}},posts:{news1:{authorId:'support:prt',createdAt:5,text:'Team update',comments:{comment:{authorId:'support:prt'}}}}};}
 const now=Date.parse('2026-11-10T12:00Z'),actor={id:'X:one'},input={operation:'submit',kind:'vc',title:'Motivation VC',description:'Completed meeting with student; attendance verified in register.',event:'vc-10nov',evidenceReference:'Synthetic verified meeting register',date:'2026-11-10',studentKeys:['X:a:one'],requestId:'claim_test_001'};
 test('automatic rules count approved present students, evaluated tests, unique contact students and News once',()=>{const data=fixture(),summary=creditSummary(data);assert.equal(summary.totalPoints,140);assert.equal(summary.members.length,2);assert.equal(summary.members.find(m=>m.id==='X:one').total,120);assert.equal(summary.members.find(m=>m.id==='support:prt').total,20);assert.ok(!JSON.stringify(summary).includes('PRIVATE_PHOTO'));assert.ok(!JSON.stringify(summary).includes('private address'));assert.ok(!JSON.stringify(summary).includes('private phone'));assert.equal(automaticCredits(data).filter(r=>r.kind==='contact').length,1);data.mission.remedialPlans.plan.sessions['2026-11-10'].status='returned';assert.equal(creditSummary(data).totalPoints,90);data.mission.remedialPlans.plan.status='cancelled';assert.equal(creditSummary(data).totalPoints,90);});
@@ -35,4 +36,27 @@ test('invalid evaluations, deleted sources and reused IDs after a bank reset do 
 test('lightweight credit inputs preserve every score, rank, claim and alias while leaving original images intact',async()=>{
  const {creditQuestions,creditPapers,creditEvaluations,creditPosts,creditMission}=await import('../_server/credit-source-data.js');const data=fixture();data.questions={QEN001:{id:'QEN001',contributorId:'X:one',subjectName:'English',stem:'Original question',image:'PHOTO'.repeat(1000),createdAt:1}};data.papers={QPEN001:{id:'QPEN001',createdBy:'XII:one',questionIds:['QEN001'],questions:[data.questions.QEN001],createdAt:2}};data.mission.studentPhotos={one:{data:'ORIGINAL_PHOTO'}};data.mission.staffPhotos={one:{data:'STAFF_PHOTO'}};data.mission.conversationAudit={one:{notes:'Private original audit'}};data.mission.conversations={thread:{context:{kind:'general'},createdAt:now}};data.mission.records={reply:{conversationId:'thread',visibility:'general',authorId:'X:one',notes:'Contribution',updatedAt:now}};
  const original=structuredClone(data),light={...data,mission:creditMission(data.mission),questions:creditQuestions(data.questions),papers:creditPapers(data.papers),evaluations:creditEvaluations(data.evaluations),posts:creditPosts(data.posts)};const bank=applyCreditClaim({},input,actor,data,now).next;assert.deepEqual(creditSummary(light,bank,now),creditSummary(data,bank,now));assert.deepEqual(applyCreditClaim(bank,{operation:'approve',claimId:'credit_'+input.requestId,expectedRevision:0},{id:'principal'},light,now),applyCreditClaim(bank,{operation:'approve',claimId:'credit_'+input.requestId,expectedRevision:0},{id:'principal'},data,now));assert.deepEqual(data,original);assert.ok(!JSON.stringify(light.questions).includes('PHOTOPHOTO'));assert.ok(!JSON.stringify(light.papers).includes('Original question'));
+});
+
+test('final Samagam PB-1 subject credits match the academic bands and count each assigned student once',()=>{
+ const data=fixture(),{draft,mission}=data,section=draft.classes.X.sections.a;
+ section.subjects.sci={name:'Science'};
+ const marks={};
+ for(const [id,score] of Object.entries({secure:60,pass:33,border:32,cutoff:26,fail:25,critical:20,absent:null,local:70,missing:undefined})){
+  section.students[id]={name:id,roll:id,subjects:{sci:true}};
+  if(score===undefined)continue;
+  marks['X:a:'+id]={score,maximum:80,absent:id==='absent',exam:{type:'PB-1'},importSource:id==='local'?'local':PB1_SAMAGAM_SOURCE};
+ }
+ mission.pb1Approvals={[pb1ApprovalKey('X','a','sci')]:{marks}};
+ mission.allocations={a:{classId:'X',sectionId:'a',subjectId:'sci',staffId:'X:one'},alias:{classId:'X',sectionId:'a',subjectId:'sci',staffId:'XII:one'}};
+ const scores=()=>automaticCredits(data).filter(item=>item.kind==='pb1');
+ assert.deepEqual(scores(),[]);
+ mission.samagamPB1={importedAt:now};
+ assert.deepEqual(Object.fromEntries(scores().map(item=>[item.studentKey,item.points])),{
+  'X:a:secure':300,'X:a:pass':300,'X:a:border':0,'X:a:cutoff':0,'X:a:fail':-100,'X:a:critical':-100
+ });
+ assert.ok(scores().every(item=>item.staffId==='X:one'));
+ assert.equal(creditSummary(data).members.find(item=>item.id==='X:one').breakdown.pb1.points,400);
+ mission.allocations={};
+ assert.deepEqual(scores(),[]);
 });

@@ -1,6 +1,6 @@
 import {imageCanvas,compressedPhoto} from './cbse-mcq-image.js';
 import {el,options} from './cbse-ui.js';
-import {CREDIT_RULES,creditMotivation,creditRateText} from './cbse-contribution-credit-model.js';
+import {CREDIT_RULES,PB1_SCORE_RATES,creditMotivation,creditRateText} from './cbse-contribution-credit-model.js';
 const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b;};
 const time=value=>value?new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(value)):'—';
 const field=(parent,label,name,tag='input')=>{const l=el('label',label),n=el(tag);n.name=name;l.append(n);parent.append(l);return n;};
@@ -27,7 +27,7 @@ const creditSuggestions=[
  ['news','Team News','Share a useful team update through Team News.'],
  ['conversation','Team conversations','Contribute to a team conversation. Credit is awarded once per member per conversation.'],
  ['weekly','Weekly test improvement','Show the previous and current results, the week, and students who improved.'],
- ['preboard','PB-1 / PB-2 performance','Record actual Preboard performance with the test, subject and benefited students.'],
+ ['preboard','PB-2 performance','Record PB-2 performance with the test, subject and benefited students.'],
  ['final','Perfect final result with quality','Provide final-result evidence for Principal verification of the quality standard.'],
  ['writing','Invigilated writing practice','Supervise students’ writing in an extra time period. Select present students, enter the start/end time and attach a classroom photo.'],
  ['additional','Additional teaching period','Teach in place of a games, library or similar regular period. Select the class-section and activity date, and attach a classroom photo. Credit is once per class per week.'],
@@ -35,9 +35,9 @@ const creditSuggestions=[
  ['custom','Add new contribution','Describe a new contribution, select benefited students if applicable and attach evidence. Leave points to the Principal.']
 ];
 const pb1ScoreRates=[
- ['PB-1 · Above Borderline','+300 points per student','Final PB-1 category from Samagam'],
- ['PB-1 · Borderline','0 points per student','Final PB-1 category from Samagam'],
- ['PB-1 · Fail or Critical Fail','−100 points per student','Final PB-1 category from Samagam']
+ ['PB-1 · Above Borderline','+'+PB1_SCORE_RATES.aboveBorderline+' points per student',CREDIT_RULES.pb1.note],
+ ['PB-1 · Borderline',PB1_SCORE_RATES.borderline+' points per student',CREDIT_RULES.pb1.note],
+ ['PB-1 · Fail or Critical Fail','−'+Math.abs(PB1_SCORE_RATES.fail)+' points per student',CREDIT_RULES.pb1.note]
 ];
 function minusMarkingAlert(){const note=el('p',undefined,'credit-minus-alert');note.append(el('strong','⚠️ Minus marking alert'),el('span','Performance decline from PB-1 to PB-2: −200 points per student.'),el('em','(This will not happen.)'));return note;}
 function creditPopup(text,action,onClaim){
@@ -53,7 +53,7 @@ export function renderContributionCredits(parent,ctx){
  const tools=el('details',undefined,'credit-tools');tools.append(el('summary','Find member / refresh'));const toolbar=el('div',undefined,'filters'),search=field(toolbar,'Find a team member','credit-search'),member=field(toolbar,'Member details','credit-member','select'),refresh=button('Refresh credit',load);search.type='search';toolbar.append(refresh);tools.append(toolbar);parent.append(tools);
  function openClaim(staffId=''){compose.open=true;if(staffId)name.value=staffId;compose.scrollIntoView({block:'start'});creditPopup('Choose a way to support students and improve your credit score. Complete the activity first. Automatic points are locked; other completed work can be claimed with evidence.',null,(choice,label)=>{kind.value=choice;category();if(!title.value.trim())title.value=label;form.dataset.portalDirty='true';compose.open=true;compose.scrollIntoView({block:'start'});});}
  const rules=el('details',undefined,'credit-rules');rules.append(el('summary','Contribution rate list · points and units'));const ruleBody=table(rules,['Contribution','Rate','Basis']);for(const [kind,rule] of Object.entries(CREDIT_RULES)){
-  const rows=kind==='preboard'?[...pb1ScoreRates,['Real performance · PB-2',creditRateText(rule),'Specify PB-2 and the subject. Attach performance evidence.']]:[[rule.label,creditRateText(rule),rule.note]];
+  const rows=kind==='pb1'?pb1ScoreRates:[[rule.label,creditRateText(rule),rule.note]];
   for(const values of rows){
    const row=el('tr');
    for(const value of values)cell(row,value);

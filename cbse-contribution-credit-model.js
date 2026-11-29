@@ -1,12 +1,16 @@
+import {academicMarkBand} from './cbse-academic-model.js';
+import {approvedPB1Mark,PB1_SAMAGAM_SOURCE} from './cbse-academic-exam-kind.js';
 import {remedialSessionCompleted} from './cbse-remedial-status.js';
 import {mcqPreparationCredits,validMCQCreditEvaluation} from './cbse-mcq-preparation-credit.js';
 import {missionMemberAllowed} from './cbse-mission-membership.js';
 import {conversationThreads} from './cbse-conversation-model.js';
 import {staffIndex,studentIndex} from './cbse-mission-model.js';
 import {teacherIdentityIds} from './cbse-view-data.js';
+export const PB1_SCORE_RATES=Object.freeze({aboveBorderline:300,borderline:0,fail:-100});
 export const CREDIT_RULES={
  final:{label:'Perfect result with quality',rate:1000,unit:'student',mode:'review',note:'Final result and quality standard require Principal verification.'},
- preboard:{label:'Real performance · PB-1 / PB-2',rate:300,unit:'student per PB exam',mode:'review',note:'Specify PB-1 or PB-2 and the subject; attach actual performance evidence.'},
+ pb1:{label:'PB-1 · Final Samagam performance',mode:'automatic',note:'One score per student and subject for the assigned subject teacher.'},
+ preboard:{label:'Real performance · PB-2',rate:300,unit:'student per PB exam',mode:'review',note:'Specify PB-2 and the subject. Attach actual performance evidence.'},
  weekly:{label:'Weekly test · progressive improvement',rate:200,unit:'student per weekly test',mode:'review',note:'Record previous and current test results and the week.'},
  remedial:{label:'Completed remedial class',rate:50,unit:'student per class',mode:'automatic',note:'Only present students in submitted class records.'},
  mcqQuestion:{label:'MCQ question contributed',rate:1,unit:'question',mode:'automatic',note:'Preparation only: 1 point per saved question until its contributor evaluates students using it.'},
@@ -23,7 +27,7 @@ export const CREDIT_RULES={
 };
 const entries=v=>Object.entries(v||{}),check=(v,m)=>{if(!v)throw Error(m);};
 const clean=(v,max,label)=>{check(typeof v==='string'&&v.trim()&&v.length<=max,'Enter '+label+'.');return v.trim();};
-export const creditRateText=rule=>rule.rate?rule.rate.toLocaleString('en-IN')+(rule.rate===1?' point per ':' points per ')+rule.unit:'Points decided by Principal · per student / event';
+export const creditRateText=rule=>rule===CREDIT_RULES.pb1?'Category-based points per student and subject':rule.rate?rule.rate.toLocaleString('en-IN')+(rule.rate===1?' point per ':' points per ')+rule.unit:'Points decided by Principal · per student / event';
 const stableKey=(kind,staffId,event,student='')=>JSON.stringify([kind,staffId,event,student]);
 export function creditDirectory(faculty,mission){
  const all=staffIndex(faculty,mission),canonical=id=>typeof id==='string'&&id?(teacherIdentityIds(id,faculty,mission).filter(key=>all[key])[0]||id):'';
@@ -35,7 +39,34 @@ export function creditDirectory(faculty,mission){
 }
 export function automaticCredits(data){
  const {faculty={},mission={},evaluations={},posts={}}=data,{all,canonical}=creditDirectory(faculty,mission),ledger=new Map();
- const add=(kind,member,event,student,at,detail,href)=>{const staffId=canonical(member);if(!all[staffId]||!member||!missionMemberAllowed(all[staffId]))return;const key=stableKey(kind,staffId,event,student);if(!ledger.has(key))ledger.set(key,{key,kind,staffId,studentKey:student,event,at:Number(at)||0,detail,href,points:CREDIT_RULES[kind].rate,origin:'automatic'});};
+ const add=(kind,member,event,student,at,detail,href,points=CREDIT_RULES[kind].rate)=>{const staffId=canonical(member);if(!all[staffId]||!member||!missionMemberAllowed(all[staffId]))return;const key=stableKey(kind,staffId,event,student);if(!ledger.has(key))ledger.set(key,{key,kind,staffId,studentKey:student,event,at:Number(at)||0,detail,href,points,origin:'automatic'});};
+ if(mission.samagamPB1?.importedAt){
+  const teachers=new Map();
+  for(const allocation of Object.values(mission.allocations||{})){
+   const id=canonical(allocation.staffId);
+   if(all[id]?.status!=='active'||!missionMemberAllowed(all[id]))continue;
+   const key=JSON.stringify([allocation.classId,allocation.sectionId,allocation.subjectId]);
+   if(!teachers.has(key))teachers.set(key,new Set());
+   teachers.get(key).add(id);
+  }
+  for(const person of Object.values(studentIndex(data.draft))){
+   for(const [subjectId,enrolled] of entries(person.subjects)){
+    if(!enrolled)continue;
+    const mark=approvedPB1Mark(mission,person,subjectId);
+    if(mark?.importSource!==PB1_SAMAGAM_SOURCE||mark.exam?.type!=='PB-1'||mark.absent||
+       !Number.isFinite(mark.score)||!Number.isFinite(mark.maximum)||mark.maximum<=0||mark.score<0||mark.score>mark.maximum)continue;
+    const assigned=teachers.get(JSON.stringify([person.classId,person.sectionId,subjectId]));
+    if(assigned?.size!==1)continue;
+    const band=academicMarkBand(mark);
+    const category=band==='critical'||band==='red'?'fail':band==='yellow'?'borderline':'aboveBorderline';
+    const label={critical:'Critical Fail',red:'Fail',yellow:'Borderline',pass:'Pass above Borderline',green:'Secure Pass'}[band];
+    const subject=person.subjectCatalog?.[subjectId]?.name||subjectId;
+    add('pb1',[...assigned][0],'PB-1|'+subjectId,person.key,mission.samagamPB1.importedAt,
+     'PB-1 · '+person.classId+'-'+person.section+' · '+subject+' · '+label,
+     'cbse-mission.html#'+new URLSearchParams({student:person.key}),PB1_SCORE_RATES[category]);
+   }
+  }
+ }
  for(const[id,p]of entries(mission.remedialPlans))if(p.status!=='cancelled')for(const[date,s]of entries(p.sessions))if((p.dates||[]).includes(date)&&remedialSessionCompleted(s))for(const key of new Set(s.presentKeys||[]))if(p.studentKeys?.includes(key))add('remedial',p.teacherId,id+':'+date,key,s.verifiedAt||s.submittedAt,`${date} · ${p.subjectName||'Remedial class'}`,'cbse-mission.html#'+new URLSearchParams({tab:'remedial',reviewPlan:id,reviewDate:date}));
  for(const r of Object.values(evaluations).filter(validMCQCreditEvaluation))add('mcq',r.originalEvaluatorId||r.evaluatorId,r.paperId,r.studentKey,r.evaluatedAt,`${r.paperId} · evaluated`,'cbse-mission.html#'+new URLSearchParams({student:r.studentKey}));
  for(const r of mcqPreparationCredits(data,canonical))add(r.kind,r.member,r.event,'',r.at,r.detail,r.href);
@@ -65,6 +96,7 @@ export function applyCreditClaim(bank,input,actor,data,now){
  }
  check(input.operation==='submit','Choose a credit claim action.');check(all[actor.id]?.status==='active','Choose an active team member and verify their PIN.');check(Object.hasOwn(CREDIT_RULES,input.kind),'Choose a valid contribution type.');check(typeof input.requestId==='string'&&/^[A-Za-z0-9_-]{8,80}$/.test(input.requestId),'Reload the claim form.');
  const kind=input.kind,rule=CREDIT_RULES[kind];check(rule.mode!=='automatic','Automatic contribution credit is locked. Complete the activity in its manager; points are generated from saved work.');const title=clean(input.title,160,'a short contribution title'),description=clean(input.description,2000,'the work done and supporting evidence'),event=clean(input.event,120,'the test, class, conversation or activity reference'),date=clean(input.date,10,'the activity date');check(/^\d{4}-\d{2}-\d{2}$/.test(date)&&!Number.isNaN(Date.parse(date+'T00:00:00Z'))&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date&&date<=new Date(now+19800000).toISOString().slice(0,10),'Choose a valid completed activity date, not a future date.');
+ if(kind==='preboard')check(!/\b(?:PB|pre[ -]?board)[ -]?1\b/i.test(title+' '+event),'PB-1 scores are automatic from final Samagam marks.');
  const students=studentIndex(data.draft),studentKeys=input.studentKeys||[];check(Array.isArray(studentKeys)&&studentKeys.length<=500&&new Set(studentKeys).size===studentKeys.length&&studentKeys.every(k=>typeof k==='string'&&Object.hasOwn(students,k)),'Choose valid distinct students from the saved roster.');if(!['news','conversation','custom','additional'].includes(kind))check(studentKeys.length>0,'Select the students who benefited.');else if(kind!=='custom')check(studentKeys.length===0,'This contribution is counted once per activity, not per student.');
  let unitEvent=event,scope={};
  if(kind==='writing'){const start=String(input.startTime||''),end=String(input.endTime||'');check(/^([01]\d|2[0-3]):[0-5]\d$/.test(start)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(end)&&end>start,'Enter a valid extra-period start and end time.');unitEvent=date+'|'+start+'-'+end;scope={startTime:start,endTime:end};}
