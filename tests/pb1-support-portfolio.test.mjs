@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {portfolioCases} from '../_server/pb1-support-portfolio.js';
+import {portfolioCases,portfolioPerformanceTargets} from '../_server/pb1-support-portfolio.js';
 import {pb1ConferenceOverview} from '../_server/pb1-hq-verification.js';
 import {PB1_SAMAGAM_SOURCE} from '../cbse-academic-exam-kind.js';
 
@@ -23,4 +23,22 @@ test('conference stream totals reconcile with Class XII and the overview contain
   assert.equal(row.passed+row.failed,row.appeared);
   assert.equal(row.students,undefined);
  }
+});
+
+test('performance targets show only permitted final Samagam critical, failed and borderline subjects',()=>{
+ const scopes=[
+  {classId:'X',section:'A',paperName:'English'},
+  {classId:'X',section:'A',paperName:'Maths'},
+  {classId:'XII',section:'B',paperName:'Physics'}
+ ];
+ const row=(scope,band,overrides={})=>({scope,key:scope===2?'y':'x',name:scope===2?'Example B':'Example A',roll:1,
+  current:{importSource:PB1_SAMAGAM_SOURCE,band,score:25,maximum:80,...overrides}});
+ const rows=[row(0,'yellow'),row(1,'critical'),row(2,'red'),row(0,'green'),row(1,'red',{absent:true}),row(2,'red',{importSource:'local'})];
+ const all=portfolioPerformanceTargets({scopes,rows});
+ assert.deepEqual(all.map(({section,subjects})=>[section,subjects.map(s=>[s.subject,s.band])]),[
+  ['XA',[['Maths','critical'],['English','yellow']]],['XIIB',[['Physics','red']]]
+ ]);
+ const assigned=portfolioPerformanceTargets({scopes,rows},paper=>paper.paperName==='English');
+ assert.equal(assigned.length,1);
+ assert.deepEqual(assigned[0].subjects.map(({subject})=>subject),['English']);
 });

@@ -375,3 +375,9 @@
 .portfolio-teacher-profile :is(strong,small){display:block;overflow-wrap:anywhere}
 .portfolio-teacher-profile small{margin-top:3px;color:#47635d}
 @media print{.portfolio-profile-heading,.portfolio-teacher-profile{break-inside:avoid}}
+
+.task5-target-table th,.task5-target-table td{vertical-align:top}
+.task5-target-mark{display:grid;gap:3px;min-width:9rem;padding:7px 9px;border-radius:6px;color:#193447}
+.task5-target-mark.critical{background:#f8dadf;color:#761326}
+.task5-target-mark.red{background:#ffe6dd;color:#82331f}
+.task5-target-mark.yellow{background:#fff1c7;color:#694900}

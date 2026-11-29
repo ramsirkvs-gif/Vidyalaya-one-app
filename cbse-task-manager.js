@@ -1681,6 +1681,41 @@ function task5Overview(overview){
  return section;
 }
 
+function task5PerformanceTargets(rows){
+ const section=el('section',undefined,'task-card');
+ section.append(el('h3','Student performance targets'),
+  el('p','Final Samagam PB-1 results in Critical Fail, Fail or Borderline.'));
+ const labels={critical:'Critical Fail',red:'Fail',yellow:'Borderline'};
+ for(const classId of ['X','XII']){
+  const students=rows.filter(row=>row.classId===classId),group=el('details');
+  group.open=students.length>0;
+  group.append(el('summary','Class '+classId+' · '+students.length+' students'));
+  section.append(group);
+  if(!students.length){group.append(el('p','No matching performance targets.'));continue;}
+  const wrap=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals task5-target-table');
+  wrap.tabIndex=0;wrap.setAttribute('aria-label','Class '+classId+' performance targets');
+  const header=table.createTHead().insertRow(),body=table.createTBody();
+  const max=Math.max(...students.map(student=>student.subjects.length));
+  for(const name of ['Name','Class / section','Target subjects',...Array.from({length:max},(_,index)=>'Subject '+(index+1))]){
+   const th=el('th',name);th.scope='col';header.append(th);
+  }
+  for(const student of students){
+   const row=body.insertRow(),name=el('th',student.name);name.scope='row';row.append(name);
+   row.insertCell().textContent=student.section;
+   row.insertCell().append(el('strong',String(student.subjects.length)));
+   for(let index=0;index<max;index++){
+    const cell=row.insertCell(),subject=student.subjects[index];
+    if(!subject){cell.textContent='—';continue;}
+    const marks=el('div',undefined,'task5-target-mark '+subject.band);
+    marks.append(el('strong',subject.subject),el('span',subject.score+'/'+subject.maximum+' · '+labels[subject.band]));
+    cell.append(marks);
+   }
+  }
+  wrap.append(table);group.append(wrap);
+ }
+ return section;
+}
+
 async function openSupportPortfolio(teacherMode=false){
  const asPrincipal=principal&&!teacherMode;
  const back=()=>{if(discard())return principal?drawPrincipal():drawStaff();};
@@ -1691,8 +1726,8 @@ async function openSupportPortfolio(teacherMode=false){
   {action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-read',staffId,pin},asPrincipal);
  const content=el('div');
  function render(data,staffId='',view={}){
-  content.replaceChildren();
-  if(asPrincipal)content.append(el('h3','Teacher and class portfolios'));
+  content.replaceChildren(task5PerformanceTargets(data.performanceTargets||[]));
+  content.append(el('h3','Teacher and class portfolios'));
   content.append(el('p','Recorded efforts, action taken and action plans · HQ report reference '+data.updated));
   if(!data.students.length){content.append(el('p','No reported PB-1 fail cases are available for this view.'));return;}
   const classOf=student=>student.classId||(/^XII/.test(student.section)?'XII':'X');
@@ -1974,7 +2009,7 @@ async function openSupportPortfolio(teacherMode=false){
  }
  const {teachers,published,overview}=await request({action:'task-read',operation:'portfolio-directory'});
  if(!published){card.append(el('p','Task 5 is awaiting publication.'));return;}
- card.append(task5Overview(overview),el('h3','Teacher and class portfolios'),el('p','Sign in with your PIN to view assigned students and record efforts and action plans.'));
+ card.append(task5Overview(overview),el('p','Sign in with your PIN to view student performance targets and assigned portfolios.'));
  const login=form(),person=field(login,'Select your name','portfolio-teacher','select'),
   pin=field(login,'Personal PIN','portfolio-pin','password');
  options(person,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])]);

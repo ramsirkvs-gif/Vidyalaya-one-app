@@ -1,7 +1,7 @@
 import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
 import {readFile} from 'node:fs/promises';
-import {portfolioCases,portfolioView,portfolioAction} from './pb1-support-portfolio.js';
+import {isPB1PerformanceTarget,portfolioPerformanceTargets,portfolioCases,portfolioView,portfolioAction} from './pb1-support-portfolio.js';
 import {hqPB1Verification,pb1ConferenceOverview} from './pb1-hq-verification.js';
 import {parseRetestCSV,retestUpdates,RETEST_STEPS} from '../cbse-task-retest-model.js';
 import {checkTaskSlipDrive,uploadTaskSignedSlip} from './task-signed-slip-drive.js';
@@ -345,16 +345,23 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   const identity=id=>teacherIdentityIds(id,faculty,mission).sort()[0]||id;
   const ids=actor.id?new Set(teacherIdentityIds(actor.id,faculty,mission)):undefined;
   const report=pb1Report(draft,mission,directory,undefined,identity);
-  const cases=portfolioCases(report).flatMap(entry=>{
-   const {classId,sectionId}=entry.paper;
+  const permissions=paper=>{
+   const {classId,sectionId}=paper;
    const roles=faculty?.classes?.[classId]?.roles?.[sectionId];
    const classTeacherKeys=[roles?.classTeacher,roles?.coClassTeacher].filter(Boolean)
     .map(id=>classId+':'+id).filter(id=>directory[id]?.status==='active').map(identity);
    const canRecordIssues=!!ids&&classTeacherKeys.some(id=>ids.has(id));
-   const canRecordPlan=!!ids&&entry.paper.teachers.some(({key})=>ids.has(key));
-   return !ids||canRecordIssues||canRecordPlan?[{...entry,classTeacherKeys,canRecordIssues,canRecordPlan}]:[];
+   const canRecordPlan=!!ids&&paper.teachers.some(({key})=>ids.has(key));
+   return {classTeacherKeys,canRecordIssues,canRecordPlan};
+  };
+  const canView=({canRecordIssues,canRecordPlan})=>!ids||canRecordIssues||canRecordPlan;
+  const cases=portfolioCases(report).flatMap(entry=>{
+   const assigned=permissions(entry.paper);
+   return canView(assigned)?[{...entry,...assigned}]:[];
   });
-  return {cases,ids,directory};
+  return {cases,ids,directory,performanceTargets:()=>portfolioPerformanceTargets(report,paper=>canView(permissions(paper))),
+   targetTeacherKeys:()=>[...new Set(report.rows.filter(row=>isPB1PerformanceTarget(row.current)).map(row=>row.scope))]
+    .flatMap(scope=>{const paper=report.scopes[scope];return [...permissions(paper).classTeacherKeys,...paper.teachers.map(({key})=>key)];})};
  }
  async function supportPortfolio(input,actor){
   const publicationPath='cbse/taskPB1PortfolioPublished';
@@ -369,8 +376,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(input.operation==='portfolio-directory'){
    if(!published)return {published,teachers:[]};
    const [{draft,faculty,mission},access]=await Promise.all([context(),read('cbse/staffAccess')]);
-   const {cases,directory}=supportPortfolioData(draft,faculty,mission,actor);
-   const assigned=new Set(cases.flatMap(entry=>[...entry.classTeacherKeys,...entry.paper.teachers.map(({key})=>key)]));
+   const {cases,directory,targetTeacherKeys}=supportPortfolioData(draft,faculty,mission,actor);
+   const assigned=new Set([...targetTeacherKeys(),...cases.flatMap(entry=>[...entry.classTeacherKeys,...entry.paper.teachers.map(({key})=>key)])]);
    return {published,overview:pb1ConferenceOverview(),teachers:evaluatorDirectory(directory,access||{},id=>teacherIdentityIds(id,faculty,mission),assigned)};
   }
   if(input.operation==='portfolio-advisory-save'){
@@ -397,9 +404,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const [{draft,faculty,mission},actions,advisories]=await Promise.all([
     context(),read('cbse/taskPB1Portfolio'),actor.uid?read('cbse/taskPB1Advisories'):null
    ]);
-   const {cases,ids,directory}=supportPortfolioData(draft,faculty,mission,actor);
+   const {cases,ids,directory,performanceTargets}=supportPortfolioData(draft,faculty,mission,actor);
    const byCase=source=>Object.fromEntries(cases.flatMap(({key,row})=>[key,JSON.stringify(['issues',row.key])]).map(key=>[key,source?.[createHash('sha256').update(key).digest('hex')]]));
-   return {...portfolioView(cases,mission,byCase(actions),ids,draft,directory,byCase(advisories)),published,
+   return {...portfolioView(cases,mission,byCase(actions),ids,draft,directory,byCase(advisories)),published,performanceTargets:performanceTargets(),
     ...(actor.uid?{overview:pb1ConferenceOverview(),samagamImportedAt:mission.samagamPB1?.importedAt||null}:{})};
   }
   if(typeof input.caseKey!=='string'||input.caseKey.length>700||

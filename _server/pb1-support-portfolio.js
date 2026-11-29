@@ -15,6 +15,24 @@ const reported=new Set(groups.filter(group=>!group.total.at(-1)&&group.sections.
 const paperKey=paper=>JSON.stringify([paper.classId+paper.section,paper.paperName]);
 export const portfolioCaseKey=(student,paper)=>JSON.stringify([student,paper.subjectId]);
 
+const targetBands=['critical','red','yellow'];
+
+export function isPB1PerformanceTarget(mark){
+ return mark?.importSource===PB1_SAMAGAM_SOURCE&&!mark.absent&&targetBands.includes(mark.band);
+}
+
+export function portfolioPerformanceTargets(report,canView=()=>true){
+ const students=new Map();
+ for(const {scope,key,name,roll,current} of report.rows){
+  const paper=report.scopes[scope];
+  if(!isPB1PerformanceTarget(current)||!canView(paper))continue;
+  if(!students.has(key))students.set(key,{name,roll,classId:paper.classId,section:paper.classId+paper.section,subjects:[]});
+  students.get(key).subjects.push({subject:paper.paperName||paper.subject,score:current.score,maximum:current.maximum,band:current.band});
+ }
+ for(const student of students.values())student.subjects.sort((a,b)=>targetBands.indexOf(a.band)-targetBands.indexOf(b.band)||a.subject.localeCompare(b.subject));
+ return [...students.values()].sort((a,b)=>a.section.localeCompare(b.section)||String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true})||a.name.localeCompare(b.name));
+}
+
 export function portfolioCases(report,teacherIds){
  return report.rows.flatMap(row=>{
   const paper=report.scopes[row.scope],mark=row.current;
