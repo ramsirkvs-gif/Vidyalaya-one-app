@@ -403,3 +403,9 @@
 .task6-section-trend>span{padding:2px 6px;border-radius:5px;background:#e2e9f0;color:#2e485f}
 .task6-section-trend>.task6-trend-improved{background:#d7efe0;color:#174e33}
 .task6-section-trend>.task6-trend-decreased{background:#f9e0e7;color:#79233c}
+
+.task6-evidence-actions{display:flex;flex-wrap:wrap;gap:7px;margin:5px 0}
+.task-app .task6-evidence-actions button{min-height:44px}
+.task6-evidence-files:empty{display:none}
+.task6-evidence-files{list-style:none;padding:0}
+.task6-evidence-files li{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:6px;overflow-wrap:anywhere}

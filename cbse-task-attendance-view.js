@@ -14,6 +14,58 @@ async function evidenceFile(file){
  return {name:file.name,encoded};
 }
 
+function evidencePicker(editor,enabled){
+ const files=[],controls=el('div',undefined,'task6-evidence-actions'),list=el('ul',undefined,'task6-evidence-files');
+ const status=el('p');status.setAttribute('role','status');
+ const choose=el('input'),camera=el('input');
+ choose.type=camera.type='file';choose.hidden=camera.hidden=true;
+ choose.accept='.pdf,.jpg,.jpeg,.png';choose.multiple=true;
+ camera.accept='image/*';camera.setAttribute('capture','environment');
+ let preparing=false;
+ function pickerButton(label,input){
+  const pick=el('button',label);pick.type='button';pick.disabled=!enabled;
+  pick.onclick=()=>input.click();return pick;
+ }
+ function draw(){
+  list.replaceChildren();
+  files.forEach((file,index)=>{
+   const item=el('li'),remove=el('button','Remove');
+   remove.type='button';remove.setAttribute('aria-label','Remove '+file.name);
+   remove.onclick=()=>{files.splice(index,1);status.textContent='';draw();};
+   item.append(el('span',file.name),remove);list.append(item);
+  });
+ }
+ function add(selection){
+  const total=[...files,...selection];
+  if(total.length>5||total.reduce((sum,file)=>sum+file.size,0)>2_500_000)
+   throw Error('Choose up to five evidence files, 2.5 MB total.');
+  files.push(...selection);editor.dataset.portalDirty='true';status.textContent='';draw();
+ }
+ choose.onchange=()=>{
+  const selection=[...choose.files];choose.value='';
+  if(!selection.length)return;
+  try{add(selection);}catch(error){status.textContent=error.message;}
+ };
+ camera.onchange=async()=>{
+  const shot=camera.files[0];camera.value='';
+  if(!shot||preparing)return;
+  preparing=true;status.textContent='Preparing photo…';
+  try{
+   const {scanPhoto}=await import('./cbse-task-scan-pdf.js');
+   const photo=await scanPhoto(shot);
+   URL.revokeObjectURL(photo.url);
+   const filename=(shot.name.replace(/\.[^.]+$/,'')||'Camera photo').slice(0,110)+'.jpg';
+   add([new File([photo.jpeg],filename,{type:'image/jpeg'})]);
+  }catch(error){status.textContent=error.message||'The photo could not be prepared.';}
+  finally{preparing=false;}
+ };
+ controls.append(pickerButton('Choose files',choose),pickerButton('Take photo',camera));
+ editor.append(el('strong','Optional evidence'),controls,choose,camera,list,status,
+  el('p',enabled?'Parent letters, meeting records or home-visit photos. PDF, JPEG or PNG, up to five files and 2.5 MB total.':
+   'Evidence upload opens when the Principal sets the Drive folder.'));
+ return {files,isPreparing:()=>preparing};
+}
+
 export async function openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait}){
  const card=el('section',undefined,'task-card'),content=el('div');
  host.replaceChildren(button('Back to task list',back),card);
@@ -109,17 +161,14 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   reporter.required=true;
   const action=field(editor,'Action taken / comment','attendance6-action','textarea');
   action.maxLength=1500;
-  const evidence=field(editor,'Optional evidence · parent letters, meeting records or home-visit photos','attendance6-evidence','file');
-  evidence.accept='.pdf,.jpg,.jpeg,.png';evidence.multiple=true;evidence.disabled=!evidenceEnabled;
-  if(evidenceEnabled)editor.append(el('p','PDF, JPEG or PNG. Up to five files, 2.5 MB total.'));
-  if(!evidenceEnabled)editor.append(el('p','Evidence upload opens when the Principal sets the Drive folder.'));
+  const evidence=evidencePicker(editor,evidenceEnabled);
   const pin=field(editor,'Personal PIN to save','attendance6-save-pin','password');pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
   editor.append(el('button','Save attendance update'));
   const entryId=crypto.randomUUID();
-  editor.onsubmit=event=>{event.preventDefault();const secret=pin.value;pin.value='';run(async()=>{
-   const files=[...evidence.files];
-   if(files.length>5||files.reduce((sum,file)=>sum+file.size,0)>2_500_000)throw Error('Choose up to five evidence files, 2.5 MB total.');
-   const attachments=await Promise.all(files.map(evidenceFile));
+  editor.onsubmit=event=>{event.preventDefault();
+   if(evidence.isPreparing()){message('Wait for the photo to finish preparing.');return;}
+   const secret=pin.value;pin.value='';run(async()=>{
+   const attachments=await Promise.all(evidence.files.map(evidenceFile));
    await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId,actionTaken:action.value,evidence:attachments});
    editor.dataset.portalDirty='false';
    draw({...await readStaff(),openStudent:student.key});
