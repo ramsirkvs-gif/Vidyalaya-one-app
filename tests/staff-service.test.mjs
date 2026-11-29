@@ -780,3 +780,32 @@ test('published Task 5 staff browsing requires staff viewing access and PIN save
  await service('pin-submit',{...save,staffId:'X:one',pin:'123'});
  assert.equal((await staffView()).students[0].subjects[0].actions[0].taken,'Contacted family');
 });
+
+test('Task 6 staff can browse published cases and only assigned teachers can report',async()=>{
+ const {data,service}=fixture(),{cbse}=data;
+ const {createHash}=await import('node:crypto');
+ cbse.facultyDraft.classes.X.roles={a:{classTeacher:'one'}};
+ cbse.facultyDraft.classes.X.teachers.two={name:'Unassigned Teacher',designation:'TGT',status:'active'};
+ const studentKey='X:a:one',caseKey=createHash('sha256').update(studentKey).digest('hex');
+ cbse.taskAttendance={published:true,imported:2,threshold:75,folder:'privateFolder',
+  targets:{[studentKey]:[70,68],'X:b:two':[73,null]},
+  updates:{[caseKey]:{sample:{actionTaken:'Contacted family',teacher:'Teacher',at:1,
+   evidence:[{name:'Private notice.pdf',url:'https://drive.google.com/open?id=privateNotice'}]}}}};
+ await service('set-pin',{staffId:'X:one',pin:'123'},'principal');
+ await service('set-pin',{staffId:'X:two',pin:'234'},'principal');
+ const read={operation:'attendance6-staff-read'};
+ await assert.rejects(service('task-read',read),/viewing|password/i);
+ const login=await service('view-login',{password:'synthetic-curtain'}),session={viewerToken:login.viewerToken};
+ const view=await service('task-read',read,'','test',session),assigned=view.rows.find(row=>row.key===studentKey);
+ assert.equal(view.rows.length,2);
+ assert.deepEqual(assigned.commentTeachers.map(person=>person.id),['X:one']);
+ assert.deepEqual(view.rows.find(row=>row.key==='X:b:two').commentTeachers,[]);
+ assert.equal(assigned.updates[0].evidenceCount,1);
+ assert.doesNotMatch(JSON.stringify(view),/privateFolder|privateNotice|Private notice/);
+ const save={operation:'task-manager',taskOperation:'attendance6-save',studentKey,entryId:'12345678-1234-1234-1234-123456789012',actionTaken:'Follow-up planned'};
+ await assert.rejects(service('pin-submit',{...save,staffId:'X:two',pin:'234'}),/assigned class teacher/);
+ await service('pin-submit',{...save,staffId:'X:one',pin:'123'});
+ assert.equal((await service('task-read',read,'','test',session)).rows.find(row=>row.key===studentKey).updates[0].actionTaken,'Follow-up planned');
+ await service('task-principal',{operation:'attendance6-unpublish'},'principal');
+ await assert.rejects(service('task-read',read,'','test',session),/awaiting publication/);
+});

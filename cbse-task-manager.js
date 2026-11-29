@@ -72,7 +72,7 @@ const PB1_CONFERENCE_TITLE='PB-1 Performance, Action Taken and Action Plan for t
 const PB1_CONFERENCE_DATES='4–5 December 2026';
 
 function openTask6(){
- return openAttendanceTask(host,{principal,request,button,field,form,run,discard,message,portrait:portfolioPortrait,
+ return openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,message,portrait:portfolioPortrait,
   back:()=>{if(discard())return principal?drawPrincipal():drawStaff();}});
 }
 

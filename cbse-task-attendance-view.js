@@ -13,15 +13,16 @@ async function evidenceFile(file){
  return {name:file.name,encoded};
 }
 
-export async function openAttendanceTask(host,{principal,request,button,field,form,run,discard,back,message,portrait}){
+export async function openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait}){
  const card=el('section',undefined,'task-card'),content=el('div');
  host.replaceChildren(button('Back to task list',back),card);
  card.append(el('h2','Task 6 — '+ATTENDANCE_TASK_TITLE),el('p','Cumulative attendance through 31 October and 29 November 2026'));
  const send=(operation,values={})=>request({action:principal?'task-principal':'task-read',operation,...values},principal);
  const pinSend=(taskOperation,staffId,pin,values={})=>request({action:'pin-submit',operation:'task-manager',taskOperation,staffId,pin,...values});
- let folder;
- function draw(data,staffId=''){
-  folder=data.folder;
+ const readStaff=()=>send('attendance6-staff-read');
+ let evidenceEnabled;
+ function draw(data){
+  evidenceEnabled=data.evidenceEnabled;
   content.replaceChildren(el('p','Students below '+data.threshold+'% in either report. A dash means the student was not listed in that month’s low-attendance report.'));
   for(const [title,classes] of [['Part A · Classes X and XII',['X','XII']],['Part B · Classes IX and XI',['IX','XI']]]){
    const group=el('details'),rows=data.rows.filter(row=>classes.includes(row.classId));group.open=rows.length>0;
@@ -46,6 +47,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      note.append(el('strong',update.teacher+' · '+rollTimestamp(update.at)));
      const action=[...new Set([update.actionTaken,update.comment].filter(Boolean))].join('\n');
      if(action)note.append(el('p','Action taken / comment · '+action,'task6-action-note'));
+     if(update.evidenceCount)note.append(el('p',update.evidenceCount+' evidence '+(update.evidenceCount===1?'file':'files')+' attached'));
      const attachments=Array.isArray(update.evidence)?update.evidence:update.evidence?[update.evidence]:[];
      for(const evidence of attachments){
       const line=el('p'),link=el('a',evidence.name);
@@ -53,19 +55,28 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      }
      record.append(note);
     }
-    if(staffId)record.append(entryForm(student,staffId,record));
+    record.dataset.studentKey=student.key;
+    if(student.commentTeachers?.length){
+     const editor=el('details');
+     editor.append(el('summary','Add attendance report or evidence'),entryForm(student));
+     record.append(editor);
+    }
     if(principal&&!student.updates.length)record.append(el('p','Action taken / comment · Pending'));
     group.append(record);
    }
   }
  }
- function entryForm(student,id,record){
-  const editor=form(),action=field(editor,'Action taken / comment','attendance6-action','textarea');
+ function entryForm(student){
+  const editor=form(),reporter=field(editor,'Select your name','attendance6-reporter','select');
+  options(reporter,[['','Choose your name'],...student.commentTeachers.map(({id,name})=>[id,name])],
+   student.commentTeachers.length===1?student.commentTeachers[0].id:'');
+  reporter.required=true;
+  const action=field(editor,'Action taken / comment','attendance6-action','textarea');
   action.maxLength=1500;
   const evidence=field(editor,'Optional evidence · parent letters, home-visit photos or other records','attendance6-evidence','file');
-  evidence.accept='.pdf,.jpg,.jpeg,.png';evidence.multiple=true;evidence.disabled=!folder;
-  if(folder)editor.append(el('p','PDF, JPEG or PNG. Up to five files, 2.5 MB total.'));
-  if(!folder)editor.append(el('p','Evidence upload opens when the Principal sets the Drive folder.'));
+  evidence.accept='.pdf,.jpg,.jpeg,.png';evidence.multiple=true;evidence.disabled=!evidenceEnabled;
+  if(evidenceEnabled)editor.append(el('p','PDF, JPEG or PNG. Up to five files, 2.5 MB total.'));
+  if(!evidenceEnabled)editor.append(el('p','Evidence upload opens when the Principal sets the Drive folder.'));
   const pin=field(editor,'Personal PIN to save','attendance6-save-pin','password');pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
   editor.append(el('button','Save attendance update'));
   const entryId=crypto.randomUUID();
@@ -73,15 +84,13 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
    const files=[...evidence.files];
    if(files.length>5||files.reduce((sum,file)=>sum+file.size,0)>2_500_000)throw Error('Choose up to five evidence files, 2.5 MB total.');
    const attachments=await Promise.all(files.map(evidenceFile));
-   await pinSend('attendance6-save',id,secret,{studentKey:student.key,entryId,actionTaken:action.value,evidence:attachments});
+   await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId,actionTaken:action.value,evidence:attachments});
    editor.dataset.portalDirty='false';
-   const data=await pinSend('attendance6-read',id,secret);
-   draw(data,id);
+   draw(await readStaff());
    const selected=[...content.querySelectorAll('.task6-student')].find(item=>item.dataset.studentKey===student.key);
    if(selected){selected.open=true;selected.scrollIntoView({block:'start'});}
    message('Attendance update saved.');
   });};
-  record.dataset.studentKey=student.key;
   return editor;
  }
  if(principal){
@@ -94,7 +103,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   threshold.min='0.01';threshold.max='100';threshold.step='0.01';
   const drive=field(settings,'Attendance evidence Google Drive folder link','attendance6-folder','url',state.folder?'https://drive.google.com/drive/folders/'+state.folder:'');
   async function update(operation,values){
-   await send(operation,values);settings.dataset.portalDirty='false';await openAttendanceTask(host,{principal,request,button,field,form,run,discard,back,message,portrait});
+   await send(operation,values);settings.dataset.portalDirty='false';await openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait});
   }
   settings.append(el('p','Select all eight original KVS reports and choose Import KVS PDFs. For a CSV, use Class, Section, Roll or Name, October and November.'));
   settings.append(button('Import KVS PDFs',async()=>{
@@ -111,14 +120,13 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   card.append(el('p',state.published?'Published for assigned CTs and Co-CTs':'Draft · awaiting publication'),settings,content);
   draw(state);return;
  }
- const {published,teachers}=await send('attendance6-directory');
+ const {published}=await send('attendance6-directory');
  if(!published){card.append(el('p','Task 6 is awaiting publication.'));return;}
- const login=form(),staff=field(login,'Select your name','attendance6-staff','select'),pin=field(login,'Personal PIN','attendance6-pin','password');
- options(staff,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])]);
- staff.required=pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
- login.append(el('button','Open assigned attendance cases'));
- login.onsubmit=event=>{event.preventDefault();if(content.querySelector('form[data-portal-dirty=true]')&&!discard())return;const id=staff.value,secret=pin.value;pin.value='';run(async()=>{
-  draw(await pinSend('attendance6-read',id,secret),id);login.dataset.portalDirty='false';
- });};
- card.append(login,content);
+ card.append(el('p','Browse the attendance cases below. Assigned class teachers and co-class teachers use their PIN to save reports or upload evidence.'),content);
+ async function openStaffCases(){
+  const data=await withStaffViewing(readStaff,'Open Task 6 staff attendance cases','Open attendance cases');
+  if(data)draw(data);
+  else content.replaceChildren(button('Open staff attendance cases',openStaffCases));
+ }
+ await openStaffCases();
 }

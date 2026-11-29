@@ -452,15 +452,23 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    return {ok:true};
   }
   if(operation!=='attendance6-read')throw new AccessError('Unknown attendance task action.',400);
+  const viewerAccess=actor.staffView?await read('cbse/staffAccess')||{}:{};
+  const enabled=actor.staffView?Object.fromEntries(entries(staff).filter(([id])=>viewerAccess[id]?.enabled)):{};
   const rows=Object.entries(state.targets||{}).flatMap(([key,months])=>{
    const person=people[key];
-   if(!person||(!actor.uid&&!canEdit(person)))return [];
+   if(!person||(!actor.uid&&!actor.staffView&&!canEdit(person)))return [];
    const caseKey=createHash('sha256').update(key).digest('hex');
+   const assignees=assigned(person);
+   const comments=evaluatorDirectory(enabled,viewerAccess,id=>teacherIdentityIds(id,faculty,mission),new Set(assignees));
+   const updates=Object.values(state.updates?.[caseKey]||{}).sort((a,b)=>b.at-a.at);
    return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,
-    teachers:assigned(person).map(id=>staff[id]?.name).filter(Boolean),
-    updates:Object.values(state.updates?.[caseKey]||{}).sort((a,b)=>b.at-a.at)}];
+    teachers:assignees.map(id=>staff[id]?.name).filter(Boolean),
+    ...(actor.staffView?{commentTeachers:comments}:{}),
+    updates:actor.staffView?updates.map(({actionTaken,comment,teacher,at,evidence})=>
+     ({actionTaken,comment,teacher,at,evidenceCount:Array.isArray(evidence)?evidence.length:evidence?1:0})):updates}];
   }).sort((a,b)=>Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null))||a.name.localeCompare(b.name));
-  return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,folder:state.folder||''};
+  return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,
+   ...(actor.staffView?{evidenceEnabled:!!state.folder}:{folder:state.folder||''})};
  }
  async function supportPortfolio(input,actor){
   const publicationPath='cbse/taskPB1PortfolioPublished';
@@ -850,10 +858,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    }
    if((admin&&String(input.operation||'').startsWith('attendance6-'))||(!admin&&input.operation==='attendance6-directory'))
     return attendanceTask(input,adminIdentity||{});
-   if(!admin&&input.operation==='portfolio-staff-read'){
+   if(!admin&&['portfolio-staff-read','attendance6-staff-read'].includes(input.operation)){
     const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
     if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}
-    return supportPortfolio({},{staffView:true});
+    return input.operation==='portfolio-staff-read'?supportPortfolio({},{staffView:true}):
+     attendanceTask({operation:'attendance6-read'},{staffView:true});
    }
    if(!admin&&input.operation==='portfolio-directory')return supportPortfolio(input,{});
    if(admin&&['portfolio-read','portfolio-advisory-save','portfolio-publish','portfolio-unpublish'].includes(input.operation))return supportPortfolio(input,{uid:adminIdentity.uid});
