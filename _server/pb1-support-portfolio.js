@@ -29,7 +29,9 @@ export function portfolioPerformanceTargets(report,canView=()=>true){
   if(!students.has(key))students.set(key,{key,name,roll,classId:paper.classId,section:paper.classId+paper.section,subjects:[]});
   students.get(key).subjects.push({subject:paper.paperName||paper.subject,score:current.score,maximum:current.maximum,band:current.band});
  }
- for(const student of students.values())student.subjects.sort((a,b)=>targetBands.indexOf(a.band)-targetBands.indexOf(b.band)||a.subject.localeCompare(b.subject));
+ const ai=subject=>/^(?:AI|ARTIFICIAL INTELLIGENCE)$/i.test(subject.trim());
+ for(const student of students.values())student.subjects.sort((a,b)=>
+  Number(ai(a.subject))-Number(ai(b.subject))||targetBands.indexOf(a.band)-targetBands.indexOf(b.band)||a.subject.localeCompare(b.subject));
  return [...students.values()].sort((a,b)=>b.subjects.length-a.subjects.length||a.section.localeCompare(b.section)||String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true})||a.name.localeCompare(b.name));
 }
 

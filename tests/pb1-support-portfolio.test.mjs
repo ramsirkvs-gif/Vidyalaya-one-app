@@ -44,11 +44,11 @@ test('performance targets show only permitted final Samagam critical, failed and
  assert.deepEqual(assigned[0].subjects.map(({subject})=>subject),['English']);
 });
 
-test('performance targets rank students by decreasing subject count and put borderline subjects last',()=>{
- const scopes=['English','Maths','Science'].map(paperName=>({classId:'X',section:'A',paperName}));
+test('performance targets rank students by decreasing subject count and put AI last',()=>{
+ const scopes=['English','Maths','Science','Artificial Intelligence'].map(paperName=>({classId:'X',section:'A',paperName}));
  const row=(key,scope,band)=>({key,name:key,roll:key,scope,current:{importSource:PB1_SAMAGAM_SOURCE,band,score:20,maximum:80}});
- const rows=[row('1',0,'yellow'),row('2',0,'yellow'),row('2',1,'red'),row('2',2,'critical')];
+ const rows=[row('1',0,'yellow'),row('2',0,'yellow'),row('2',1,'red'),row('2',2,'critical'),row('2',3,'red')];
  const targets=portfolioPerformanceTargets({scopes,rows});
  assert.deepEqual(targets.map(student=>student.roll),['2','1']);
- assert.deepEqual(targets[0].subjects.map(subject=>subject.band),['critical','red','yellow']);
+ assert.deepEqual(targets[0].subjects.map(subject=>subject.subject),['Science','Maths','English','Artificial Intelligence']);
 });
