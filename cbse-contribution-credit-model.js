@@ -1,3 +1,4 @@
+import {remedialSessionCompleted} from './cbse-remedial-status.js';
 import {mcqPreparationCredits,validMCQCreditEvaluation} from './cbse-mcq-preparation-credit.js';
 import {missionMemberAllowed} from './cbse-mission-membership.js';
 import {conversationThreads} from './cbse-conversation-model.js';
@@ -7,7 +8,7 @@ export const CREDIT_RULES={
  final:{label:'Perfect result with quality',rate:1000,unit:'student',mode:'review',note:'Final result and quality standard require Principal verification.'},
  preboard:{label:'Real performance · PB-1 / PB-2',rate:300,unit:'student per PB exam',mode:'review',note:'Specify PB-1 or PB-2 and the subject; attach actual performance evidence.'},
  weekly:{label:'Weekly test · progressive improvement',rate:200,unit:'student per weekly test',mode:'review',note:'Record previous and current test results and the week.'},
- remedial:{label:'Approved remedial class',rate:50,unit:'student per class',mode:'automatic',note:'Only present students in Principal-approved class records.'},
+ remedial:{label:'Completed remedial class',rate:50,unit:'student per class',mode:'automatic',note:'Only present students in submitted class records.'},
  mcqQuestion:{label:'MCQ question contributed',rate:1,unit:'question',mode:'automatic',note:'Preparation only: 1 point per saved question until its contributor evaluates students using it.'},
  mcqPaper:{label:'Question paper prepared',rate:5,unit:'saved QP',mode:'automatic',note:'Preparation only: 5 points per saved QP until its creator evaluates students using it.'},
  mcq:{label:'MCQ test evaluated',rate:50,unit:'evaluated student per test',mode:'automatic',note:'One credit per evaluated student and saved QP; corrections do not multiply credit.'},
@@ -35,7 +36,7 @@ export function creditDirectory(faculty,mission){
 export function automaticCredits(data){
  const {faculty={},mission={},evaluations={},posts={}}=data,{all,canonical}=creditDirectory(faculty,mission),ledger=new Map();
  const add=(kind,member,event,student,at,detail,href)=>{const staffId=canonical(member);if(!all[staffId]||!member||!missionMemberAllowed(all[staffId]))return;const key=stableKey(kind,staffId,event,student);if(!ledger.has(key))ledger.set(key,{key,kind,staffId,studentKey:student,event,at:Number(at)||0,detail,href,points:CREDIT_RULES[kind].rate,origin:'automatic'});};
- for(const[id,p]of entries(mission.remedialPlans))if(p.status!=='cancelled')for(const[date,s]of entries(p.sessions))if((p.dates||[]).includes(date)&&s.status==='verified'&&s.submittedAt&&s.verifiedAt&&s.verifiedBy==='principal')for(const key of new Set(s.presentKeys||[]))if(p.studentKeys?.includes(key))add('remedial',p.teacherId,id+':'+date,key,s.verifiedAt,`${date} · ${p.subjectName||'Remedial class'}`,'cbse-mission.html#'+new URLSearchParams({tab:'remedial',reviewPlan:id,reviewDate:date}));
+ for(const[id,p]of entries(mission.remedialPlans))if(p.status!=='cancelled')for(const[date,s]of entries(p.sessions))if((p.dates||[]).includes(date)&&remedialSessionCompleted(s))for(const key of new Set(s.presentKeys||[]))if(p.studentKeys?.includes(key))add('remedial',p.teacherId,id+':'+date,key,s.verifiedAt||s.submittedAt,`${date} · ${p.subjectName||'Remedial class'}`,'cbse-mission.html#'+new URLSearchParams({tab:'remedial',reviewPlan:id,reviewDate:date}));
  for(const r of Object.values(evaluations).filter(validMCQCreditEvaluation))add('mcq',r.originalEvaluatorId||r.evaluatorId,r.paperId,r.studentKey,r.evaluatedAt,`${r.paperId} · evaluated`,'cbse-mission.html#'+new URLSearchParams({student:r.studentKey}));
  for(const r of mcqPreparationCredits(data,canonical))add(r.kind,r.member,r.event,'',r.at,r.detail,r.href);
  for(const r of Object.values(mission.contactAudit||{}))if(r.targetType==='student'&&r.targetId&&(r.fields||[]).some(f=>['phones','numbers','location','mapLocation'].includes(f)&&JSON.stringify(r.previous?.[f]??'')!==JSON.stringify(r.next?.[f]??'')&&!!r.next?.[f]&&(typeof r.next[f]!=='object'||Object.keys(r.next[f]).length)))add('contact',r.changedBy,'',r.targetId,r.changedAt,'Contact / home location updated','cbse-mission.html#'+new URLSearchParams({student:r.targetId}));
@@ -79,7 +80,7 @@ export function applyCreditClaim(bank,input,actor,data,now){
 
 export function creditMotivation(member){
  const position=(member.isCoopted?(member.tied?'Joint overall position #':'Overall position #'):(member.tied?'Joint position #':'Position #'))+member.rank+' of '+member.teamSize,cooptedPosition=member.isCoopted?(member.cooptedTied?'Joint co-opted position #':'Co-opted position #')+member.cooptedRank+' of '+member.cooptedTeamSize:'';
- let guidance=!member.breakdown?.remedial?.units?'Organise a remedial class: earn 50 points per present student after class approval.':!member.breakdown?.mcq?.units?'Evaluate an MCQ test: earn 50 points per evaluated student.':!member.breakdown?.contact?.units?'Update a student’s contact or home location: earn 20 points per student.':'Keep supporting students through remedial classes and MCQ evaluations.';
+ let guidance=!member.breakdown?.remedial?.units?'Organise a remedial class: earn 50 points per present student after submitting attendance and a class photo.':!member.breakdown?.mcq?.units?'Evaluate an MCQ test: earn 50 points per evaluated student.':!member.breakdown?.contact?.units?'Update a student’s contact or home location: earn 20 points per student.':'Keep supporting students through remedial classes and MCQ evaluations.';
  if(member.pointsToNext)guidance+=' '+member.pointsToNext+' more points will match the next higher score.';else if(member.total>0)guidance='You are leading—keep supporting students! '+guidance;
  return {position,cooptedPosition,guidance};
 }
