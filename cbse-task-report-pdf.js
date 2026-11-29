@@ -294,6 +294,9 @@ export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
    const actions=item.actions||[];
    response('2. Efforts made so far',actions.find(entry=>entry.taken)?.taken);
    response('3. Mission Perfect 100 action plan',actions.find(entry=>entry.plan)?.plan);
+   const remedial=actions.find(entry=>entry.remedialReport)?.remedialReport,mcq=actions.find(entry=>entry.mcqReport)?.mcqReport;
+   if(remedial)write('Remedial classes taken | '+remedial);
+   if(mcq)write('MCQ tests taken | '+mcq);
    const progress=actions.find(entry=>entry.progress)?.progress,review=actions.find(entry=>entry.review)?.review;
    if(progress)write('Progress | '+progress);
    if(review)write('Review date | '+rollDateText(review));

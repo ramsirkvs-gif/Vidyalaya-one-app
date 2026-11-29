@@ -1683,11 +1683,12 @@ function task5Overview(overview){
  return section;
 }
 
+const task5BandLabels={critical:'Critical Fail',red:'Fail',yellow:'Borderline'};
+
 function task5PerformanceTargets(rows,photos,openPortfolio){
  const section=el('section',undefined,'task-card');
  section.append(el('h3','Student performance targets'),
   el('p','Final Samagam PB-1 results in Critical Fail, Fail or Borderline.'));
- const labels={critical:'Critical Fail',red:'Fail',yellow:'Borderline'};
  for(const classId of ['X','XII']){
   const students=rows.filter(row=>row.classId===classId),group=el('details');
   group.open=students.length>0;
@@ -1710,7 +1711,7 @@ function task5PerformanceTargets(rows,photos,openPortfolio){
    const subjects=el('ul',undefined,'task5-target-subjects');
    for(const subject of student.subjects){
     const marks=el('li',undefined,'task5-target-mark '+subject.band);
-    marks.append(el('strong',subject.subject),el('span',subject.score+'/'+subject.maximum+' · '+labels[subject.band]));
+    marks.append(el('strong',subject.subject),el('span',subject.score+'/'+subject.maximum+' · '+task5BandLabels[subject.band]));
     subjects.append(marks);
    }
    row.append(strip,subjects);list.append(row);
@@ -1823,7 +1824,9 @@ async function openSupportPortfolio(teacherMode=false){
    if(mcq.length)detail.append(participation);
    for(const item of student.subjects.filter(item=>allSubjects||matchesSubject(student,item))){
     const section=el('section',undefined,'task-card');
-    section.append(el('h4',item.subject+' · PB-1 '+item.score+'/'+item.maximum));
+    const subjectHeading=el('h4',item.subject+' · PB-1 '+item.score+'/'+item.maximum,'task5-subject-heading');
+    if(Object.hasOwn(task5BandLabels,item.band))subjectHeading.append(el('span',task5BandLabels[item.band],'task5-target-mark '+item.band));
+    section.append(subjectHeading);
     const teachers=(item.teacherKeys||[]).map(key=>data.teachers?.[key]).filter(Boolean);
     if(!teachers.length)section.append(el('p',item.teacher||'Subject teacher assignment pending'));
     for(const teacher of teachers){
@@ -1859,6 +1862,7 @@ async function openSupportPortfolio(teacherMode=false){
      const note=el('div');
      note.append(el('strong',rollTimestamp(entry.at)+' · '+entry.teacher));
      for(const [label,value] of [['Brief issues about the student',entry.issues],['Efforts made so far',entry.taken],['Mission Perfect 100 action plan',entry.plan],
+      ['Remedial classes taken · teacher report',entry.remedialReport],['MCQ tests taken · teacher report',entry.mcqReport],
       ['Progress / reassessment',entry.progress],['Review date',entry.review?rollDateText(entry.review):'']]){
       if(value)note.append(el('p',label+' · '+value));
      }
@@ -1871,6 +1875,9 @@ async function openSupportPortfolio(teacherMode=false){
      const taken=field(update,'Efforts made so far','portfolio-taken','textarea');
      const plan=field(update,'Mission Perfect 100 action plan','portfolio-plan','textarea');
      const progress=field(update,'Progress / reassessment','portfolio-progress','textarea');
+     const remedialReport=field(update,'Remedial classes taken · short report','portfolio-remedial-report','textarea');
+     const mcqReport=field(update,'MCQ tests taken · short report','portfolio-mcq-report','textarea');
+     remedialReport.maxLength=mcqReport.maxLength=500;
      const review=field(update,'Next review date','portfolio-review','date');
      const pin=field(update,'Personal PIN to save','portfolio-save-pin','password');
      for(const control of [taken,plan])control.maxLength=1500;
@@ -1881,7 +1888,7 @@ async function openSupportPortfolio(teacherMode=false){
       const secret=pin.value;pin.value='';
       run(async()=>{
        const saved=await request({action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-save',staffId,pin:secret,
-        caseKey:item.key,entryId,taken:taken.value,plan:plan.value,progress:progress.value,review:review.value});
+        caseKey:item.key,entryId,taken:taken.value,plan:plan.value,progress:progress.value,review:review.value,remedialReport:remedialReport.value,mcqReport:mcqReport.value});
        render(saved,staffId,{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value,teacher:teacher.value});
        message('Portfolio update saved.');
       });

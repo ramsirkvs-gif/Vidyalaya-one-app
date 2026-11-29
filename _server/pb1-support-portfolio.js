@@ -115,8 +115,10 @@ export function portfolioAction(input,actor,at){
   return {issues,at,teacher:actor.name};
  }
  const taken=clean('taken',1500),plan=clean('plan',1500),progress=clean('progress',800),review=clean('review',10);
- if(!taken&&!plan&&!progress)throw Error('Enter an effort made, an action plan or a progress update.');
+ const remedialReport=input.remedialReport===undefined?'':clean('remedialReport',500);
+ const mcqReport=input.mcqReport===undefined?'':clean('mcqReport',500);
+ if(!taken&&!plan&&!progress&&!remedialReport&&!mcqReport)throw Error('Enter an effort, action plan, progress update, remedial report or MCQ report.');
  if(review&&(!/^\d{4}-\d{2}-\d{2}$/.test(review)||!Number.isFinite(Date.parse(review))||new Date(review).toISOString().slice(0,10)!==review))
   throw Error('Enter a valid review date.');
- return {taken,plan,progress,review,at,teacher:actor.name};
+ return {taken,plan,progress,review,...(remedialReport?{remedialReport}:{}),...(mcqReport?{mcqReport}:{}),at,teacher:actor.name};
 }

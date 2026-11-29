@@ -384,3 +384,5 @@
 .task5-target-mark.critical{background:#801c32;color:#fff}
 .task5-target-mark.red{background:#f8dbe8;color:#731e42}
 .task5-target-mark.yellow{background:#fff1c7;color:#694900}
+.task5-subject-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.task5-subject-heading .task5-target-mark{display:inline-block;font-size:.8rem;padding:4px 8px}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {portfolioCases,portfolioPerformanceTargets} from '../_server/pb1-support-portfolio.js';
+import {portfolioCases,portfolioPerformanceTargets,portfolioAction} from '../_server/pb1-support-portfolio.js';
 import {pb1ConferenceOverview} from '../_server/pb1-hq-verification.js';
 import {PB1_SAMAGAM_SOURCE} from '../cbse-academic-exam-kind.js';
 
@@ -51,4 +51,14 @@ test('performance targets rank students by decreasing subject count and put AI l
  const targets=portfolioPerformanceTargets({scopes,rows});
  assert.deepEqual(targets.map(student=>student.roll),['2','1']);
  assert.deepEqual(targets[0].subjects.map(subject=>subject.subject),['Science','Maths','English','Artificial Intelligence']);
+});
+
+test('portfolio updates accept standalone short teacher reports',()=>{
+ const input={taken:'',plan:'',progress:'',review:'',remedialReport:'  Revised key concepts.  ',mcqReport:'Completed a short quiz.'};
+ const actor={name:'Example Teacher'};
+ const report=portfolioAction(input,actor,1);
+ assert.equal(report.remedialReport,'Revised key concepts.');
+ assert.equal(report.mcqReport,'Completed a short quiz.');
+ assert.throws(()=>portfolioAction({...input,mcqReport:'a'.repeat(501)},actor,1),/length/);
+ assert.throws(()=>portfolioAction({...input,remedialReport:'',mcqReport:''},actor,1),/Enter an effort/);
 });
