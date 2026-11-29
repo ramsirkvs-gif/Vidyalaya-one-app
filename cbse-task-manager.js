@@ -1780,25 +1780,33 @@ async function openSupportPortfolio(teacherMode=false){
    detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
    if(student.issues?.length||staffId&&student.canRecordIssues&&!allSubjects){
     const issues=el('section',undefined,'task-card');
-    issues.append(el('h4','Brief issues about the student · CT / Co-CT'));
+    issues.append(el('h4','Class teacher / Co-class teacher comments'));
     for(const entry of student.issues||[]){
-     issues.append(el('p',entry.issues),el('small',rollTimestamp(entry.at)+' · '+entry.teacher));
+     const note=el('div');
+     note.append(el('strong',rollTimestamp(entry.at)+' · '+entry.teacher));
+     for(const [label,value] of [['Brief issues about the student',entry.issues],['Attendance monitoring',entry.attendanceMonitoring],['Prime Mentorship',entry.primeMentorship]]){
+      if(value)note.append(el('p',label+' · '+value));
+     }
+     issues.append(note);
     }
     if(staffId&&student.canRecordIssues&&!allSubjects){
      const update=form(),entryId=crypto.randomUUID();
      const notes=field(update,'Brief issues about the student','portfolio-issues','textarea');
-     notes.required=true;notes.maxLength=1500;
-     const pin=field(update,'Personal PIN to save student issues','portfolio-issue-pin','password');
+     notes.maxLength=1500;
+     const attendance=field(update,'Attendance monitoring','portfolio-attendance-monitoring','textarea');
+     const mentorship=field(update,'Prime Mentorship','portfolio-prime-mentorship','textarea');
+     attendance.maxLength=mentorship.maxLength=800;
+     const pin=field(update,'Personal PIN to save class teacher comments','portfolio-issue-pin','password');
      pin.required=true;pin.autocomplete='off';pin.inputMode='numeric';
-     update.append(el('button','Save student issues'));
+     update.append(el('button','Save class teacher comments'));
      update.onsubmit=event=>{
       event.preventDefault();
       const secret=pin.value;pin.value='';
       run(async()=>{
        const saved=await request({action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-save',staffId,pin:secret,
-        kind:'issues',caseKey:student.issueKey,entryId,issues:notes.value});
+        kind:'issues',caseKey:student.issueKey,entryId,issues:notes.value,attendanceMonitoring:attendance.value,primeMentorship:mentorship.value});
        render(saved,staffId,{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value,teacher:teacher.value});
-       message('Student issues saved.');
+       message('Class teacher comments saved.');
       });
      };
      issues.append(update);
@@ -1857,11 +1865,11 @@ async function openSupportPortfolio(teacherMode=false){
     if(asPrincipal&&!allSubjects&&item.teacherKeys?.length)section.append(advisoryEditor(data,item));
     if(item.evidence.length)section.append(el('h5','Work already recorded'));
     for(const event of item.evidence)section.append(el('p',[portfolioAssessmentDate(event.date),event.source,event.detail].filter(Boolean).join(' · ')));
-    if(item.actions.length)section.append(el('h5','Teacher comments'));
+    if(item.actions.length)section.append(el('h5','Subject teacher comments'));
     for(const entry of item.actions){
      const note=el('div');
      note.append(el('strong',rollTimestamp(entry.at)+' · '+entry.teacher));
-     for(const [label,value] of [['Brief issues about the student',entry.issues],['Efforts made so far',entry.taken],['Mission Perfect 100 action plan',entry.plan],
+     for(const [label,value] of [['Causes of the current PB-1 performance',entry.causes],['Action taken',entry.taken],['Mission Perfect 100 action plan till PB-2',entry.plan],
       ['Remedial classes taken · teacher report',entry.remedialReport],['MCQ tests taken · teacher report',entry.mcqReport],
       ['Progress / reassessment',entry.progress],['Review date',entry.review?rollDateText(entry.review):'']]){
       if(value)note.append(el('p',label+' · '+value));
@@ -1870,17 +1878,18 @@ async function openSupportPortfolio(teacherMode=false){
     }
     if(staffId&&item.canRecordPlan){
      const editor=el('details'),update=form(),entryId=crypto.randomUUID();
-     editor.open=!item.actions.length;
-     editor.append(el('summary','Add action or update plan'),update);
-     const taken=field(update,'Efforts made so far','portfolio-taken','textarea');
-     const plan=field(update,'Mission Perfect 100 action plan','portfolio-plan','textarea');
+     editor.open=true;
+     editor.append(el('summary','Subject teacher comments and action plan'),update);
+     const causes=field(update,'Causes of the current PB-1 performance','portfolio-causes','textarea');
+     const taken=field(update,'Action taken','portfolio-taken','textarea');
+     const plan=field(update,'Mission Perfect 100 action plan till PB-2','portfolio-plan','textarea');
      const progress=field(update,'Progress / reassessment','portfolio-progress','textarea');
      const remedialReport=field(update,'Remedial classes taken · short report','portfolio-remedial-report','textarea');
      const mcqReport=field(update,'MCQ tests taken · short report','portfolio-mcq-report','textarea');
      remedialReport.maxLength=mcqReport.maxLength=500;
      const review=field(update,'Next review date','portfolio-review','date');
      const pin=field(update,'Personal PIN to save','portfolio-save-pin','password');
-     for(const control of [taken,plan])control.maxLength=1500;
+     for(const control of [causes,taken,plan])control.maxLength=1500;
      progress.maxLength=800;pin.required=true;pin.autocomplete='off';pin.inputMode='numeric';
      update.append(el('button','Save portfolio update'));
      update.onsubmit=event=>{
@@ -1888,7 +1897,7 @@ async function openSupportPortfolio(teacherMode=false){
       const secret=pin.value;pin.value='';
       run(async()=>{
        const saved=await request({action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-save',staffId,pin:secret,
-        caseKey:item.key,entryId,taken:taken.value,plan:plan.value,progress:progress.value,review:review.value,remedialReport:remedialReport.value,mcqReport:mcqReport.value});
+        caseKey:item.key,entryId,causes:causes.value,taken:taken.value,plan:plan.value,progress:progress.value,review:review.value,remedialReport:remedialReport.value,mcqReport:mcqReport.value});
        render(saved,staffId,{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value,teacher:teacher.value});
        message('Portfolio update saved.');
       });
@@ -2039,7 +2048,7 @@ async function openSupportPortfolio(teacherMode=false){
  }
  const {teachers,published,overview}=await request({action:'task-read',operation:'portfolio-directory'});
  if(!published){card.append(el('p','Task 5 is awaiting publication.'));return;}
- card.append(task5Overview(overview),el('p','Sign in with your PIN to view student performance targets and assigned portfolios.'));
+ card.append(task5Overview(overview),el('p','Sign in with your PIN and select a student. Subject teachers can enter causes, action taken and plans till PB-2. Class teachers and co-class teachers can record attendance monitoring and Prime Mentorship.'));
  const login=form(),person=field(login,'Select your name','portfolio-teacher','select'),
   pin=field(login,'Personal PIN','portfolio-pin','password');
  options(person,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])]);

@@ -288,12 +288,18 @@ export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
   y+=3;
   write((i+1)+'. '+[student.name,student.section,student.roll?'Roll '+student.roll:''].filter(Boolean).join(' | '),{bold:true,size:11});
   response('1. Brief issues about the student (CT / Co-CT)',student.issues?.find(entry=>entry.issues)?.issues);
+  const attendance=student.issues?.find(entry=>entry.attendanceMonitoring)?.attendanceMonitoring;
+  const mentorship=student.issues?.find(entry=>entry.primeMentorship)?.primeMentorship;
+  if(attendance)write('Attendance monitoring | '+attendance);
+  if(mentorship)write('Prime Mentorship | '+mentorship);
   for(const {item} of subjects){
    ensure(16);
    write(item.subject,{bold:true});
    const actions=item.actions||[];
-   response('2. Efforts made so far',actions.find(entry=>entry.taken)?.taken);
-   response('3. Mission Perfect 100 action plan',actions.find(entry=>entry.plan)?.plan);
+   const causes=actions.find(entry=>entry.causes)?.causes;
+   if(causes)write('Causes of current PB-1 performance | '+causes);
+   response('2. Action taken',actions.find(entry=>entry.taken)?.taken);
+   response('3. Mission Perfect 100 action plan till PB-2',actions.find(entry=>entry.plan)?.plan);
    const remedial=actions.find(entry=>entry.remedialReport)?.remedialReport,mcq=actions.find(entry=>entry.mcqReport)?.mcqReport;
    if(remedial)write('Remedial classes taken | '+remedial);
    if(mcq)write('MCQ tests taken | '+mcq);

@@ -424,8 +424,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const issueEntry=input.kind==='issues';
     const allowed=issueEntry?cases.some(item=>item.canRecordIssues&&JSON.stringify(['issues',item.row.key])===input.caseKey):
      cases.some(item=>item.canRecordPlan&&item.key===input.caseKey);
-    if(!allowed)throw Error(issueEntry?'Only the assigned CT or Co-CT can record this student issue.':
-     'Only the assigned subject teacher can record efforts and the action plan.');
+    if(!allowed)throw Error(issueEntry?'Only the assigned CT or Co-CT can save class teacher comments.':
+     'Only the assigned subject teacher can save subject teacher comments.');
     const entry=portfolioAction(input,actor,stamp);
     const key=createHash('sha256').update(input.caseKey).digest('hex');
     const entries=current.taskPB1Portfolio?.[key]||{};

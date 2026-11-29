@@ -62,3 +62,15 @@ test('portfolio updates accept standalone short teacher reports',()=>{
  assert.throws(()=>portfolioAction({...input,mcqReport:'a'.repeat(501)},actor,1),/length/);
  assert.throws(()=>portfolioAction({...input,remedialReport:'',mcqReport:''},actor,1),/Enter an effort/);
 });
+
+test('class teacher reports and subject teacher causes can be saved independently',()=>{
+ const actor={name:'Example Teacher'};
+ const classNote=portfolioAction({kind:'issues',attendanceMonitoring:'  Check absences daily. ',primeMentorship:'Met the student.',causes:'Ignored'},actor,1);
+ assert.equal(classNote.attendanceMonitoring,'Check absences daily.');
+ assert.equal(classNote.primeMentorship,'Met the student.');
+ assert.equal(classNote.causes,undefined);
+ const subject=portfolioAction({taken:'',plan:'',progress:'',review:'',causes:'Needs help with fractions.',primeMentorship:'Ignored'},actor,2);
+ assert.equal(subject.causes,'Needs help with fractions.');
+ assert.equal(subject.primeMentorship,undefined);
+ assert.throws(()=>portfolioAction({kind:'issues',attendanceMonitoring:'a'.repeat(801)},actor,1),/length/);
+});

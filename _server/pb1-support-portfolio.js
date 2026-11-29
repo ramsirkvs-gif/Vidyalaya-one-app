@@ -109,16 +109,16 @@ export function portfolioAction(input,actor,at){
   if(typeof value!=='string'||value.length>limit)throw Error('Check the length of the action fields.');
   return value.trim();
  };
+ const optional=(field,limit)=>input[field]===undefined?'':clean(field,limit);
  if(input.kind==='issues'){
-  const issues=clean('issues',1500);
-  if(!issues)throw Error('Enter the brief issues about the student.');
-  return {issues,at,teacher:actor.name};
+  const issues=optional('issues',1500),attendanceMonitoring=optional('attendanceMonitoring',800),primeMentorship=optional('primeMentorship',800);
+  if(!issues&&!attendanceMonitoring&&!primeMentorship)throw Error('Enter a student issue, attendance monitoring or Prime Mentorship update.');
+  return {issues,...(attendanceMonitoring?{attendanceMonitoring}:{}),...(primeMentorship?{primeMentorship}:{}),at,teacher:actor.name};
  }
  const taken=clean('taken',1500),plan=clean('plan',1500),progress=clean('progress',800),review=clean('review',10);
- const remedialReport=input.remedialReport===undefined?'':clean('remedialReport',500);
- const mcqReport=input.mcqReport===undefined?'':clean('mcqReport',500);
- if(!taken&&!plan&&!progress&&!remedialReport&&!mcqReport)throw Error('Enter an effort, action plan, progress update, remedial report or MCQ report.');
+ const causes=optional('causes',1500),remedialReport=optional('remedialReport',500),mcqReport=optional('mcqReport',500);
+ if(!causes&&!taken&&!plan&&!progress&&!remedialReport&&!mcqReport)throw Error('Enter an effort, a cause, an action plan, a progress update or a short report.');
  if(review&&(!/^\d{4}-\d{2}-\d{2}$/.test(review)||!Number.isFinite(Date.parse(review))||new Date(review).toISOString().slice(0,10)!==review))
   throw Error('Enter a valid review date.');
- return {taken,plan,progress,review,...(remedialReport?{remedialReport}:{}),...(mcqReport?{mcqReport}:{}),at,teacher:actor.name};
+ return {taken,plan,progress,review,...(causes?{causes}:{}),...(remedialReport?{remedialReport}:{}),...(mcqReport?{mcqReport}:{}),at,teacher:actor.name};
 }
