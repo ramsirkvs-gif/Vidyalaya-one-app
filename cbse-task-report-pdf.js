@@ -260,7 +260,7 @@ function letterBody(doc,canvas,margin,bottom){
  return {write,ensure,space:height=>{y+=height;},position:()=>y};
 }
 
-export async function createAttendanceAdvisoryPDF({classSection,classTeachers,coClassTeachers,students,trend,threshold,instructions}){
+export async function createAttendanceAdvisoryPDF({classSection,classTeachers,coClassTeachers,students,trend,threshold}){
  const PDF=await pdfLibrary(),doc=new PDF({unit:'mm',format:'a4'});
  const margin=16,width=doc.internal.pageSize.getWidth()-2*margin;
  const bottom=doc.internal.pageSize.getHeight()-18;
@@ -277,7 +277,12 @@ export async function createAttendanceAdvisoryPDF({classSection,classTeachers,co
  write('As you are aware, as Prime Mentors of your class, you are jointly accountable for the holistic development, academic performance and regular attendance of your students. The role of the CT and Co-CT is central to our Prime Mentorship initiative and reflects the emphasis placed by KVS and the Regional Office on class-level mentoring and follow-up.',{gap:3,align:'justify'});
  write('Please review the attendance statement below together. Speak with the students concerned to understand the barriers to regular attendance and agree on practical steps with each family.',{gap:3,align:'justify'});
  write('Action required',{bold:true,gap:1});
- write(instructions,{gap:1.5,align:'justify'});
+ write([
+  '1. Verify the attendance figures and record the reasons for each student’s absences.',
+  '2. Contact parents or guardians, agree on steps to improve attendance and issue a written notice where required.',
+  '3. Monitor attendance daily and follow up on continued absences. Arrange a parent meeting or home visit where needed, and note any meeting or visit already completed.',
+  '4. Record the action taken and follow-up in Task 6 using your personal PIN. Attach any parent notice, meeting record or other evidence, including home-visit evidence where available.'
+ ].join('\n'),{gap:1.5,align:'justify'});
  ensure(22);
  space(3);
  write('Yours sincerely,',{align:'right',gap:5});

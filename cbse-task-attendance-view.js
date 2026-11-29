@@ -133,19 +133,11 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
       const list=el('div');
       if(principal){
        const advisory=el('details',undefined,'task-card');
-       const instructions=field(advisory,'Action required','attendance6-advisory-actions','textarea',[
-        '1. Verify the attendance figures and record the reasons for each student’s absences.',
-        '2. Contact parents or guardians, agree on steps to improve attendance and issue a written notice where required.',
-        '3. Monitor attendance daily and follow up on continued absences. Arrange a parent meeting or home visit where needed, and note any meeting or visit already completed.',
-        '4. Record the action taken and follow-up in Task 6 using your personal PIN. Attach any parent notice, meeting record or other evidence, including home-visit evidence where available.'
-       ].join('\n'));
-       instructions.rows=9;
        advisory.prepend(el('summary','Advisory letter for CT and Co-CT'));
        advisory.append(button('View / download advisory PDF',async()=>{
-        if(!instructions.value.trim())throw Error('Enter the required actions for this section.');
         const {createAttendanceAdvisoryPDF}=await import('./cbse-task-report-pdf.js');
         showDocument(await createAttendanceAdvisoryPDF({classSection:classId+'-'+section,classTeachers,coClassTeachers,
-         students:inSection,trend,threshold:data.threshold,instructions:instructions.value.trim()}));
+         students:inSection,trend,threshold:data.threshold}));
        }));
        list.append(advisory);
       }
