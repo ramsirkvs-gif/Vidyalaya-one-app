@@ -238,6 +238,15 @@ function letterBody(doc,canvas,margin,bottom){
      doc.addImage(canvas.toDataURL('image/png'),'PNG',margin,y-3,width,lineHeight+1);
      y+=lineHeight;
     }
+   }else if(align==='justify'){
+    const lines=doc.splitTextToSize(paragraph,width);
+    while(lines.length){
+     ensure(lineHeight);
+     const fits=Math.floor((bottom-y)/lineHeight);
+     const pageLines=lines.splice(0,Math.max(1,fits));
+     doc.text(pageLines,margin,y,{align,maxWidth:width,lineHeightFactor:lineHeight*doc.internal.scaleFactor/size});
+     y+=pageLines.length*lineHeight;
+    }
    }else{
     for(const line of doc.splitTextToSize(paragraph,width)){
      ensure(lineHeight);
@@ -265,10 +274,10 @@ export async function createAttendanceAdvisoryPDF({classSection,classTeachers,co
  write('Class '+classSection,{gap:4});
  write('Subject: Low attendance in Class '+classSection+' and action required',{bold:true,size:11,gap:4});
  write('Dear Class Teacher and Co-Class Teacher,');
- write('As you are aware, as Prime Mentors of your class, you are jointly accountable for the holistic development, academic performance and regular attendance of your students. The role of the CT and Co-CT is central to our Prime Mentorship initiative and reflects the emphasis placed by KVS and the Regional Office on class-level mentoring and follow-up.',{gap:3});
- write('Please review the attendance statement below together. Speak with the students concerned to understand the barriers to regular attendance and agree on practical steps with each family.',{gap:3});
+ write('As you are aware, as Prime Mentors of your class, you are jointly accountable for the holistic development, academic performance and regular attendance of your students. The role of the CT and Co-CT is central to our Prime Mentorship initiative and reflects the emphasis placed by KVS and the Regional Office on class-level mentoring and follow-up.',{gap:3,align:'justify'});
+ write('Please review the attendance statement below together. Speak with the students concerned to understand the barriers to regular attendance and agree on practical steps with each family.',{gap:3,align:'justify'});
  write('Action required',{bold:true,gap:1});
- write(instructions,{gap:1.5});
+ write(instructions,{gap:1.5,align:'justify'});
  ensure(22);
  space(3);
  write('Yours sincerely,',{align:'right',gap:5});
