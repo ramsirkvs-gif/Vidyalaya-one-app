@@ -735,3 +735,14 @@ test('public remedial strips expose aggregate counts and only explicitly shared 
  await service('remedial-principal',{...change,sessionRevision:2,shared:false},'principal');
  await assert.rejects(photo(),/unavailable/);
 });
+
+test('closed Task 2 stays hidden from staff even with a saved publication',async()=>{
+ const f=fixture();
+ f.data.cbse.taskMonitoring={revision:1,published:{updatedAt:1000,rows:[]},progress:{}};
+ const published=structuredClone(f.data.cbse.taskMonitoring.published);
+ assert.equal((await f.service('task-read')).monitoringPublishedAt,undefined);
+ await assert.rejects(f.service('task-read',{operation:'monitoring-read'}),/closed to staff/);
+ await assert.rejects(f.service('pin-submit',{operation:'task-manager',taskOperation:'monitoring-update'}),/closed to staff/);
+ await assert.rejects(f.service('task-principal',{operation:'monitoring-publish'},'principal'),/closed to staff/);
+ assert.deepEqual(f.data.cbse.taskMonitoring.published,published);
+});

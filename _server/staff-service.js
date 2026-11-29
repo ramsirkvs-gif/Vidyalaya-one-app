@@ -681,6 +681,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   return actor.id?{revision:record.revision,row:record.rows[input.rowId]}:record;
  }
  return async function handle(action,input={},token='',ip='unknown',session={}){
+  if(action==='pin-submit'&&input.operation==='task-manager'&&
+     ['monitoring-update','monitoring-practice','monitoring-reopen-upload'].includes(input.taskOperation))
+   throw new AccessError('Task 2 is closed to staff.',404);
   if(action==='completed-remedial-public'){
    if(['photo','staff-photo'].includes(input.operation)){
     const privateView=input.operation==='staff-photo';
@@ -793,14 +796,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     return {teachers,...(halfYearly||classIX?{paperCount:halfYearlyPapers.length}:{})};
    }
    const monitoringPath='cbse/taskMonitoring';
-   if(!admin&&input.operation==='monitoring-read'){
-    const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
-    if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}
-    const {published,progress,overrides}=await monitoringWithFrozenDiscussions(await read(monitoringPath))||{};
-    if(!published)throw new AccessError('The monitoring plan is no longer published.',404);
-    const staff=await directoryStaff();
-    return {monitoring:{...resolvePublishedMonitoringAssignments(published,monitoringDirectory(staff),overrides),examReviewers:await finalExamReviewers(staff),progress:progress||{}}};
-   }
+   if(!admin&&input.operation==='monitoring-read')
+    throw new AccessError('Task 2 is closed to staff.',404);
+   if(admin&&input.operation==='monitoring-publish')
+    throw new AccessError('Task 2 is closed to staff.',409);
    if(admin&&input.operation==='monitoring-read'){
     const monitoring=await monitoringWithFrozenDiscussions(await read(monitoringPath))||{sheets:TASK_MONITORING_SEED,revision:0};
     if(monitoring.published){
@@ -890,10 +889,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const directory=Object.fromEntries(entries(staff).filter(([,p])=>p.status==='active').map(([id,p])=>[id,{name:p.name,status:p.status}]));
    const stored=withTaskExamParticipation(taskRosterStore(await read('cbse/taskManager'),staff,rollStaffIdentityIds));if(!admin){
     const catalogue=taskCatalogue(stored,staff,TASK1_ROSTER);
-    const [monitoringPublishedAt,portfolioPublished]=await Promise.all([
-     read(monitoringPath+'/published/updatedAt'),read('cbse/taskPB1PortfolioPublished')
-    ]);
-    return {...catalogue,...(monitoringPublishedAt?{monitoringPublishedAt}:{}),...(portfolioPublished===true?{portfolioPublished:true}:{})};
+    const portfolioPublished=await read('cbse/taskPB1PortfolioPublished');
+    return {...catalogue,...(portfolioPublished===true?{portfolioPublished:true}:{})};
    }
    const [monitoringUpdatedAt,retestPublished]=await Promise.all([read(monitoringPath+'/updatedAt'),read('cbse/taskRetest/published')]);
    if(!input.operation||input.operation==='read')return {...taskView(stored,actor),staff:directory,classFigures:stored.classFigures||{},monitoringUpdatedAt,retestPublished:!!retestPublished};

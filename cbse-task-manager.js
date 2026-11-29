@@ -436,10 +436,7 @@ function drawMonitoring(record,{index=0,editing=false,emergencyPeople,focusRow,s
  }else if(!emergencyPeople){
   actions.append(button('Edit cells',()=>drawMonitoring(record,{index,editing:true})),
    button('Workflow settings',()=>drawMonitoringSettings(record,index)),
-   button('Mock practice',()=>openMonitoringPractice(record,index)),
-   button(publication?'Update published plan':'Publish plan',async()=>{
-    if(confirm('Publish this saved plan for staff with viewing access?'))await update('monitoring-publish');
-   }));
+   button('Mock practice',()=>openMonitoringPractice(record,index)));
   if(publication)actions.append(button('Task status report / PDF',async()=>{
    const {monitoring}=await request({action:'task-principal',operation:'monitoring-read'},true);
    openTaskStatusReport(monitoring);
@@ -1951,17 +1948,15 @@ function drawStaff(){
   .sort(([,a],[,b])=>TASK_PRIORITIES.indexOf(a.priority)-TASK_PRIORITIES.indexOf(b.priority));
  const list=el('ol',undefined,'task-stage-list');
  for(const [number,title,status,style,open] of [
-  ['Task 2','Pre-Samagam Evaluation Monitoring','Running','running',drawStaffTask2],
   ['Task 3','Class IX Pre-Annual Exam','Running','upcoming',drawClassIXExam],
   ['Task 4',RETEST_TITLE,'High priority','priority',openRetest],
   ['Task 5','PB-1 Student Support Portfolio',store.portfolioPublished?'Running':'Awaiting publication',store.portfolioPublished?'running':'upcoming',openSupportPortfolio],
  ]){
-  if(number==='Task 2'&&!store.monitoringPublishedAt)continue;
   const item=el('li'),strip=button('',open);
   strip.className='task-stage-strip is-'+style;
   const info=el('span',undefined,'task-stage-info');
   info.append(el('span',number,'task-stage-number'),el('strong',title,'task-stage-title'));
-  if(number==='Task 2'||number==='Task 3')info.append(el('span',number==='Task 2'?'Wisdom Analyser · PB-1 & Half-Yearly':'Date sheet, seating, marks and remedial action','task-stage-subtitle'));
+  if(number==='Task 3')info.append(el('span','Date sheet, seating, marks and remedial action','task-stage-subtitle'));
   const state=el('span',undefined,'task-stage-state');
   const symbol=el('span','→');symbol.setAttribute('aria-hidden','true');state.append(symbol);
   state.append(el('span',status));strip.append(info,state);item.append(strip);list.append(item);
