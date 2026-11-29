@@ -1,3 +1,4 @@
+import {markStudentPhoto,observeStudentPhotos} from './cbse-student-photo.js';
 import {el,options} from './cbse-ui.js';
 import {rollTimestamp} from './cbse-roll-call-time.js';
 import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS} from './cbse-task-attendance-model.js';
@@ -21,6 +22,8 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
  const pinSend=(taskOperation,staffId,pin,values={})=>request({action:'pin-submit',operation:'task-manager',taskOperation,staffId,pin,...values});
  const readStaff=()=>send('attendance6-staff-read');
  let evidenceEnabled;
+ observeStudentPhotos(content,()=>({enabled:content.isConnected,revision:0,
+  fetch:studentKeys=>send('attendance6-photos',{studentKeys})}));
  function draw(data){
   evidenceEnabled=data.evidenceEnabled;
   content.replaceChildren(el('p','Students below '+data.threshold+'% in either report. A dash means the student was not listed in that month’s low-attendance report.'));
@@ -28,19 +31,47 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
    const group=el('details'),rows=data.rows.filter(row=>classes.includes(row.classId));group.open=rows.length>0;
    group.append(el('summary',title+' · '+rows.length+' students'));content.append(group);
    if(!rows.length)group.append(el('p','No students in this view.'));
-   for(const student of rows){
+   for(const classId of classes){
+    const students=rows.filter(row=>row.classId===classId);
+    const standard=el('details',undefined,'task6-class');standard.open=true;
+    standard.append(el('summary','Class '+classId+' · '+students.length+' students'));
+    if(!students.length)standard.append(el('p','No students in this view.'));
+    group.append(standard);
+    for(const section of [...new Set(students.map(student=>student.section))].sort()){
+     const inSection=students.filter(student=>student.section===section);
+     const {classTeachers=[],coClassTeachers=[]}=inSection[0];
+     const sectionGroup=el('details',undefined,'task6-section');
+     const strip=el('summary',undefined,'task6-section-strip');
+     strip.append(el('strong','Class '+classId+'-'+section+' · '+inSection.length+' students'),
+      el('small','CT · '+(classTeachers.join(' / ')||'Assignment pending')),
+      el('small','Co-CT · '+(coClassTeachers.join(' / ')||'Assignment pending')));
+     sectionGroup.append(strip);
+     function loadStudents(){
+      if(sectionGroup.childElementCount>1)return;
+      const list=el('div');
+      for(const student of inSection)list.append(drawStudent(student,data.threshold));
+      sectionGroup.append(list);
+     }
+     sectionGroup.addEventListener('toggle',()=>{if(sectionGroup.open)loadStudents();});
+     if(inSection.some(student=>student.key===data.openStudent)){sectionGroup.open=true;loadStudents();}
+     standard.append(sectionGroup);
+    }
+   }
+  }
+ }
+  function drawStudent(student,threshold){
     const record=el('details',undefined,'task6-student'),strip=el('summary',undefined,'portfolio-student-strip'),copy=el('span',undefined,'portfolio-student-copy');
     copy.append(el('strong',student.name),el('small',student.classId+'-'+student.section+' · Roll '+student.roll),
      el('small',student.months.map((value,index)=>ATTENDANCE_MONTHS[index]+' '+(value===null?'—':value.toFixed(1)+'%')).join(' · ')));
-    strip.append(portrait(student.name),copy,el('span','›','portfolio-student-arrow'));
+    strip.append(markStudentPhoto(portrait(student.name),student.key,'avatar'),copy,el('span','›','portfolio-student-arrow'));
     const graph=el('ul',undefined,'portfolio-progress-graph');
     student.months.forEach((value,index)=>{
      const line=el('li'),track=el('span',undefined,'portfolio-progress-track'),bar=el('span');
      line.append(el('span',ATTENDANCE_MONTHS[index]),el('strong',value===null?'—':value.toFixed(1)+'%'));
-     if(value!==null){bar.style.width=value+'%';if(value<data.threshold)bar.style.background='#92283b';track.append(bar);line.append(track);}
+     if(value!==null){bar.style.width=value+'%';if(value<threshold)bar.style.background='#92283b';track.append(bar);line.append(track);}
      graph.append(line);
     });
-    record.append(strip,graph,el('p','CT / Co-CT · '+(student.teachers.join(' / ')||'Assignment pending')));
+    record.append(strip,graph);
     if(student.updates.length)record.append(el('h4','Recorded actions and comments'));
     for(const update of student.updates){
      const note=el('section',undefined,'task-card');
@@ -62,10 +93,8 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      record.append(editor);
     }
     if(principal&&!student.updates.length)record.append(el('p','Action taken / comment · Pending'));
-    group.append(record);
-   }
+    return record;
   }
- }
  function entryForm(student){
   const editor=form(),reporter=field(editor,'Select your name','attendance6-reporter','select');
   options(reporter,[['','Choose your name'],...student.commentTeachers.map(({id,name})=>[id,name])],
@@ -86,7 +115,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
    const attachments=await Promise.all(files.map(evidenceFile));
    await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId,actionTaken:action.value,evidence:attachments});
    editor.dataset.portalDirty='false';
-   draw(await readStaff());
+   draw({...await readStaff(),openStudent:student.key});
    const selected=[...content.querySelectorAll('.task6-student')].find(item=>item.dataset.studentKey===student.key);
    if(selected){selected.open=true;selected.scrollIntoView({block:'start'});}
    message('Attendance update saved.');

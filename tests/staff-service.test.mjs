@@ -799,6 +799,13 @@ test('Task 6 staff can browse published cases and only assigned teachers can rep
  const view=await service('task-read',read,'','test',session),assigned=view.rows.find(row=>row.key===studentKey);
  assert.equal(view.rows.length,2);
  assert.deepEqual(assigned.commentTeachers.map(person=>person.id),['X:one']);
+ assert.deepEqual(assigned.classTeachers,['Synthetic Teacher']);
+ const photo={dataUrl:'data:image/png;base64,AAAA',width:32,height:32};
+ data.cbse.mission.studentPhotos={[studentKey]:photo};
+ const photoRead={operation:'attendance6-photos',studentKeys:[studentKey]};
+ await assert.rejects(service('task-read',photoRead),/viewing|password/i);
+ assert.deepEqual((await service('task-read',photoRead,'','test',session)).photos,{[studentKey]:photo});
+ await assert.rejects(service('task-read',{...photoRead,studentKeys:['X:a:missing']},'','test',session),/student photos/);
  assert.deepEqual(view.rows.find(row=>row.key==='X:b:two').commentTeachers,[]);
  assert.equal(assigned.updates[0].evidenceCount,1);
  assert.doesNotMatch(JSON.stringify(view),/privateFolder|privateNotice|Private notice/);
