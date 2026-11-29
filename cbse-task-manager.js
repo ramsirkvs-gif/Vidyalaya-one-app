@@ -1675,7 +1675,9 @@ function task5Overview(overview){
  for(const [classId,stream] of [['X',''],...overview.streams.map(({name})=>['XII',name])]){
   const breakdown=el('details');
   breakdown.append(el('summary','Subject results · Class '+classId+(stream?' '+stream:'')));
-  results(breakdown,'Subject',overview.subjects.filter(row=>row.classId===classId&&row.stream===stream),row=>row.subject);
+  const subjects=overview.subjects.filter(row=>row.classId===classId&&row.stream===stream);
+  subjects.sort((a,b)=>Number(a.subject==='AI')-Number(b.subject==='AI'));
+  results(breakdown,'Subject',subjects,row=>row.subject);
   section.append(breakdown);
  }
  return section;
