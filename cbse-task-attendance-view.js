@@ -272,7 +272,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   async function update(operation,values){
    await send(operation,values);settings.dataset.portalDirty='false';await openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait});
   }
-  settings.append(el('p','Select all eight original KVS reports and choose Import KVS PDFs. For a CSV, use Class, Section, Roll or Name, October and November.'));
+  settings.append(el('p','Select all eight original KVS reports and choose Import KVS PDFs. For a CSV, use Class, Section, Roll or Name, October and November. Include all students with both percentages to calculate Mission 100 credit for attendance above 75% in both months.'));
   settings.append(button('Import KVS PDFs',async()=>{
    const {readLowAttendanceReports}=await import('./cbse-task-attendance-pdf.js');
    const csv=await readLowAttendanceReports(pdfs.files);

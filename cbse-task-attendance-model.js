@@ -23,7 +23,7 @@ export function attendanceTaskImport(csv,draft,threshold,people=studentIndex(dra
  const byName=columns==='class,section,name,october,november';
  if((!byName&&columns!=='class,section,roll,october,november')||!rows.length||rows.length>2000)
   throw Error('Use Class, Section, Roll (or Name), October and November columns.');
- const roster=Object.values(people),seen=new Set(),targets={};
+ const roster=Object.values(people),seen=new Set(),targets={},above75={};
  for(const [index,values] of rows.entries()){
   const [classId,section,roll,...months]=values.map(cell=>cell.trim().toUpperCase());
   const matches=roster.filter(person=>person.classId===classId&&String(person.section).toUpperCase()===section&&(byName?nameKey(person.name)===nameKey(roll):String(person.roll)===roll));
@@ -33,9 +33,10 @@ export function attendanceTaskImport(csv,draft,threshold,people=studentIndex(dra
   if(!percentages.some(value=>value!==null)||percentages.some(value=>value!==null&&(!Number.isFinite(value)||value<0||value>100)))
    throw Error('Row '+(index+2)+': enter at least one attendance percentage from 0 to 100.');
   const person=matches[0];seen.add(person.key);
+  if(percentages.every(value=>value>75))above75[person.key]=true;
   if(percentages.some(value=>value!==null&&value<threshold))targets[person.key]=percentages;
  }
- return {targets,imported:seen.size,threshold};
+ return {targets,above75,imported:seen.size,threshold};
 }
 
 export function attendanceDriveFolder(value){

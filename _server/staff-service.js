@@ -141,21 +141,26 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   return {directory,bySection};
  }
  async function creditContext({fresh=true}={}){
-  const[ draft,faculty,mission,evaluations,posts,questions,papers,attendanceTargets]=await Promise.all([
+  const[ draft,faculty,mission,evaluations,posts,questions,papers,attendanceTargets,above75]=await Promise.all([
    readVersioned('cbse/draft','cbse/draft/revision',{fresh}),readVersioned('cbse/facultyDraft','cbse/facultyDraft/revision',{fresh}),readVersioned('cbse/mission','cbse/mission/revision',{fresh,project:creditMission}),
    readVersioned('cbse/mcq/evaluations','cbse/mcq/revision',{fresh,project:creditEvaluations}),readVersioned('cbse/teamNews/posts','cbse/teamNews/revision',{fresh,project:creditPosts}),readVersioned('cbse/mcq/questions','cbse/mcq/revision',{fresh,project:creditQuestions}),readVersioned('cbse/mcq/papers','cbse/mcq/revision',{fresh,project:creditPapers}),
-   read('cbse/taskAttendance/targets')]);
+   read('cbse/taskAttendance/targets'),read('cbse/taskAttendance/above75')]);
   const resolved=resolvedViewingData(draft,faculty,mission||emptyMission());
-  const attendance=Object.entries(attendanceTargets||{}).filter(([,months])=>Number.isFinite(months?.[0])&&Number.isFinite(months?.[1])&&months[0]!==months[1]);
+  const attendance=new Map(Object.entries(attendanceTargets||{}).flatMap(([key,months])=>{
+   const [october,november]=months||[];
+   return Number.isFinite(october)&&Number.isFinite(november)&&october!==november
+    ?[[key,november>october?'improved':'decreased']]:[];
+  }));
+  for(const [key,confirmed] of Object.entries(above75||{}))if(confirmed===true)attendance.set(key,'maintained');
   let attendanceCredit=[];
-  if(attendance.length){
+  if(attendance.size){
    const [ix,xi,overrides]=await Promise.all([read('cbse/taskClassIX'),read('cbse/taskHalfYearly'),read('cbse/rollCall/objectionAssignments')]);
    const students=attendanceRoster(draft,ix,xi),{bySection}=attendanceAssignments(resolved.faculty,resolved.mission,draft,overrides);
-   attendanceCredit=attendance.flatMap(([studentKey,[october,november]])=>{
+   attendanceCredit=[...attendance].flatMap(([studentKey,outcome])=>{
     const student=students[studentKey];
     if(!student)return [];
     const ids=bySection.get(student.classId+' '+student.section)?.ids;
-    return ids?.size?[{studentKey,classSection:student.classId+'-'+student.section,staffIds:[...ids],improved:november>october}]:[];
+    return ids?.size?[{studentKey,classSection:student.classId+'-'+student.section,staffIds:[...ids],outcome}]:[];
    });
   }
   return {draft,...resolved,evaluations:evaluations||{},posts:posts||{},questions:questions||{},papers:papers||{},attendanceCredit};
