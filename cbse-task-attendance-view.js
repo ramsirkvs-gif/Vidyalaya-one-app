@@ -84,7 +84,7 @@ function evidencePicker(editor,enabled){
  };
  controls.append(pickerButton('Choose files',choose),pickerButton('Take photo',camera));
  editor.append(el('strong','Optional evidence'),controls,choose,camera,list,status,
-  el('p',enabled?'Parent letters, meeting records or home-visit photos. PDF, JPEG or PNG, up to five files and 2.5 MB total.':
+  el('p',enabled?'Signed parent acknowledgements, parent letters, meeting records or home-visit photos. PDF, JPEG or PNG, up to five files and 2.5 MB total.':
    'Evidence upload opens when the Principal sets the Drive folder.'));
  return {files,isPreparing:()=>preparing};
 }
@@ -171,7 +171,10 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      if(value!==null){bar.style.width=value+'%';if(value<threshold)bar.style.background='#92283b';track.append(bar);line.append(track);}
      graph.append(line);
     });
-    record.append(strip,graph);
+    record.append(strip,graph,button('View / download parent notice PDF',async()=>{
+     const {createParentAttendanceNoticePDF}=await import('./cbse-task-report-pdf.js');
+     showDocument(await createParentAttendanceNoticePDF(student));
+    }));
     if(student.updates.length)record.append(el('h4','Recorded actions and comments'));
     for(const update of student.updates){
      const note=el('section',undefined,'task-card');
@@ -194,7 +197,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     record.dataset.studentKey=student.key;
     if(student.commentTeachers?.length){
      const editor=el('details');
-     editor.append(el('summary','Add attendance report or evidence'),entryForm(student));
+     editor.append(el('summary','Add attendance report or upload signed parent acknowledgement'),entryForm(student));
      record.append(editor);
     }
     if(principal&&!student.updates.length)record.append(el('p','Action taken / comment · Pending'));

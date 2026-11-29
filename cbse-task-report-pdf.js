@@ -308,6 +308,44 @@ export async function createAttendanceAdvisoryPDF({classSection,classTeachers,co
  return {name:'Task-6-Low-Attendance-Advisory-'+classSection+'.pdf',blob:doc.output('blob')};
 }
 
+export async function createParentAttendanceNoticePDF(student){
+ const PDF=await pdfLibrary(),doc=new PDF({unit:'mm',format:'a4'});
+ const margin=16,right=doc.internal.pageSize.getWidth()-margin;
+ const canvas=await drawSchoolLetterhead(doc,'Parent Notice on Attendance',margin);
+ const {write,ensure,space,position}=letterBody(doc,canvas,margin,doc.internal.pageSize.getHeight()-18);
+ const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',dateStyle:'long'}).format(new Date());
+ const classSection=student.classId+'-'+student.section;
+ write('Date: '+date,{align:'right'});
+ write('To the Parent / Guardian of '+student.name,{bold:true,gap:0});
+ write('Class '+classSection+' | Roll No. '+student.roll,{gap:4});
+ write('Subject: Request for your support in improving school attendance',{bold:true,size:11,gap:3});
+ write('Dear Parent / Guardian,');
+ write('We are writing to share your child’s cumulative attendance as recorded in the October and November 2026 low-attendance reports. Regular attendance helps your child stay engaged in lessons and make steady progress.',{align:'justify',gap:3});
+ doc.autoTable({
+  startY:position(),margin:{left:margin,right:margin},
+  head:[['Cumulative attendance as of','Attendance recorded']],
+  body:student.months.map((value,index)=>[index===0?'31 October 2026':'29 November 2026',value===null?'—':value+'%']),
+  styles:{fontSize:10,cellPadding:2},headStyles:{fillColor:'#175849'}
+ });
+ space(doc.lastAutoTable.finalY-position()+5);
+ if(student.months.includes(null))write('A dash means your child was not listed in that month’s low-attendance report.',{size:9});
+ write('CBSE requires a minimum of 75% attendance for eligibility to appear in the Class X and XII Board examinations. We request your cooperation in helping your child attend school regularly and in informing the Class Teacher promptly about any unavoidable absence.',{align:'justify',gap:3});
+ write('If illness or any other difficulty is affecting attendance, please contact the Class Teacher so we can understand the circumstances and agree on practical steps together. Thank you for your support.',{align:'justify',gap:3});
+ ensure(49);
+ space(8);
+ doc.setDrawColor('#87999b').line(margin,position(),margin+57,position()).line(right-52,position(),right,position());
+ space(5);
+ const y=position();
+ write('Class Teacher',{bold:true,gap:0});
+ doc.text('Principal',right,y,{align:'right'});
+ if(student.classTeachers?.length)write(student.classTeachers.join(' / '),{size:9,gap:0});
+ space(7);
+ write('Parent / Guardian acknowledgement',{bold:true});
+ write('I acknowledge receipt of this attendance notice for my child.');
+ write('Name: ______________________   Signature: ______________________   Date: __________');
+ return {name:'Task-6-Parent-Attendance-Notice-'+classSection+'-Roll-'+student.roll+'.pdf',blob:doc.output('blob')};
+}
+
 export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
  const PDF=await pdfLibrary(),doc=new PDF({unit:'mm',format:'a4'});
  const margin=16,width=doc.internal.pageSize.getWidth()-2*margin;
