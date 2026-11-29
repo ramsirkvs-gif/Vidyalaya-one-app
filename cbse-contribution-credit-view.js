@@ -18,7 +18,7 @@ export function renderCreditBadge(parent,{staffId,read,open}){
  read({compact:true}).then(data=>{if(!badge.isConnected)return;const member=data.members.find(m=>m.id===staffId||m.aliases.includes(staffId));badge.textContent='🪙 '+(member?.total||0).toLocaleString('en-IN')+' contribution points';if(member){const motivation=creditMotivation(member);position.textContent='You are in '+motivation.position.toLowerCase();cooptedPosition.textContent=motivation.cooptedPosition;cooptedPosition.hidden=!motivation.cooptedPosition;guidance.textContent=motivation.guidance;}}).catch(()=>{if(badge.isConnected)badge.textContent='🪙 View contribution credit';});
 }
 const creditSuggestions=[
- ['remedial','Remedial classes','Organise a class, take attendance and submit evidence. Points follow Principal approval of the class.'],
+ ['remedial','Remedial classes','Mark attendance and submit a class photo with your PIN. Points are added automatically for students marked present.'],
  ['mcqQuestion','MCQ question contribution','Prepare and save a question: 1 point per question when you have not evaluated students using it.'],
  ['mcqPaper','Question paper preparation','Prepare and save a QP: 5 points per QP when you have not evaluated students using it.'],
  ['mcq','MCQ tests','Conduct a test and evaluate each student’s responses. Saved evaluations generate points automatically.'],
@@ -42,7 +42,14 @@ const pb1ScoreRates=[
 function minusMarkingAlert(){const note=el('p',undefined,'credit-minus-alert');note.append(el('strong','⚠️ Minus marking alert'),el('span','Performance decline from PB-1 to PB-2: −200 points per student.'),el('em','(This will not happen.)'));return note;}
 function creditPopup(text,action,onClaim){
  const d=el('dialog',undefined,'credit-effort-dialog');d.dataset.creditReview='true';d.append(el('h3','🪙 Effort-based contribution credit'),el('p',text));
- if(onClaim){const list=el('ol',undefined,'credit-suggestion-list');for(const[kind,title,description]of creditSuggestions){const rule=CREDIT_RULES[kind],item=el('li'),copy=el('div');copy.append(el('strong',title),el('small',rule.rate?creditRateText(rule)+' · '+(rule.mode==='automatic'?'Automatic':'Principal-reviewed claim'):'Points decided by Principal'),el('p',description));item.append(copy);if(rule.mode==='automatic'){const route=activityRoutes[kind],a=el('a',route[0]);a.href=route[1];a.onclick=()=>d.close();item.append(a);}else{if(kind==='vc'){const a=el('a','Open student profiles & meeting links');a.href='cbse-mission.html#zone=students';a.onclick=()=>d.close();item.append(a);}item.append(button(kind==='vc'?'Record online home visit / VC claim':'Claim this contribution',()=>{d.close();onClaim(kind,title);}));}list.append(item);}d.append(list,minusMarkingAlert());}
+ if(onClaim){
+  const pb1=el('section',undefined,'notice credit-pb1-rates');
+  pb1.append(el('h4','Pre-Board 1 performance · Automatic'),
+   el('p','The assigned subject teacher’s score uses each student’s final Samagam result in that subject.'));
+  const rates=el('ul');
+  for(const [category,rate] of pb1ScoreRates)rates.append(el('li',category.replace('PB-1 · ','')+' · '+rate));
+  pb1.append(rates);d.append(pb1);
+  const list=el('ol',undefined,'credit-suggestion-list');for(const[kind,title,description]of creditSuggestions){const rule=CREDIT_RULES[kind],item=el('li'),copy=el('div');copy.append(el('strong',title),el('small',rule.rate?creditRateText(rule)+' · '+(rule.mode==='automatic'?'Automatic':'Principal-reviewed claim'):'Points decided by Principal'),el('p',description));item.append(copy);if(rule.mode==='automatic'){const route=activityRoutes[kind],a=el('a',route[0]);a.href=route[1];a.onclick=()=>d.close();item.append(a);}else{if(kind==='vc'){const a=el('a','Open student profiles & meeting links');a.href='cbse-mission.html#zone=students';a.onclick=()=>d.close();item.append(a);}item.append(button(kind==='vc'?'Record online home visit / VC claim':'Claim this contribution',()=>{d.close();onClaim(kind,title);}));}list.append(item);}d.append(list,minusMarkingAlert());}
  else if(action){const a=el('a',action[0]);a.href=action[1];a.onclick=()=>d.close();d.append(a);}
  d.append(button('Continue',()=>d.close()));d.onclose=()=>d.remove();document.body.append(d);d.showModal();
 }
