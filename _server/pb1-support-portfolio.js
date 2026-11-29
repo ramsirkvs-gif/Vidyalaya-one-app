@@ -17,6 +17,13 @@ export const portfolioCaseKey=(student,paper)=>JSON.stringify([student,paper.sub
 
 const targetBands=['critical','red','yellow'];
 
+const isAI=subject=>/^(?:AI|ARTIFICIAL INTELLIGENCE)$/i.test(subject.trim());
+function comparePortfolioSubjects(a,b){
+ const nameA=a.paperName||a.subject,nameB=b.paperName||b.subject;
+ return Number(isAI(nameA))-Number(isAI(nameB))||
+  targetBands.indexOf(a.band)-targetBands.indexOf(b.band)||nameA.localeCompare(nameB);
+}
+
 export function isPB1PerformanceTarget(mark){
  return mark?.importSource===PB1_SAMAGAM_SOURCE&&!mark.absent&&targetBands.includes(mark.band);
 }
@@ -29,9 +36,7 @@ export function portfolioPerformanceTargets(report,canView=()=>true){
   if(!students.has(key))students.set(key,{key,name,roll,classId:paper.classId,section:paper.classId+paper.section,subjects:[]});
   students.get(key).subjects.push({subject:paper.paperName||paper.subject,score:current.score,maximum:current.maximum,band:current.band});
  }
- const ai=subject=>/^(?:AI|ARTIFICIAL INTELLIGENCE)$/i.test(subject.trim());
- for(const student of students.values())student.subjects.sort((a,b)=>
-  Number(ai(a.subject))-Number(ai(b.subject))||targetBands.indexOf(a.band)-targetBands.indexOf(b.band)||a.subject.localeCompare(b.subject));
+ for(const student of students.values())student.subjects.sort(comparePortfolioSubjects);
  return [...students.values()].sort((a,b)=>b.subjects.length-a.subjects.length||a.section.localeCompare(b.section)||String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true})||a.name.localeCompare(b.name));
 }
 
@@ -91,9 +96,10 @@ export function portfolioView(cases,mission,actions,teacherIds,draft,directory={
    }
    return teacherKey;
   });
-  students.get(row.key).subjects.push({key,subject:paper.subject,teacher:paper.teacher,teacherKeys,canRecordPlan,
+  students.get(row.key).subjects.push({key,subject:paper.subject,paperName:paper.paperName,band:row.current.band,teacher:paper.teacher,teacherKeys,canRecordPlan,
    score:row.current.score,maximum:row.current.maximum,assessments,evidence,remedialCount:remedial.length,mcqCount,advisory:advisories[key],actions:Object.values(actions?.[key]||{}).sort((a,b)=>b.at-a.at)});
  }
+ for(const student of students.values())student.subjects.sort(comparePortfolioSubjects);
  return {updated:mission.samagamPB1?updated:'24/11/2026 18:45:35 IST',teachers:Object.fromEntries(teachers),students:[...students.values()].sort((a,b)=>a.section.localeCompare(b.section)||String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true}))};
 }
 
