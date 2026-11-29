@@ -892,12 +892,12 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const portfolioPublished=await read('cbse/taskPB1PortfolioPublished');
     return {...catalogue,...(portfolioPublished===true?{portfolioPublished:true}:{})};
    }
-   const [monitoringUpdatedAt,retestPublished]=await Promise.all([read(monitoringPath+'/updatedAt'),read('cbse/taskRetest/published')]);
-   if(!input.operation||input.operation==='read')return {...taskView(stored,actor),staff:directory,classFigures:stored.classFigures||{},monitoringUpdatedAt,retestPublished:!!retestPublished};
+   const [monitoringUpdatedAt,retestPublished,portfolioPublished]=await Promise.all([read(monitoringPath+'/updatedAt'),read('cbse/taskRetest/published'),read('cbse/taskPB1PortfolioPublished')]);
+   if(!input.operation||input.operation==='read')return {...taskView(stored,actor),staff:directory,classFigures:stored.classFigures||{},monitoringUpdatedAt,retestPublished:!!retestPublished,portfolioPublished:portfolioPublished===true};
    let reason='';const id='task_'+randomUUID().replaceAll('-',''),known=await read('cbse/taskManager');
    const result=await mcqTransaction(db,'cbse/taskManager',current=>{if(current===null&&known!==null)return null;reason='';try{const normalized=withTaskExamParticipation(taskRosterStore(current,staff,rollStaffIdentityIds));return applyTask(normalized,input.operation==='create-task1'?{...input,draft:TASK1}:input,actor,staff,now(),id);}catch(e){reason=e.message;return;}},{restTransaction});
    if(!result.committed||!result.snapshot?.val())throw new AccessError(reason||'Task save was not confirmed. Refresh before retrying.',409);
-   return {...taskView(withTaskExamParticipation(result.snapshot.val()),actor),staff:directory,classFigures:result.snapshot.val().classFigures||{},monitoringUpdatedAt,taskId:input.operation==='create-task1'?'task1':input.taskId||id};
+   return {...taskView(withTaskExamParticipation(result.snapshot.val()),actor),staff:directory,classFigures:result.snapshot.val().classFigures||{},monitoringUpdatedAt,retestPublished:!!retestPublished,portfolioPublished:portfolioPublished===true,taskId:input.operation==='create-task1'?'task1':input.taskId||id};
   }
   if(action.startsWith('office-'))return officeService(action,input,token,ip,session);
   if(['view-login','view-data','view-version','view-student-photo','view-student-photos','view-logout'].includes(action)){const result=await sharedView(action,{...input,ip},session.viewerToken||'');if(result?.error){const error=new AccessError(result.error,result.status);error.curtainRequired=result.curtainRequired;throw error;}return result;}

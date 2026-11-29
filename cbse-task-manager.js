@@ -66,6 +66,9 @@ async function load(){const portfolioRequested=location.hash==="#portfolio";clos
  return;}catch(error){if(![401,403].includes(error.status))throw error;}}
  adopt(await request({action:'task-read'}));if(portfolioRequested)await openSupportPortfolio();else drawStaff();}
 
+const PB1_CONFERENCE_TITLE='PB-1 Performance, Action Taken and Action Plan for the Principal’s Conference Review';
+const PB1_CONFERENCE_DATES='4–5 December 2026';
+
 function catalogue(parent){
  const list=Object.entries(store.tasks||{}).map(([id,t])=>({
   title:t.draft.title,updatedAt:Math.max(t.updatedAt||t.createdAt||0,...Object.values(t.reports||{}).map(report=>report.updatedAt||0)),state:t.published?'Published':'Draft',
@@ -75,6 +78,8 @@ function catalogue(parent){
  list.push({title:'Task 3 — Class IX Pre-Annual Exam',updatedAt:0,state:'Published',open:drawClassIXExam});
  list.push({title:MONITORING_TITLE,updatedAt:store.monitoringUpdatedAt||0,state:'Monitoring',open:openMonitoring});
  list.sort((a,b)=>b.updatedAt-a.updatedAt);
+ list.unshift({title:'Task 5 — '+PB1_CONFERENCE_TITLE+' · '+PB1_CONFERENCE_DATES,
+  state:store.portfolioPublished?'Published':'Draft',open:openSupportPortfolio});
  const scroll=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals task-register');
  const head=table.createTHead().insertRow(),body=table.createTBody();
  for(const label of ['Task','Status','Updated (IST)','Open']){
@@ -926,7 +931,7 @@ async function openDailyPending(){
 
 function drawPrincipal(){if(suppliedFigures&&Object.hasOwn(store.tasks||{},suppliedFigures.taskId)){const task=store.tasks[suppliedFigures.taskId];task.draft.headers={...task.draft.headers,...suppliedFigures.headers};task.summary=taskSummary(task);}host.replaceChildren(el('h2','Create and manage tasks'));host.append(el('p','1. Create task → 2. Select classes → 3. Assign teachers → 4. Prepare shared questions → 5. Save and publish → 6. Track submissions.','task-flow-guide'));
  if(suppliedFigures){const banner=el('p',Object.keys(suppliedFigures.headers).length+(Object.hasOwn(store.tasks||{},suppliedFigures.taskId)?' supplied class rows are loaded into the shared draft. Review the figures, assign teachers, then Save and publish task.':' supplied class rows are ready. Create the Task 1 draft to load them.'),'task-import-ready');host.append(banner);}if(suppliedFiguresError)host.append(el('p',suppliedFiguresError,'task-error'));
- const actions=el('div',undefined,'task-actions');actions.append(button('Create Task 1 unpublished draft',async()=>{if(!discard())return;await admin({operation:'create-task1'});openPrincipalTask('task1',store.tasks.task1);message('Task 1 is an unpublished draft unless it was previously published. Existing content is preserved.');}),button('Create another task',()=>{if(!discard())return;newTask();}),button('Refresh tasks',async()=>{if(!discard())return;await admin({operation:'read'});drawPrincipal();}));actions.firstElementChild.hidden=!!store.tasks?.task1;actions.prepend(button('Task 5 · Student Support Portfolio',openSupportPortfolio),button('PB-1 Marks and Freeze Report',openPB1FreezeReport),button('Daily pending list',openDailyPending));host.append(actions);catalogue(host);drawAnalyserCards();}
+ const actions=el('div',undefined,'task-actions');actions.append(button('Create Task 1 unpublished draft',async()=>{if(!discard())return;await admin({operation:'create-task1'});openPrincipalTask('task1',store.tasks.task1);message('Task 1 is an unpublished draft unless it was previously published. Existing content is preserved.');}),button('Create another task',()=>{if(!discard())return;newTask();}),button('Refresh tasks',async()=>{if(!discard())return;await admin({operation:'read'});drawPrincipal();}));actions.firstElementChild.hidden=!!store.tasks?.task1;actions.prepend(button('PB-1 Marks and Freeze Report',openPB1FreezeReport),button('Daily pending list',openDailyPending));host.append(actions);catalogue(host);drawAnalyserCards();}
 let excelLoading;
 async function taskExcel(){if(globalThis.ExcelJS&&globalThis.JSZip)return {ExcelJS:globalThis.ExcelJS,JSZip:globalThis.JSZip};excelLoading||=Promise.all([['ExcelJS','vendor/exceljs/exceljs.min.js'],['JSZip','vendor/mcq/jszip.min.js']].map(([name,src])=>globalThis[name]?Promise.resolve():new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>{excelLoading=null;reject(Error('Excel reader could not load. Retry the import.'));};document.head.append(script);}))).then(()=>({ExcelJS:globalThis.ExcelJS,JSZip:globalThis.JSZip}));return excelLoading;}
 function fixedClassQuestions(parent,headers={}){parent.replaceChildren();let number=0;for(const [key,label]of Object.entries(TASK_HEADERS)){const item=el('div',undefined,'task-fixed-question');item.dataset.fixedQuestion=key;item.append(el('small','Q'+(++number)+' · View only'),el('span',label),el('strong',String(headers[key]??'Unprovided'),headers[key]==null?'task-header-missing':undefined));parent.append(item);}}
@@ -1652,8 +1657,8 @@ function portfolioPortrait(name,photo){
 async function openSupportPortfolio(teacherMode=false){
  const asPrincipal=principal&&!teacherMode;
  const back=()=>{if(discard())return principal?drawPrincipal():drawStaff();};
- const card=el('section',undefined,'task-card'),title=el('h2','Task 5 — PB-1 Student Support Portfolio');
- card.append(title);
+ const card=el('section',undefined,'task-card'),title=el('h2','Task 5 — '+PB1_CONFERENCE_TITLE);
+ card.append(title,el('p',PB1_CONFERENCE_DATES));
  host.replaceChildren(button('Back to task list',back),card);
  const read=(staffId,pin)=>request(asPrincipal?{action:'task-principal',operation:'portfolio-read'}:
   {action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-read',staffId,pin},asPrincipal);
@@ -1948,14 +1953,15 @@ function drawStaff(){
   .sort(([,a],[,b])=>TASK_PRIORITIES.indexOf(a.priority)-TASK_PRIORITIES.indexOf(b.priority));
  const list=el('ol',undefined,'task-stage-list');
  for(const [number,title,status,style,open] of [
+  ['Task 5',PB1_CONFERENCE_TITLE,store.portfolioPublished?'Running':'Awaiting publication',store.portfolioPublished?'running':'upcoming',openSupportPortfolio],
   ['Task 3','Class IX Pre-Annual Exam','Running','upcoming',drawClassIXExam],
   ['Task 4',RETEST_TITLE,'High priority','priority',openRetest],
-  ['Task 5','PB-1 Student Support Portfolio',store.portfolioPublished?'Running':'Awaiting publication',store.portfolioPublished?'running':'upcoming',openSupportPortfolio],
  ]){
   const item=el('li'),strip=button('',open);
   strip.className='task-stage-strip is-'+style;
   const info=el('span',undefined,'task-stage-info');
   info.append(el('span',number,'task-stage-number'),el('strong',title,'task-stage-title'));
+  if(number==='Task 5')info.append(el('span',PB1_CONFERENCE_DATES,'task-stage-subtitle'));
   if(number==='Task 3')info.append(el('span','Date sheet, seating, marks and remedial action','task-stage-subtitle'));
   const state=el('span',undefined,'task-stage-state');
   const symbol=el('span','→');symbol.setAttribute('aria-hidden','true');state.append(symbol);
