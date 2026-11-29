@@ -76,12 +76,23 @@ export function automaticCredits(data){
  return [...ledger.values()];
 }
 function claimUnits(claim,canonical){const id=canonical(claim.staffId);return (claim.awardBasis==='event'?['']:claim.studentKeys?.length?claim.studentKeys:['']).map(key=>stableKey(claim.kind,id,claim.kind==='contact'?'':claim.unitEvent||claim.event,key));}
+function rankCreditMembers(members){
+ const rows=[...members].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
+ const coopted=rows.filter(m=>m.isCoopted);return rows.map(m=>{const rank=rows.findIndex(r=>r.total===m.total)+1,tied=rows.filter(r=>r.total===m.total).length>1,next=rows.filter(r=>r.total>m.total).at(-1);return {...m,rank,tied,teamSize:rows.length,pointsToNext:next?next.total-m.total:0,...(m.isCoopted?{cooptedRank:coopted.findIndex(r=>r.total===m.total)+1,cooptedTied:coopted.filter(r=>r.total===m.total).length>1,cooptedTeamSize:coopted.length}:{})};});
+}
+export function regularEffortCreditMembers(members){
+ return rankCreditMembers(members.map(member=>{
+  const {pb1,...breakdown}=member.breakdown;
+  const adjustment=pb1?.points||0;
+  return {...member,breakdown,total:member.total-adjustment,automatic:member.automatic-adjustment};
+ }));
+}
 export function creditSummary(data,bank={},now=Date.now()){
  const {all,canonical,members}=creditDirectory(data.faculty||{},data.mission||{}),ledger=automaticCredits(data),used=new Set(ledger.map(r=>r.key)),claims=[];
  const allExcluded=c=>!missionMemberAllowed(all[canonical(c.staffId)]);
  for(const[id,c]of entries(bank.claims).sort((a,b)=>(a[1].reviewedAt||a[1].submittedAt)-(b[1].reviewedAt||b[1].submittedAt)||a[0].localeCompare(b[0]))){if(allExcluded(c))continue;const units=claimUnits(c,canonical),covered=units.filter(key=>used.has(key)).length,row={...c,rate:c.kind==='custom'&&!c.pointsDecidedBy&&c.status!=='approved'?null:c.rate,requestedPoints:c.requestedPoints??null,id,staffId:canonical(c.staffId),overlapUnits:covered};claims.push(row);if(c.status!=='approved')continue;for(const[key,i]of units.map((key,i)=>[key,i]))if(!used.has(key)){used.add(key);ledger.push({key,staffId:canonical(c.staffId),kind:c.kind,studentKey:c.awardBasis==='event'?'':c.studentKeys?.[i]||'',event:c.event,at:c.reviewedAt,detail:c.title,points:c.rate,origin:'approved claim',claimId:id,href:'cbse-mission.html#'+new URLSearchParams({tab:'credits',claim:id})});}}
- const rows=Object.values(members).map(member=>{const own=ledger.filter(r=>r.staffId===member.id),pending=claims.filter(r=>r.staffId===member.id&&r.status==='pending');return {...member,total:own.reduce((n,r)=>n+r.points,0),automatic:own.filter(r=>r.origin==='automatic').reduce((n,r)=>n+r.points,0),approved:own.filter(r=>r.origin!=='automatic').reduce((n,r)=>n+r.points,0),pending:pending.length,pendingPoints:pending.reduce((n,r)=>n+(Number(r.requestedPoints)||0),0),breakdown:Object.fromEntries(Object.keys(CREDIT_RULES).map(kind=>[kind,{units:own.filter(r=>r.kind===kind).length,points:own.filter(r=>r.kind===kind).reduce((n,r)=>n+r.points,0)}]))};}).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
- const coopted=rows.filter(m=>m.isCoopted),ranked=rows.map(m=>{const rank=rows.findIndex(r=>r.total===m.total)+1,tied=rows.filter(r=>r.total===m.total).length>1,next=rows.filter(r=>r.total>m.total).at(-1);return {...m,rank,tied,teamSize:rows.length,pointsToNext:next?next.total-m.total:0,...(m.isCoopted?{cooptedRank:coopted.findIndex(r=>r.total===m.total)+1,cooptedTied:coopted.filter(r=>r.total===m.total).length>1,cooptedTeamSize:coopted.length}:{})};});
+ const rows=Object.values(members).map(member=>{const own=ledger.filter(r=>r.staffId===member.id),pending=claims.filter(r=>r.staffId===member.id&&r.status==='pending');return {...member,total:own.reduce((n,r)=>n+r.points,0),automatic:own.filter(r=>r.origin==='automatic').reduce((n,r)=>n+r.points,0),approved:own.filter(r=>r.origin!=='automatic').reduce((n,r)=>n+r.points,0),pending:pending.length,pendingPoints:pending.reduce((n,r)=>n+(Number(r.requestedPoints)||0),0),breakdown:Object.fromEntries(Object.keys(CREDIT_RULES).map(kind=>[kind,{units:own.filter(r=>r.kind===kind).length,points:own.filter(r=>r.kind===kind).reduce((n,r)=>n+r.points,0)}]))};});
+ const ranked=rankCreditMembers(rows);
  return {generatedAt:now,revision:bank.revision||0,members:ranked,ledger:ledger.sort((a,b)=>b.at-a.at),claims:claims.sort((a,b)=>b.submittedAt-a.submittedAt),pendingCount:claims.filter(c=>c.status==='pending').length,totalPoints:rows.reduce((n,r)=>n+r.total,0)};
 }
 export function applyCreditClaim(bank,input,actor,data,now){

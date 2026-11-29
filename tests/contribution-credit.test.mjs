@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyDraft} from '../cbse-model.js';
 import {emptyFaculty} from '../cbse-faculty-model.js';
 import {emptyMission} from '../cbse-mission-model.js';
-import {automaticCredits,creditSummary,applyCreditClaim,CREDIT_RULES} from '../cbse-contribution-credit-model.js';
+import {automaticCredits,creditSummary,applyCreditClaim,CREDIT_RULES,regularEffortCreditMembers} from '../cbse-contribution-credit-model.js';
 import {PB1_SAMAGAM_SOURCE,pb1ApprovalKey} from "../cbse-academic-exam-kind.js";
 function fixture(){const draft=emptyDraft(),faculty=emptyFaculty(),mission=emptyMission();draft.classes.X.sections.a.students={one:{name:'Test Student',roll:'1',subjects:{}}};for(const cl of ['X','XII'])faculty.classes[cl].teachers.one={name:'Test Teacher',designation:'PGT',status:'active'};mission.staff.prt={name:'PRT Co-opted',kind:'prt',status:'active'};mission.remedialPlans={plan:{teacherId:'X:one',subjectName:'English',studentKeys:['X:a:one'],status:'planned',dates:['2026-11-10'],sessions:{'2026-11-10':{status:'verified',submittedAt:1,verifiedAt:2,verifiedBy:'principal',presentKeys:['X:a:one','X:a:one','X:a:other']}}}};mission.contactAudit={a:{targetType:'student',targetId:'X:a:one',fields:['location'],previous:{location:''},next:{location:'private address'},changedBy:'XII:one',changedAt:3},b:{targetType:'student',targetId:'X:a:one',fields:['phones'],previous:{phones:''},next:{phones:'private phone'},changedBy:'X:one',changedAt:4}};return {draft,faculty,mission,evaluations:{one:{evaluatorId:'XII:one',paperId:'QPE001',studentKey:'X:a:one',score:0,maximum:5,evaluatedAt:4,photo:'PRIVATE_PHOTO'}},posts:{news1:{authorId:'support:prt',createdAt:5,text:'Team update',comments:{comment:{authorId:'support:prt'}}}}};}
 const now=Date.parse('2026-11-10T12:00Z'),actor={id:'X:one'},input={operation:'submit',kind:'vc',title:'Motivation VC',description:'Completed meeting with student; attendance verified in register.',event:'vc-10nov',evidenceReference:'Synthetic verified meeting register',date:'2026-11-10',studentKeys:['X:a:one'],requestId:'claim_test_001'};
@@ -59,4 +59,18 @@ test('final Samagam PB-1 subject credits match the academic bands and count each
  assert.equal(creditSummary(data).members.find(item=>item.id==='X:one').breakdown.pb1.points,400);
  mission.allocations={};
  assert.deepEqual(scores(),[]);
+});
+
+test('regular-effort rankings remove both PB-1 awards and deductions before reranking',()=>{
+ const members=[
+  {id:'a',name:'A',total:400,automatic:400,isCoopted:true,breakdown:{pb1:{points:300,units:1}}},
+  {id:'b',name:'B',total:120,automatic:120,isCoopted:true,breakdown:{pb1:{points:-100,units:1}}},
+  {id:'c',name:'C',total:100,automatic:100,breakdown:{}}
+ ];
+ const regular=regularEffortCreditMembers(members);
+ assert.deepEqual(regular.map(m=>[m.id,m.total,m.rank,m.pointsToNext]),[['b',220,1,0],['a',100,2,120],['c',100,2,120]]);
+ assert.deepEqual(regular.slice(0,2).map(m=>m.cooptedRank),[1,2]);
+ assert.equal(regular[1].tied,true);
+ assert.equal(regular[1].breakdown.pb1,undefined);
+ assert.equal(members[0].breakdown.pb1.points,300);
 });
