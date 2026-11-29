@@ -3,6 +3,17 @@ import {studentIndex} from './cbse-mission-model.js';
 
 export const ATTENDANCE_TASK_TITLE='Low Attendance Monitoring and Action Taken';
 export const ATTENDANCE_MONTHS=['October','November'];
+export function attendanceChangeCounts(students){
+ const counts={improved:0,decreased:0,unchanged:0,missing:0};
+ for(const {months:[october,november]} of students){
+  if(!Number.isFinite(october)||!Number.isFinite(november))counts.missing++;
+  else if(november>october)counts.improved++;
+  else if(november<october)counts.decreased++;
+  else counts.unchanged++;
+ }
+ return counts;
+}
+
 const nameKey=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');
 export function attendanceTaskImport(csv,draft,threshold,people=studentIndex(draft)){
  if(typeof csv!=='string'||csv.length>150000)throw Error('Choose an attendance CSV up to 150 KB.');

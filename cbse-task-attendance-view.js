@@ -1,7 +1,7 @@
 import {markStudentPhoto,observeStudentPhotos} from './cbse-student-photo.js';
 import {el,options} from './cbse-ui.js';
 import {rollTimestamp} from './cbse-roll-call-time.js';
-import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS} from './cbse-task-attendance-model.js';
+import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts} from './cbse-task-attendance-model.js';
 
 async function evidenceFile(file){
  if(!file)return undefined;
@@ -45,6 +45,13 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      strip.append(el('strong','Class '+classId+'-'+section+' · '+inSection.length+' students'),
       el('small','CT · '+(classTeachers.join(' / ')||'Assignment pending')),
       el('small','Co-CT · '+(coClassTeachers.join(' / ')||'Assignment pending')));
+     const trend=attendanceChangeCounts(inSection),comparison=el('span',undefined,'task6-section-trend');
+     comparison.append(el('strong','November vs October'));
+     for(const [key,label] of [['improved','Improved'],['decreased','Decreased'],['unchanged','Unchanged'],['missing','One figure missing']]){
+      if(key==='missing'&&!trend.missing)continue;
+      comparison.append(el('span',label+' '+trend[key],'task6-trend-'+key));
+     }
+     strip.append(comparison);
      sectionGroup.append(strip);
      function loadStudents(){
       if(sectionGroup.childElementCount>1)return;
@@ -62,12 +69,12 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   function drawStudent(student,threshold){
     const record=el('details',undefined,'task6-student'),strip=el('summary',undefined,'portfolio-student-strip'),copy=el('span',undefined,'portfolio-student-copy');
     copy.append(el('strong',student.name),el('small',student.classId+'-'+student.section+' · Roll '+student.roll),
-     el('small',student.months.map((value,index)=>ATTENDANCE_MONTHS[index]+' '+(value===null?'—':value.toFixed(1)+'%')).join(' · ')));
+     el('small',student.months.map((value,index)=>ATTENDANCE_MONTHS[index]+' '+(value===null?'—':value+'%')).join(' · ')));
     strip.append(markStudentPhoto(portrait(student.name),student.key,'avatar'),copy,el('span','›','portfolio-student-arrow'));
     const graph=el('ul',undefined,'portfolio-progress-graph');
     student.months.forEach((value,index)=>{
      const line=el('li'),track=el('span',undefined,'portfolio-progress-track'),bar=el('span');
-     line.append(el('span',ATTENDANCE_MONTHS[index]),el('strong',value===null?'—':value.toFixed(1)+'%'));
+     line.append(el('span',ATTENDANCE_MONTHS[index]),el('strong',value===null?'—':value+'%'));
      if(value!==null){bar.style.width=value+'%';if(value<threshold)bar.style.background='#92283b';track.append(bar);line.append(track);}
      graph.append(line);
     });

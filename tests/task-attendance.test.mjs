@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {taskFixture} from './task-manager-fixture.mjs';
-import {attendanceTaskImport,attendanceDriveFolder} from '../cbse-task-attendance-model.js';
+import {attendanceTaskImport,attendanceDriveFolder,attendanceChangeCounts} from '../cbse-task-attendance-model.js';
 
 test('Task 6 imports roster-matched targets and restricts student updates to CT and Co-CT PINs',async()=>{
  const f=taskFixture(),{draft,facultyDraft}=f.data.cbse;
@@ -77,4 +77,9 @@ test('Task 6 supplies the school evidence folder unless the Principal sets an ov
  assert.equal((await f.admin(read)).folder,'1NhIaSWdNh4iT8EUu-fDERup7W4v7UUAk');
  await f.admin({operation:'attendance6-folder',folder:'https://drive.google.com/drive/folders/syntheticFolder123'});
  assert.equal((await f.admin(read)).folder,'syntheticFolder123');
+});
+
+test('November attendance comparison counts changes only when both percentages exist',()=>{
+ const students=[[72.50,72.54],[60,59],[65,65],[null,70],[20,null],[0,1]].map(months=>({months}));
+ assert.deepEqual(attendanceChangeCounts(students),{improved:2,decreased:1,unchanged:1,missing:2});
 });
