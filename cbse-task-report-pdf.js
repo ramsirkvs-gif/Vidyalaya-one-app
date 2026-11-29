@@ -216,7 +216,7 @@ function letterBody(doc,canvas,margin,bottom){
   doc.addPage();
   y=19;
  }
- function write(text,{bold=false,size=10,gap=2}={}){
+ function write(text,{bold=false,size=10,gap=2,align='left'}={}){
   doc.setFont('helvetica',bold?'bold':'normal').setFontSize(size).setTextColor('#182f37');
   const lineHeight=size*.43;
   for(const paragraph of String(text).split(/\r?\n/)){
@@ -241,7 +241,7 @@ function letterBody(doc,canvas,margin,bottom){
    }else{
     for(const line of doc.splitTextToSize(paragraph,width)){
      ensure(lineHeight);
-     doc.text(line,margin,y);
+     doc.text(line,align==='right'?margin+width:margin,y,{align});
      y+=lineHeight;
     }
    }
@@ -256,24 +256,31 @@ export async function downloadAttendanceAdvisoryPDF({classSection,classTeachers,
  const margin=16,width=doc.internal.pageSize.getWidth()-2*margin;
  const bottom=doc.internal.pageSize.getHeight()-18;
  const canvas=await drawSchoolLetterhead(doc,'Low Attendance Advisory',margin);
- const {write,ensure,position}=letterBody(doc,canvas,margin,bottom);
+ const {write,ensure,space,position}=letterBody(doc,canvas,margin,bottom);
  const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',dateStyle:'long'}).format(new Date());
- write('Date '+date);
- write('To the Class Teacher and Co-Class Teacher of Class '+classSection,{bold:true});
- write('Class Teacher: '+(classTeachers.join(' / ')||'Assignment pending'));
- write('Co-Class Teacher: '+(coClassTeachers.join(' / ')||'Assignment pending'));
- write('Subject: Follow-up on low attendance in Class '+classSection,{bold:true});
- write('Please jointly review the attendance cases below and complete the following actions.');
- write('Action required',{bold:true});
- write(instructions);
- ensure(13);
- write('Principal',{bold:true});
- ensure(34);
- write('Class '+classSection+' | Cumulative low-attendance status',{bold:true});
- write(students.length+' students below '+threshold+'% in either report.');
+ write('Date: '+date,{align:'right',gap:1});
+ write('To',{bold:true,gap:0});
+ write((classTeachers.join(' / ')||'Assignment pending')+' | Class Teacher',{gap:0});
+ write((coClassTeachers.join(' / ')||'Assignment pending')+' | Co-Class Teacher',{gap:0});
+ write('Class '+classSection,{gap:4});
+ write('Subject: Low attendance in Class '+classSection+' and action required',{bold:true,size:11,gap:4});
+ write('Dear Class Teacher and Co-Class Teacher,');
+ write('As you are aware, as Prime Mentors of your class, you are jointly accountable for the holistic development, academic performance and regular attendance of your students. The role of the CT and Co-CT is central to our Prime Mentorship initiative and reflects the emphasis placed by KVS and the Regional Office on class-level mentoring and follow-up.',{gap:3});
+ write('Please review the attendance statement below together. Speak with the students concerned to understand the barriers to regular attendance and agree on practical steps with each family.',{gap:3});
+ write('Action required',{bold:true,gap:1});
+ write(instructions,{gap:1.5});
+ ensure(22);
+ space(3);
+ write('Yours sincerely,',{align:'right',gap:5});
+ write('Principal',{bold:true,align:'right',gap:4});
+ ensure(38);
+ doc.setDrawColor('#a9bdb2').line(margin,position()-2,margin+width,position()-2);
+ space(4);
+ write('Annexure | Class '+classSection+' cumulative low-attendance statement',{bold:true,size:11});
+ write(students.length+' students below '+threshold+'% in either report.',{gap:1});
  write('November vs October: '+trend.improved+' improved, '+trend.decreased+' decreased, '+trend.unchanged+
-  ' unchanged, '+trend.missing+' with one figure missing.');
- write('A dash indicates that the student was not listed in that month’s low-attendance report.');
+  ' unchanged, '+trend.missing+' with one figure missing.',{gap:1});
+ write('A dash indicates that the student was not listed in that month’s low-attendance report.',{size:9});
  doc.autoTable({
   startY:position(),margin:{top:16,left:margin,right:margin,bottom:16},
   head:[['Roll','Student','31 Oct 2026','29 Nov 2026','November vs October']],
