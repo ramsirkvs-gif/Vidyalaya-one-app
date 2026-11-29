@@ -46,3 +46,17 @@ test('attendance evidence uploads to the configured Drive folder and returns its
  assert.match(calls[2].init.body.toString(),/"parents":\["approvedFolder123"\]/);
  await assert.rejects(uploadAttendanceEvidence({name:'file.jpg',encoded:'AAAA'},{folder:'approvedFolder123',key:'requestId'},{env,fetchImpl}),/valid PDF/);
 });
+
+test('Task 6 accepts the Class IX and XI exam rosters and uses saved Roll Call section roles',async()=>{
+ const f=taskFixture();
+ const {cbse}=f.data;
+ cbse.taskClassIX={roster:{ix:{key:'ix',classId:'IX',section:'A',roll:'1',name:'Class IX Student'}}};
+ cbse.taskHalfYearly={roster:{xi:{key:'xi',classId:'XI',section:'A',roll:'15',name:'Class XI Student'}}};
+ cbse.rollCall={objectionAssignments:{'IX A':{ct:'X:one'},'XI A':{coCT:'X:two'}}};
+ await f.service('set-pin',{staffId:'X:one',pin:'123'},'principal');
+ await f.service('set-pin',{staffId:'X:two',pin:'234'},'principal');
+ await f.admin({operation:'attendance6-import',threshold:75,csv:'Class,Section,Roll,October,November\nIX,A,9101,60,\nXI,A,15,,70'});
+ await f.admin({operation:'attendance6-publish'});
+ assert.deepEqual((await f.teacher({taskOperation:'attendance6-read'})).rows.map(row=>row.classId),['IX']);
+ assert.deepEqual((await f.teacher({taskOperation:'attendance6-read'},'X:two','234')).rows.map(row=>row.classId),['XI']);
+});

@@ -16,13 +16,13 @@ async function evidenceFile(file){
 export async function openAttendanceTask(host,{principal,request,button,field,form,run,discard,back,message,portrait}){
  const card=el('section',undefined,'task-card'),content=el('div');
  host.replaceChildren(button('Back to task list',back),card);
- card.append(el('h2','Task 6 — '+ATTENDANCE_TASK_TITLE),el('p','October and November 2026'));
+ card.append(el('h2','Task 6 — '+ATTENDANCE_TASK_TITLE),el('p','Cumulative attendance through 31 October and 29 November 2026'));
  const send=(operation,values={})=>request({action:principal?'task-principal':'task-read',operation,...values},principal);
  const pinSend=(taskOperation,staffId,pin,values={})=>request({action:'pin-submit',operation:'task-manager',taskOperation,staffId,pin,...values});
  let folder;
  function draw(data,staffId=''){
   folder=data.folder;
-  content.replaceChildren(el('p','Students below '+data.threshold+'% in either reported month.'));
+  content.replaceChildren(el('p','Students below '+data.threshold+'% in either report. A dash means the student was not listed in that month’s low-attendance report.'));
   for(const [title,classes] of [['Part A · Classes X and XII',['X','XII']],['Part B · Classes IX and XI',['IX','XI']]]){
    const group=el('details'),rows=data.rows.filter(row=>classes.includes(row.classId));group.open=rows.length>0;
    group.append(el('summary',title+' · '+rows.length+' students'));content.append(group);

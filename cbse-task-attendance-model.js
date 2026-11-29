@@ -3,13 +3,13 @@ import {studentIndex} from './cbse-mission-model.js';
 
 export const ATTENDANCE_TASK_TITLE='Low Attendance Monitoring and Action Taken';
 export const ATTENDANCE_MONTHS=['October','November'];
-export function attendanceTaskImport(csv,draft,threshold){
+export function attendanceTaskImport(csv,draft,threshold,people=studentIndex(draft)){
  if(typeof csv!=='string'||csv.length>150000)throw Error('Choose an attendance CSV up to 150 KB.');
  if(!Number.isFinite(threshold)||threshold<=0||threshold>100)throw Error('Enter a low-attendance threshold from above 0 to 100.');
  const [header,...rows]=parseCSVRows(csv.replace(/^\uFEFF/,''));
  if(header?.map(cell=>cell.trim().toLowerCase()).join(',')!=='class,section,roll,october,november'||!rows.length||rows.length>2000)
   throw Error('Use Class, Section, Roll, October, November columns and include at least one student.');
- const roster=Object.values(studentIndex(draft)),seen=new Set(),targets={};
+ const roster=Object.values(people),seen=new Set(),targets={};
  for(const [index,values] of rows.entries()){
   const [classId,section,roll,...months]=values.map(cell=>cell.trim().toUpperCase());
   const matches=roster.filter(person=>person.classId===classId&&String(person.section).toUpperCase()===section&&String(person.roll)===roll);
