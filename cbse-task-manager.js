@@ -1776,7 +1776,7 @@ async function openSupportPortfolio(teacherMode=false){
    const heading=el('div',undefined,'portfolio-profile-heading'),copy=el('div');
    copy.append(el('h3',student.name),el('p',student.section+(student.roll?' · Roll '+student.roll:'')));
    heading.append(portfolioPortrait(student.name,student.photo),copy);
-   detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' verified remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
+   detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
    if(student.issues?.length||staffId&&student.canRecordIssues&&!allSubjects){
     const issues=el('section',undefined,'task-card');
     issues.append(el('h4','Brief issues about the student · CT / Co-CT'));
@@ -1803,6 +1803,15 @@ async function openSupportPortfolio(teacherMode=false){
      issues.append(update);
     }
     detail.append(issues);
+   }
+   const remedial=student.remedialClasses||[];
+   if(remedial.length){
+    const attendance=el('section',undefined,'task-card');
+    attendance.append(el('h4','Remedial attendance · '+remedial.length+' '+(remedial.length===1?'class':'classes')+' attended'));
+    for(const session of remedial){
+     attendance.append(el('p',[portfolioAssessmentDate(session.date),session.subjectName,session.purpose,session.teacherName].filter(Boolean).join(' · ')));
+    }
+    detail.append(attendance);
    }
    const mcq=student.mcq||[];
    const participation=el('section',undefined,'task-card');
@@ -1841,7 +1850,7 @@ async function openSupportPortfolio(teacherMode=false){
      }
      graph.append(line);
     }
-    section.append(graph,el('p','In this subject · '+(item.remedialCount??0)+' verified remedial classes attended · '+(item.mcqCount??0)+' evaluated MCQ papers'));
+    section.append(graph,el('p','In this subject · '+(item.remedialCount??0)+' remedial classes attended · '+(item.mcqCount??0)+' evaluated MCQ papers'));
     if(asPrincipal&&!allSubjects&&item.teacherKeys?.length)section.append(advisoryEditor(data,item));
     if(item.evidence.length)section.append(el('h5','Work already recorded'));
     for(const event of item.evidence)section.append(el('p',[portfolioAssessmentDate(event.date),event.source,event.detail].filter(Boolean).join(' · ')));

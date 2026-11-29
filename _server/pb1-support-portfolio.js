@@ -55,8 +55,10 @@ export function portfolioView(cases,mission,actions,teacherIds,draft,directory={
     const {testDate,subjectName,teacherName,evaluatedAt}=mcqResultDetails(mission,draft,mark);
     return {paperId:mark.paperId,date:testDate,subject:subjectName,teacher:teacherName,evaluatedAt,score:mark.score,maximum:mark.maximum};
    }).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.evaluatedAt-a.evaluatedAt);
+   const remedialClasses=studentRemedialParticipation(mission,row.key).map(({date,subjectName,teacherName,purpose})=>
+    ({date,subjectName,teacherName,purpose}));
    const student={key:row.key,name:row.name,roll:row.roll,section:paper.classId+paper.section,subjects:[],mcq,canRecordIssues,issueKey:JSON.stringify(['issues',row.key]),
-    issues:Object.values(actions?.[JSON.stringify(['issues',row.key])]||{}).sort((a,b)=>b.at-a.at),remedialCount:studentRemedialParticipation(mission,row.key).length};
+    issues:Object.values(actions?.[JSON.stringify(['issues',row.key])]||{}).sort((a,b)=>b.at-a.at),remedialClasses,remedialCount:remedialClasses.length};
    try{student.photo=validateStudentPhoto(mission.studentPhotos?.[row.key]).dataUrl;}catch{/* A missing or invalid portrait uses initials. */}
    students.set(row.key,student);
   }
@@ -66,7 +68,7 @@ export function portfolioView(cases,mission,actions,teacherIds,draft,directory={
   const evidence=records.map(record=>({date:record.date,source:RECORD_KINDS[record.kind]||'Portal record',detail:[record.notes,record.outcome].filter(Boolean).join(' · ')}));
   const remedial=studentRemedialParticipation(mission,row.key,[paper.subjectId]);
   for(const session of remedial)
-   evidence.push({date:session.date,source:'Verified remedial attendance',detail:[session.purpose,session.teacherName].filter(Boolean).join(' · ')});
+   evidence.push({date:session.date,source:'Remedial attendance',detail:[session.purpose,session.teacherName].filter(Boolean).join(' · ')});
   const person=people[row.key]||{key:row.key};
   const mcqCount=[...(mcqIndex.get(row.key)?.values()||[])].filter(mark=>currentMarkSubject(person,mark.subjectId)===paper.subjectId).length;
   const assessments=[];
