@@ -1,3 +1,5 @@
+import {ATTENDANCE_TASK_TITLE} from './cbse-task-attendance-model.js';
+import {openAttendanceTask} from './cbse-task-attendance-view.js';
 import {RETEST_TITLE,RETEST_HEADERS,RETEST_CSV_HEADERS,RETEST_FIELDS,RETEST_STEPS} from './cbse-task-retest-model.js';
 import {openTaskStatusReport} from './cbse-task-status-report.js';
 import {rollStaffStatus} from './cbse-roll-call-status.js';
@@ -69,6 +71,11 @@ async function load(){const portfolioRequested=location.hash==="#portfolio";clos
 const PB1_CONFERENCE_TITLE='PB-1 Performance, Action Taken and Action Plan for the Principal’s Conference Review';
 const PB1_CONFERENCE_DATES='4–5 December 2026';
 
+function openTask6(){
+ return openAttendanceTask(host,{principal,request,button,field,form,run,discard,message,portrait:portfolioPortrait,
+  back:()=>{if(discard())return principal?drawPrincipal():drawStaff();}});
+}
+
 function catalogue(parent){
  const list=Object.entries(store.tasks||{}).map(([id,t])=>({
   title:t.draft.title,updatedAt:Math.max(t.updatedAt||t.createdAt||0,...Object.values(t.reports||{}).map(report=>report.updatedAt||0)),state:t.published?'Published':'Draft',
@@ -79,7 +86,8 @@ function catalogue(parent){
  list.push({title:MONITORING_TITLE,updatedAt:store.monitoringUpdatedAt||0,state:'Monitoring',open:openMonitoring});
  list.sort((a,b)=>b.updatedAt-a.updatedAt);
  list.unshift({title:'Task 5 — '+PB1_CONFERENCE_TITLE+' · '+PB1_CONFERENCE_DATES,
-  state:store.portfolioPublished?'Published':'Draft',open:openSupportPortfolio});
+  state:store.portfolioPublished?'Published':'Draft',open:openSupportPortfolio},
+  {title:'Task 6 — '+ATTENDANCE_TASK_TITLE,state:'October and November',open:openTask6});
  const scroll=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals task-register');
  const head=table.createTHead().insertRow(),body=table.createTBody();
  for(const label of ['Task','Status','Updated (IST)','Open']){
@@ -1778,7 +1786,7 @@ async function openSupportPortfolio(teacherMode=false){
    copy.append(el('h3',student.name),el('p',student.section+(student.roll?' · Roll '+student.roll:'')));
    heading.append(portfolioPortrait(student.name,student.photo),copy);
    detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
-   if(student.issues?.length||staffId&&student.canRecordIssues&&!allSubjects){
+   if(asPrincipal||student.issues?.length||staffId&&student.canRecordIssues&&!allSubjects){
     const issues=el('section',undefined,'task-card');
     issues.append(el('h4','Class teacher / Co-class teacher comments'));
     for(const entry of student.issues||[]){
@@ -1788,6 +1796,11 @@ async function openSupportPortfolio(teacherMode=false){
       if(value)note.append(el('p',label+' · '+value));
      }
      issues.append(note);
+    }
+    if(asPrincipal){
+     for(const [label,key] of [['Brief issues about the student','issues'],['Attendance monitoring','attendanceMonitoring'],['Prime Mentorship','primeMentorship']]){
+      if(!student.issues?.some(entry=>entry[key]))issues.append(el('p',label+' · Pending'));
+     }
     }
     if(staffId&&student.canRecordIssues&&!allSubjects){
      const update=form(),entryId=crypto.randomUUID();
@@ -1875,6 +1888,11 @@ async function openSupportPortfolio(teacherMode=false){
       if(value)note.append(el('p',label+' · '+value));
      }
      section.append(note);
+    }
+    if(asPrincipal){
+     for(const [label,key] of [['Causes of current PB-1 performance','causes'],['Action taken','taken'],['Mission Perfect 100 action plan till PB-2','plan'],['Remedial classes taken','remedialReport'],['MCQ tests taken','mcqReport']]){
+      if(!item.actions.some(entry=>entry[key]))section.append(el('p',label+' · Pending'));
+     }
     }
     if(staffId&&item.canRecordPlan){
      const editor=el('details'),update=form(),entryId=crypto.randomUUID();
@@ -2071,6 +2089,7 @@ function drawStaff(){
  const list=el('ol',undefined,'task-stage-list');
  for(const [number,title,status,style,open] of [
   ['Task 5',PB1_CONFERENCE_TITLE,store.portfolioPublished?'Running':'Awaiting publication',store.portfolioPublished?'running':'upcoming',openSupportPortfolio],
+  ['Task 6',ATTENDANCE_TASK_TITLE,'October and November','upcoming',openTask6],
   ['Task 3','Class IX Pre-Annual Exam','Running','upcoming',drawClassIXExam],
   ['Task 4',RETEST_TITLE,'High priority','priority',openRetest],
  ]){

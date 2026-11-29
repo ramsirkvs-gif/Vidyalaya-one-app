@@ -4,7 +4,7 @@ const uploadError=(message,status)=>Object.assign(Error(message),{status});
 
 export const signedSlipLimit=2_500_000;
 
-async function driveAuthorization(env,fetchImpl,signal){
+export async function driveAuthorization(env,fetchImpl,signal){
  const client_id=env.TASK_DRIVE_CLIENT_ID?.trim(),client_secret=env.TASK_DRIVE_CLIENT_SECRET?.trim();
  const refresh_token=env.TASK_DRIVE_REFRESH_TOKEN?.trim();
  if(!client_id||!client_secret||!refresh_token)

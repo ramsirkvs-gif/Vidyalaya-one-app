@@ -1,3 +1,5 @@
+import {attendanceTaskImport,attendanceDriveFolder} from '../cbse-task-attendance-model.js';
+import {uploadAttendanceEvidence} from './task-attendance-drive.js';
 import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
 import {readFile} from 'node:fs/promises';
@@ -362,6 +364,76 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   return {cases,ids,directory,performanceTargets:()=>portfolioPerformanceTargets(report,paper=>canView(permissions(paper))),
    targetTeacherKeys:()=>[...new Set(report.rows.filter(row=>isPB1PerformanceTarget(row.current)).map(row=>row.scope))]
     .flatMap(scope=>{const paper=report.scopes[scope];return [...permissions(paper).classTeacherKeys,...paper.teachers.map(({key})=>key)];})};
+ }
+ async function attendanceTask(input,actor={}){
+  const operation=input.taskOperation||input.operation;
+  const state=await read('cbse/taskAttendance')||{};
+  const {draft,faculty,mission}=await context();
+  const people=studentIndex(draft),staff=staffIndex(faculty,mission,{includeRollOnly:true});
+  function assigned(person,facultyData){
+   const roles=facultyData?.classes?.[person.classId]?.roles?.[person.sectionId];
+   return [roles?.classTeacher,roles?.coClassTeacher].filter(Boolean).map(id=>person.classId+':'+id);
+  }
+  const canEdit=(person,facultyData,missionData)=>teacherIdentityIds(actor.id,facultyData,missionData).some(id=>assigned(person,facultyData).includes(id));
+  if(actor.uid&&['attendance6-import','attendance6-folder','attendance6-publish','attendance6-unpublish'].includes(operation)){
+   let change;
+   try{
+    if(operation==='attendance6-import')change=attendanceTaskImport(input.csv,draft,input.threshold);
+    if(operation==='attendance6-folder')change={folder:attendanceDriveFolder(input.folder)};
+    if(operation==='attendance6-publish'||operation==='attendance6-unpublish'){
+     if(operation==='attendance6-publish'&&!state.imported)throw Error('Import the October and November attendance figures first.');
+     change={published:operation==='attendance6-publish'};
+    }
+   }catch(error){throw new AccessError(error.message,400);}
+   const saved=await mcqTransaction(db,'cbse/taskAttendance',current=>({...current,...change}),{restTransaction});
+   if(!saved.committed)throw new AccessError('Attendance task could not be saved. Retry.',409);
+   return {ok:true};
+  }
+  if(operation==='attendance6-directory'){
+   if(!state.published)return {published:false,teachers:[]};
+   const eligible=new Set(Object.keys(state.targets||{}).flatMap(key=>people[key]?assigned(people[key],faculty):[]));
+   const access=await read('cbse/staffAccess')||{};
+   return {published:true,teachers:evaluatorDirectory(staff,access,id=>teacherIdentityIds(id,faculty,mission),eligible)};
+  }
+  if(!actor.uid&&!state.published)throw new AccessError('Task 6 is awaiting publication.',403);
+  if(operation==='attendance6-save'&&actor.id){
+   const {studentKey,entryId}=input,person=people[studentKey];
+   if(typeof entryId!=='string'||!/^[-a-f0-9]{36}$/.test(entryId)||!person||!Object.hasOwn(state.targets||{},studentKey)||!canEdit(person,faculty,mission))
+    throw new AccessError('Only the assigned class teacher or co-class teacher can update this student.',403);
+   const actionTaken=typeof input.actionTaken==='string'?input.actionTaken.trim():'',comment=typeof input.comment==='string'?input.comment.trim():'';
+   if(actionTaken.length>1500||comment.length>1000||(!actionTaken&&!comment&&!input.evidence))throw new AccessError('Enter an action, comment or evidence within the field limits.',400);
+   const caseKey=createHash('sha256').update(studentKey).digest('hex');
+   if(state.updates?.[caseKey]?.[entryId])return {ok:true};
+   let evidence;
+   if(input.evidence){
+    if(!/^[-\w]{10,150}$/.test(state.folder||''))throw new AccessError('The Principal needs to set the attendance evidence Drive folder.',409);
+    try{evidence=await uploadAttendanceEvidence(input.evidence,{folder:state.folder,key:caseKey+entryId});}
+    catch(error){throw new AccessError(error.message,error.status||400);}
+   }
+   const entry={actionTaken,comment,...(evidence?{evidence}:{}),teacher:actor.name,at:now()};
+   const saved=await mcqTransaction(db,'cbse',current=>{
+    if(!current)return null;
+    const task=current.taskAttendance,access=current.staffAccess?.[actor.id];
+    const actual=studentIndex(current.draft)[studentKey];
+    const resolved=resolvedViewingData(current.draft,current.facultyDraft,current.mission||emptyMission());
+    if(!task?.published||!Object.hasOwn(task.targets||{},studentKey)||!actual||!access?.enabled||access.version!==actor.version||
+       !canEdit(actual,resolved.faculty,resolved.mission)||(evidence&&task.folder!==state.folder))return;
+    const updates=task.updates?.[caseKey]||{};
+    return {...current,taskAttendance:{...task,updates:{...task.updates,[caseKey]:{...updates,[entryId]:updates[entryId]||entry}}}};
+   },{restTransaction});
+   if(!saved.committed)throw new AccessError('Task 6 access or configuration changed. Reopen your list before retrying.',409);
+   return {ok:true};
+  }
+  if(operation!=='attendance6-read')throw new AccessError('Unknown attendance task action.',400);
+  const rows=Object.entries(state.targets||{}).flatMap(([key,months])=>{
+   const person=people[key];
+   if(!person||(!actor.uid&&!canEdit(person,faculty,mission)))return [];
+   const caseKey=createHash('sha256').update(key).digest('hex');
+   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,
+    teachers:assigned(person,faculty).map(id=>staff[id]?.name).filter(Boolean),
+    updates:Object.values(state.updates?.[caseKey]||{}).sort((a,b)=>b.at-a.at)}];
+  }).sort((a,b)=>Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null))||a.name.localeCompare(b.name));
+  return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,folder:state.folder||''};
  }
  async function supportPortfolio(input,actor){
   const publicationPath='cbse/taskPB1PortfolioPublished';
@@ -735,6 +807,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const workbook=await readFile(new URL('../private-templates/HQ-PB-1-Submission-25-11-2026.xlsx',import.meta.url));
     return {filename,workbook:workbook.toString('base64')};
    }
+   if((admin&&String(input.operation||'').startsWith('attendance6-'))||(!admin&&input.operation==='attendance6-directory'))
+    return attendanceTask(input,adminIdentity||{});
    if(!admin&&input.operation==='portfolio-directory')return supportPortfolio(input,{});
    if(admin&&['portfolio-read','portfolio-advisory-save','portfolio-publish','portfolio-unpublish'].includes(input.operation))return supportPortfolio(input,{uid:adminIdentity.uid});
    if(['retest-read','retest-import','retest-save','retest-publish','retest-unpublish'].includes(input.operation))return retestWorkspace(input,adminIdentity,session);
@@ -1123,6 +1197,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(input.taskOperation==='class-ix-date-notes-save'||input.taskOperation==='class-ix-qp-notes-save')
     return saveClassIXComments(input,input.taskOperation==='class-ix-date-notes-save'?'dateNotes':'qpAssignments',{id,version:access.version});
    if(input.taskOperation==='class-ix-seating-save')return saveClassIXSeating(input,id,access);
+   if(['attendance6-read','attendance6-save'].includes(input.taskOperation))
+    return attendanceTask(input,{id,version:access.version,name:staff[id].name});
    if(['portfolio-read','portfolio-save'].includes(input.taskOperation))
     return supportPortfolio(input,{id,version:access.version,name:staff[id].name});
    if(input.taskOperation==='retest-teacher-save')return retestWorkspace({...input,operation:'retest-teacher-save'},{id,version:access.version},session);
