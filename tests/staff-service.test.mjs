@@ -724,6 +724,10 @@ test('public remedial strips expose aggregate counts and only explicitly shared 
  assert.equal(rows[1].present,1);
  assert.doesNotMatch(JSON.stringify(rows),/X:a:one|Private notes|photo_public_test/);
  await assert.rejects(photo(),/unavailable/);
+ const privatePhoto={operation:'staff-photo',planId,date};
+ await assert.rejects(service('completed-remedial-public',privatePhoto),/staff view/);
+ const login=await service('view-login',{password:'synthetic-curtain'});
+ assert.deepEqual(await service('completed-remedial-public',privatePhoto,'','test',{viewerToken:login.viewerToken}),{photo:'data:image/png;base64,AAAA'});
  const change={operation:'share-photo',planId,date,sessionRevision:1,shared:true};
  await service('remedial-principal',change,'principal');
  assert.equal((await list()).rows[1].hasPhoto,true);

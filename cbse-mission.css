@@ -223,4 +223,11 @@ body.mission-app.mission-home-view #mission-nav{display:grid;grid-template-colum
 
 .remedial-public-strip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;padding:12px;margin:8px 0;border:1px solid #c8ded6;border-radius:12px;background:#fff}
 .remedial-public-strip p{margin:5px 0 0}
-.remedial-public-strip img{display:block;width:auto;height:auto;max-width:min(35vw,180px);max-height:140px;border-radius:8px;object-fit:contain;image-orientation:from-image}
+.remedial-public-strip .remedial-public-class-photo{display:block;width:auto;height:auto;max-width:min(40vw,240px);max-height:180px;border-radius:8px;object-fit:contain;image-orientation:from-image}
+
+.remedial-public-header{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.remedial-teacher-avatar{width:36px;height:36px;flex:none;border-radius:50%;object-fit:cover}
+.remedial-student-counts{display:grid;gap:5px;margin-top:6px}
+.remedial-student-counts summary{cursor:pointer;font-weight:650}
+.remedial-student-strips{display:grid;gap:6px;margin:5px 0}
+.remedial-public-strip:has(.remedial-student-counts details[open]){grid-template-columns:minmax(0,1fr)}

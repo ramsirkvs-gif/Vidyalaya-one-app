@@ -682,14 +682,20 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
  }
  return async function handle(action,input={},token='',ip='unknown',session={}){
   if(action==='completed-remedial-public'){
-   if(input.operation==='photo'){
+   if(['photo','staff-photo'].includes(input.operation)){
+    const privateView=input.operation==='staff-photo';
+    if(privateView){
+     if(token)await principal(token);
+     else if((await sharedView('view-version',{accessOnly:true},session.viewerToken||''))?.error)throw new AccessError('Open staff view to see class photos.',401);
+    }
     const {planId,date}=input;
     if(typeof planId!=='string'||!/^remedial_[a-zA-Z0-9_-]{8,100}$/.test(planId)||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new AccessError('Class photo unavailable.',404);
     const plan=await read('cbse/mission/remedialPlans/'+planId),record=plan?.sessions?.[date];
+    const ref=record?.evidence?.ref;
     if(plan?.status==='cancelled'||!plan?.dates?.includes(date)||!remedialSessionCompleted(record)||
-       !record.publicPhotoRef||record.publicPhotoRef!==record.evidence?.ref||!/^[-_a-zA-Z0-9]{8,100}$/.test(record.publicPhotoRef))
+       !ref||!/^[-_a-zA-Z0-9]{8,100}$/.test(ref)||(!privateView&&record.publicPhotoRef!==ref))
      throw new AccessError('Class photo unavailable.',404);
-    const stored=await read('cbse/remedialEvidence/'+record.publicPhotoRef);
+    const stored=await read('cbse/remedialEvidence/'+ref);
     if(!stored?.photo||stored.planId!==planId||stored.date!==date)throw new AccessError('Class photo unavailable.',404);
     return {photo:stored.photo};
    }
