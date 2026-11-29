@@ -384,6 +384,6 @@
 .task5-target-row>.task5-target-subjects{padding:8px 0 0}
 .task5-target-subjects{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,7.75rem),1fr));gap:6px;margin:0}
 .task5-target-mark{display:grid;align-content:start;gap:3px;min-width:0;padding:7px 8px;border-radius:6px;line-height:1.3;font-size:.88rem;overflow-wrap:anywhere}
-.task5-target-mark.critical{background:#f8dadf;color:#761326}
-.task5-target-mark.red{background:#ffe6dd;color:#82331f}
+.task5-target-mark.critical{background:#801c32;color:#fff}
+.task5-target-mark.red{background:#f8dbe8;color:#731e42}
 .task5-target-mark.yellow{background:#fff1c7;color:#694900}

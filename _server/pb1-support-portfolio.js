@@ -30,7 +30,7 @@ export function portfolioPerformanceTargets(report,canView=()=>true){
   students.get(key).subjects.push({subject:paper.paperName||paper.subject,score:current.score,maximum:current.maximum,band:current.band});
  }
  for(const student of students.values())student.subjects.sort((a,b)=>targetBands.indexOf(a.band)-targetBands.indexOf(b.band)||a.subject.localeCompare(b.subject));
- return [...students.values()].sort((a,b)=>a.section.localeCompare(b.section)||String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true})||a.name.localeCompare(b.name));
+ return [...students.values()].sort((a,b)=>b.subjects.length-a.subjects.length||a.section.localeCompare(b.section)||String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true})||a.name.localeCompare(b.name));
 }
 
 export function portfolioCases(report,teacherIds){
