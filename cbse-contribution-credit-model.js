@@ -7,9 +7,11 @@ import {conversationThreads} from './cbse-conversation-model.js';
 import {staffIndex,studentIndex} from './cbse-mission-model.js';
 import {teacherIdentityIds} from './cbse-view-data.js';
 export const PB1_SCORE_RATES=Object.freeze({aboveBorderline:300,borderline:0,fail:-100});
+export const ATTENDANCE_SCORE_RATES=Object.freeze({improved:50,decreased:-100});
 export const CREDIT_RULES={
  final:{label:'Perfect result with quality',rate:1000,unit:'student',mode:'review',note:'Final result and quality standard require Principal verification.'},
  pb1:{label:'PB-1 · Final Samagam performance',mode:'automatic',note:'One score per student and subject for the assigned subject teacher.'},
+ attendance:{label:'CT / Co-CT · Low attendance follow-up',mode:'automatic',note:'Task 6 compares October and November 2026 for each low-attendance case. Each assigned CT and Co-CT receives the score once per student. Unchanged attendance or a missing month earns zero.'},
  preboard:{label:'Real performance · PB-2',rate:300,unit:'student per PB exam',mode:'review',note:'Specify PB-2 and the subject. Attach actual performance evidence.'},
  weekly:{label:'Weekly test · progressive improvement',rate:200,unit:'student per weekly test',mode:'review',note:'Record previous and current test results and the week.'},
  remedial:{label:'Completed remedial class',rate:50,unit:'student per class',mode:'automatic',note:'Only present students in submitted class records.'},
@@ -27,7 +29,7 @@ export const CREDIT_RULES={
 };
 const entries=v=>Object.entries(v||{}),check=(v,m)=>{if(!v)throw Error(m);};
 const clean=(v,max,label)=>{check(typeof v==='string'&&v.trim()&&v.length<=max,'Enter '+label+'.');return v.trim();};
-export const creditRateText=rule=>rule===CREDIT_RULES.pb1?'Category-based points per student and subject':rule.rate?rule.rate.toLocaleString('en-IN')+(rule.rate===1?' point per ':' points per ')+rule.unit:'Points decided by Principal · per student / event';
+export const creditRateText=rule=>rule===CREDIT_RULES.pb1?'Category-based points per student and subject':rule===CREDIT_RULES.attendance?('+'+ATTENDANCE_SCORE_RATES.improved+' improved / '+ATTENDANCE_SCORE_RATES.decreased+' decreased per student'):rule.rate?rule.rate.toLocaleString('en-IN')+(rule.rate===1?' point per ':' points per ')+rule.unit:'Points decided by Principal · per student / event';
 const stableKey=(kind,staffId,event,student='')=>JSON.stringify([kind,staffId,event,student]);
 export function creditDirectory(faculty,mission){
  const all=staffIndex(faculty,mission),canonical=id=>typeof id==='string'&&id?(teacherIdentityIds(id,faculty,mission).filter(key=>all[key])[0]||id):'';
@@ -65,6 +67,15 @@ export function automaticCredits(data){
      'PB-1 · '+person.classId+'-'+person.section+' · '+subject+' · '+label,
      'cbse-mission.html#'+new URLSearchParams({student:person.key}),PB1_SCORE_RATES[category]);
    }
+  }
+ }
+ for(const row of data.attendanceCredit||[]){
+  const outcome=row.improved?'improved':'decreased';
+  for(const id of row.staffIds){
+   const member=canonical(id);
+   if(all[member]?.status==='active')
+    add('attendance',member,'2026-10|2026-11',row.studentKey,Date.parse('2026-11-29T00:00:00+05:30'),
+     row.classSection+' · Attendance '+outcome,'cbse-task-manager.html',ATTENDANCE_SCORE_RATES[outcome]);
   }
  }
  for(const[id,p]of entries(mission.remedialPlans))if(p.status!=='cancelled')for(const[date,s]of entries(p.sessions))if((p.dates||[]).includes(date)&&remedialSessionCompleted(s))for(const key of new Set(s.presentKeys||[]))if(p.studentKeys?.includes(key))add('remedial',p.teacherId,id+':'+date,key,s.verifiedAt||s.submittedAt,`${date} · ${p.subjectName||'Remedial class'}`,'cbse-mission.html#'+new URLSearchParams({tab:'remedial',reviewPlan:id,reviewDate:date}));

@@ -97,3 +97,19 @@ test('November attendance comparison counts changes only when both percentages e
  const students=[[72.50,72.54],[60,59],[65,65],[null,70],[20,null],[0,1]].map(months=>({months}));
  assert.deepEqual(attendanceChangeCounts(students),{improved:2,decreased:1,unchanged:1,missing:2});
 });
+
+test('Mission 100 scores October to November cases once for each assigned CT and Co-CT',async()=>{
+ const f=taskFixture(),{draft,facultyDraft}=f.data.cbse;
+ facultyDraft.classes.X.roles={a:{classTeacher:'one',coClassTeacher:'two'}};
+ const cases=[[70,72],[71,66],[60,60],[72,'']];
+ for(const index of cases.keys()){
+  draft.classes.X.sections.a.students['test'+index]={name:'Sample '+index,roll:String(10101+index)};
+ }
+ const csv=['Class,Section,Roll,October,November',...cases.map((months,index)=>['X','A',10101+index,...months].join(','))].join('\n');
+ await f.admin({operation:'attendance6-import',csv,threshold:75});
+ const summary=await f.service('credits-read',{},'principal');
+ for(const id of ['X:one','X:two']){
+  assert.deepEqual(summary.members.find(member=>member.id===id)?.breakdown.attendance,{units:2,points:-50});
+  assert.deepEqual(summary.ledger.filter(row=>row.staffId===id&&row.kind==='attendance').map(row=>row.points),[50,-100]);
+ }
+});

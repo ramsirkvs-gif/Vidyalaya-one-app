@@ -114,11 +114,51 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
  const read=async path=>(await db.ref(path).get()).val();
  const readVersioned=createRevisionReadCache({read});
  async function context(){const [draft,faculty,mission]=await Promise.all([read('cbse/draft'),read('cbse/facultyDraft'),read('cbse/mission')]);return {draft,...resolvedViewingData(draft,faculty,mission||emptyMission())};}
+ function attendanceRoster(draft,ix,xi){
+  const people=studentIndex(draft);
+  const hasDraft=new Set(Object.values(people).map(person=>person.classId+' '+person.section));
+  for(const student of [...halfYearlyReport(ix).roster,...halfYearlyReport(xi).roster]){
+   if(student?.key&&!hasDraft.has(student.classId+' '+student.section)){
+    const key=student.classId+':exam:'+student.key;
+    people[key]={...student,key};
+   }
+  }
+  return people;
+ }
+ function attendanceAssignments(facultyData,missionData,draftData,overrides){
+  const directory=Object.fromEntries(entries(rollDirectory(facultyData,missionData.staff,draftData)).map(([id,person])=>[id,{...person,wing:rollWing(person)}]));
+  const bySection=new Map();
+  for(const profile of objectionRoster(directory,'secondary',null,overrides||{})){
+   const active=profile.ids.filter(id=>directory[id]?.status==='active');
+   for(const [classId,section,role] of profile.roles){
+    const key=classId+' '+section;
+    if(!bySection.has(key))bySection.set(key,{ids:new Set(),CT:new Set(),'Co-CT':new Set()});
+    const group=bySection.get(key);
+    for(const id of active)group.ids.add(id);
+    if(active.length&&Object.hasOwn(group,role))group[role].add(profile.name);
+   }
+  }
+  return {directory,bySection};
+ }
  async function creditContext({fresh=true}={}){
-  const[ draft,faculty,mission,evaluations,posts,questions,papers]=await Promise.all([
+  const[ draft,faculty,mission,evaluations,posts,questions,papers,attendanceTargets]=await Promise.all([
    readVersioned('cbse/draft','cbse/draft/revision',{fresh}),readVersioned('cbse/facultyDraft','cbse/facultyDraft/revision',{fresh}),readVersioned('cbse/mission','cbse/mission/revision',{fresh,project:creditMission}),
-   readVersioned('cbse/mcq/evaluations','cbse/mcq/revision',{fresh,project:creditEvaluations}),readVersioned('cbse/teamNews/posts','cbse/teamNews/revision',{fresh,project:creditPosts}),readVersioned('cbse/mcq/questions','cbse/mcq/revision',{fresh,project:creditQuestions}),readVersioned('cbse/mcq/papers','cbse/mcq/revision',{fresh,project:creditPapers})]);
-  return {draft,...resolvedViewingData(draft,faculty,mission||emptyMission()),evaluations:evaluations||{},posts:posts||{},questions:questions||{},papers:papers||{}};
+   readVersioned('cbse/mcq/evaluations','cbse/mcq/revision',{fresh,project:creditEvaluations}),readVersioned('cbse/teamNews/posts','cbse/teamNews/revision',{fresh,project:creditPosts}),readVersioned('cbse/mcq/questions','cbse/mcq/revision',{fresh,project:creditQuestions}),readVersioned('cbse/mcq/papers','cbse/mcq/revision',{fresh,project:creditPapers}),
+   read('cbse/taskAttendance/targets')]);
+  const resolved=resolvedViewingData(draft,faculty,mission||emptyMission());
+  const attendance=Object.entries(attendanceTargets||{}).filter(([,months])=>Number.isFinite(months?.[0])&&Number.isFinite(months?.[1])&&months[0]!==months[1]);
+  let attendanceCredit=[];
+  if(attendance.length){
+   const [ix,xi,overrides]=await Promise.all([read('cbse/taskClassIX'),read('cbse/taskHalfYearly'),read('cbse/rollCall/objectionAssignments')]);
+   const students=attendanceRoster(draft,ix,xi),{bySection}=attendanceAssignments(resolved.faculty,resolved.mission,draft,overrides);
+   attendanceCredit=attendance.flatMap(([studentKey,[october,november]])=>{
+    const student=students[studentKey];
+    if(!student)return [];
+    const ids=bySection.get(student.classId+' '+student.section)?.ids;
+    return ids?.size?[{studentKey,classSection:student.classId+'-'+student.section,staffIds:[...ids],improved:november>october}]:[];
+   });
+  }
+  return {draft,...resolved,evaluations:evaluations||{},posts:posts||{},questions:questions||{},papers:papers||{},attendanceCredit};
  }
  async function notificationRead(path,fresh){const parent=path.startsWith('cbse/mission/')?'cbse/mission':path.startsWith('cbse/mcq/')?'cbse/mcq':path.startsWith('cbse/teamNews/')?'cbse/teamNews':path.startsWith('cbse/rollCall/')?'cbse/rollCall':path.startsWith('cbse/contributionCredits/')?'cbse/contributionCredits':path.startsWith('cbse/chamber/movements/')?'cbse/chamber/movements':path==='cbse/chamber/podcasts'?'cbse/chamber/podcasts':'';return parent?readVersioned(path,parent+'/revision',{fresh,key:'notification:'+path}):read(path);}
  async function notificationStaffNames(fresh){const[faculty,support]=await Promise.all([readVersioned('cbse/facultyDraft','cbse/facultyDraft/revision',{fresh}),readVersioned('cbse/mission/staff','cbse/mission/revision',{fresh})]);return Object.fromEntries(entries(staffIndex(faculty,{staff:support||{}},{includeRollOnly:true})).map(([id,p])=>[id,p.name]));}
@@ -393,34 +433,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   const [{draft,faculty,mission},classIX,classXI,overrides]=await Promise.all([
    context(),read('cbse/taskClassIX'),read('cbse/taskHalfYearly'),read('cbse/rollCall/objectionAssignments')
   ]);
-  function roster(draft,ix,xi){
-   const people=studentIndex(draft);
-   const hasDraft=new Set(Object.values(people).map(person=>person.classId+' '+person.section));
-   for(const student of [...halfYearlyReport(ix).roster,...halfYearlyReport(xi).roster]){
-    if(student?.key&&!hasDraft.has(student.classId+' '+student.section)){
-     const key=student.classId+':exam:'+student.key;
-     people[key]={...student,key};
-    }
-   }
-   return people;
-  }
-  const people=roster(draft,classIX,classXI);
-  function assignments(facultyData,missionData,draftData,overrides){
-   const directory=Object.fromEntries(entries(rollDirectory(facultyData,missionData.staff,draftData)).map(([id,person])=>[id,{...person,wing:rollWing(person)}]));
-   const bySection=new Map();
-   for(const profile of objectionRoster(directory,'secondary',null,overrides||{})){
-    const active=profile.ids.filter(id=>directory[id]?.status==='active');
-    for(const [classId,section,role] of profile.roles){
-     const key=classId+' '+section;
-     if(!bySection.has(key))bySection.set(key,{ids:new Set(),CT:new Set(),'Co-CT':new Set()});
-     const group=bySection.get(key);
-     for(const id of active)group.ids.add(id);
-     if(active.length&&Object.hasOwn(group,role))group[role].add(profile.name);
-    }
-   }
-   return {directory,bySection};
-  }
-  const {directory:staff,bySection}=assignments(faculty,mission,draft,overrides);
+  const people=attendanceRoster(draft,classIX,classXI);
+  const {directory:staff,bySection}=attendanceAssignments(faculty,mission,draft,overrides);
   const assigned=(person,sections=bySection)=>[...(sections.get(person.classId+' '+person.section)?.ids||[])];
   const canEdit=(person,sections=bySection)=>assigned(person,sections).includes(actor.id);
   if(actor.uid&&['attendance6-import','attendance6-folder','attendance6-publish','attendance6-unpublish'].includes(operation)){
@@ -464,10 +478,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const saved=await mcqTransaction(db,'cbse',current=>{
     if(!current)return null;
     const task=current.taskAttendance,access=current.staffAccess?.[actor.id];
-    const actual=roster(current.draft,current.taskClassIX,current.taskHalfYearly)[studentKey];
+    const actual=attendanceRoster(current.draft,current.taskClassIX,current.taskHalfYearly)[studentKey];
     const resolved=resolvedViewingData(current.draft,current.facultyDraft,current.mission||emptyMission());
     if(!task?.published||!Object.hasOwn(task.targets||{},studentKey)||!actual||!access?.enabled||access.version!==actor.version||
-       !canEdit(actual,assignments(resolved.faculty,resolved.mission,current.draft,current.rollCall?.objectionAssignments).bySection)||(evidence&&attendanceEvidenceFolder(task)!==folder))return;
+       !canEdit(actual,attendanceAssignments(resolved.faculty,resolved.mission,current.draft,current.rollCall?.objectionAssignments).bySection)||(evidence&&attendanceEvidenceFolder(task)!==folder))return;
     const updates=task.updates?.[caseKey]||{};
     return {...current,taskAttendance:{...task,updates:{...task.updates,[caseKey]:{...updates,[entryId]:updates[entryId]||entry}}}};
    },{restTransaction});
@@ -534,7 +548,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(input.taskOperation!=='portfolio-save'){
    const [{draft,faculty,mission},actions,advisories,attendance,attendanceImported,viewerAccess]=await Promise.all([
     context(),read('cbse/taskPB1Portfolio'),actor.uid?read('cbse/taskPB1Advisories'):null,
-    read('cbse/taskAttendance/targets'),read('cbse/taskAttendance/imported'),actor.staffView?read('cbse/staffAccess'):null
+    read('cbse/taskAttendance/targets'),actor.staffView?read('cbse/staffAccess'):null
    ]);
    const {cases,ids,directory,performanceTargets}=supportPortfolioData(draft,faculty,mission,actor);
    const byCase=source=>Object.fromEntries(cases.flatMap(({key,row})=>[key,JSON.stringify(['issues',row.key])]).map(key=>[key,source?.[createHash('sha256').update(key).digest('hex')]]));
