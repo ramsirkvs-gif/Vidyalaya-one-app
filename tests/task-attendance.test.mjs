@@ -30,13 +30,24 @@ test('Task 6 imports roster-matched targets and restricts student updates to CT 
  assert.equal((await f.teacher(read)).rows[0].updates[0].actionTaken,'Called parent\nReview next week');
 });
 
+test('Task 6 evidence download resolves only a saved attachment in a permitted case',async()=>{
+ const f=taskFixture(),{draft}=f.data.cbse;
+ draft.classes.X.sections.a.students.one={name:'Sample Student',roll:'10101'};
+ await f.admin({operation:'attendance6-import',csv:'Class,Section,Roll,October,November\nX,A,10101,70,72',threshold:75});
+ await f.admin({operation:'attendance6-publish'});
+ const request={operation:'attendance6-evidence',studentKey:'X:a:one',entryId:'12345678-1234-1234-1234-123456789012',index:0};
+ await assert.rejects(f.service('task-read',request),error=>error.curtainRequired===true);
+ await assert.rejects(f.admin({...request,url:'https://drive.google.com/open?id=arbitrary'}),/saved attachment could not be found/);
+});
+
 test('attendance evidence uploads to the configured Drive folder and returns its file link',async()=>{
- const {uploadAttendanceFiles}=await import('../_server/task-attendance-drive.js');
+ const {readAttendanceEvidence,uploadAttendanceFiles}=await import('../_server/task-attendance-drive.js');
  const env={TASK_DRIVE_CLIENT_ID:'example',TASK_DRIVE_CLIENT_SECRET:'example',TASK_DRIVE_REFRESH_TOKEN:'example'};
  const photo=Buffer.from([0xff,0xd8,0xff,0xd9]).toString('base64');
  const calls=[];
  const fetchImpl=async(url,init)=>{
   calls.push({url,init});
+  if(url.includes('alt=media'))return new Response(Buffer.from(photo,'base64'));
   const data=url.includes('oauth2')?{access_token:'sample'}:url.includes('/upload/')?{id:'evidenceId'}:{files:[]};
   return {ok:true,json:async()=>data};
  };
@@ -45,6 +56,9 @@ test('attendance evidence uploads to the configured Drive folder and returns its
  assert.ok(evidence.every(file=>file.url==='https://drive.google.com/open?id=evidenceId'));
  assert.equal(calls.length,5);
  assert.ok(calls.filter(call=>call.url.includes('/upload/')).every(call=>call.init.body.toString().includes('"parents":["approvedFolder123"]')));
+ const preview=await readAttendanceEvidence(evidence[0],{env,fetchImpl});
+ assert.deepEqual(preview,{name:'Visit.jpg',mime:'image/jpeg',encoded:photo});
+ assert.match(calls.at(-1).url,/evidenceId\?alt=media/);
  await assert.rejects(uploadAttendanceFiles([{name:'file.jpg',encoded:'AAAA'}],{folder:'approvedFolder123',key:'requestId'},{env,fetchImpl}),/valid PDF/);
 });
 

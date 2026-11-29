@@ -1,14 +1,18 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {driveAuthorization} from './task-signed-slip-drive.js';
 
+function evidenceMime(bytes){
+ return bytes.subarray(0,5).toString()==='%PDF-'&&bytes.subarray(-1024).includes('%%EOF')?'application/pdf':
+  bytes.subarray(0,3).toString('hex')==='ffd8ff'?'image/jpeg':
+  bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a'?'image/png':'';
+}
+
 function prepareEvidence(value){
  const {name,encoded}=value||{};
  if(typeof name!=='string'||name.length>120||typeof encoded!=='string'||encoded.length>3_333_336)
   throw Error('Choose a PDF, JPEG or PNG up to 2.5 MB.');
  const bytes=Buffer.from(encoded,'base64');
- const mime=bytes.subarray(0,5).toString()==='%PDF-'&&bytes.subarray(-1024).includes('%%EOF')?'application/pdf':
-  bytes.subarray(0,3).toString('hex')==='ffd8ff'?'image/jpeg':
-  bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a'?'image/png':'';
+ const mime=evidenceMime(bytes);
  if(!mime||bytes.length>2_500_000||bytes.toString('base64')!==encoded)throw Error('Choose a valid PDF, JPEG or PNG up to 2.5 MB.');
  const safeName=name.replace(/[\x00-\x1f\\/:*?"<>|]/g,' ').trim()||'Attendance evidence';
  return {bytes,mime,safeName};
@@ -40,4 +44,27 @@ async function uploadFile({bytes,mime,safeName},folder,key,headers,signal,fetchI
  }
  if(typeof id!=='string'||!/^[-\w]+$/.test(id))throw Error('Drive did not confirm the evidence upload.');
  return {name:safeName,url:'https://drive.google.com/open?id='+id};
+}
+
+export async function readAttendanceEvidence(attachment,{env=process.env,fetchImpl=fetch}={}){
+ const id=/^https:\/\/drive\.google\.com\/open\?id=([\w-]{1,150})$/.exec(attachment.url)?.[1];
+ if(!id)throw Error('The saved evidence link is invalid.');
+ const signal=AbortSignal.timeout(25000),headers=await driveAuthorization(env,fetchImpl,signal);
+ const response=await fetchImpl('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media&supportsAllDrives=true',{headers,signal});
+ if(!response.ok)throw Error('Could not open the evidence from Drive.');
+ const reader=response.body.getReader(),chunks=[];
+ let size=0;
+ while(true){
+  const {done,value}=await reader.read();
+  if(done)break;
+  size+=value.byteLength;
+  if(size>2_500_000){
+   await reader.cancel();
+   throw Error('The saved file exceeds the Task 6 evidence size limit.');
+  }
+  chunks.push(value);
+ }
+ const bytes=Buffer.concat(chunks,size),mime=evidenceMime(bytes);
+ if(!mime)throw Error('The saved file is not a supported PDF, JPEG or PNG.');
+ return {name:attachment.name,mime,encoded:bytes.toString('base64')};
 }

@@ -3,6 +3,29 @@ import {el,options} from './cbse-ui.js';
 import {rollTimestamp} from './cbse-roll-call-time.js';
 import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts} from './cbse-task-attendance-model.js';
 
+function showDocument({name,blob}){
+ const dialog=el('dialog',undefined,'task6-document-dialog');
+ const title=el('strong',name),toolbar=el('div',undefined,'task6-document-toolbar');
+ dialog.setAttribute('aria-label',name);
+ const url=URL.createObjectURL(blob);
+ const download=el('a','Download'),close=el('button','Close');
+ download.href=url;download.download=name;
+ close.type='button';close.onclick=()=>dialog.close();
+ toolbar.append(title,download,close);
+ const isPDF=blob.type==='application/pdf';
+ const preview=el(isPDF?'iframe':'img',undefined,'task6-document-preview');
+ if(isPDF){
+  preview.title=name;
+  const open=el('a','Open PDF in new tab');
+  open.href=url;open.target='_blank';open.rel='noopener noreferrer';
+  toolbar.insertBefore(open,close);
+ }else preview.alt=name;
+ preview.src=url;
+ dialog.append(toolbar,preview);
+ dialog.addEventListener('close',()=>{dialog.remove();URL.revokeObjectURL(url);},{once:true});
+ document.body.append(dialog);dialog.showModal();close.focus();
+}
+
 async function evidenceFile(file){
  if(!file)return undefined;
  if(file.size>2_500_000)throw Error('Choose a PDF, JPEG or PNG up to 2.5 MB.');
@@ -118,11 +141,11 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
        ].join('\n'));
        instructions.rows=9;
        advisory.prepend(el('summary','Advisory letter for CT and Co-CT'));
-       advisory.append(button('Download advisory PDF',async()=>{
+       advisory.append(button('View / download advisory PDF',async()=>{
         if(!instructions.value.trim())throw Error('Enter the required actions for this section.');
-        const {downloadAttendanceAdvisoryPDF}=await import('./cbse-task-report-pdf.js');
-        await downloadAttendanceAdvisoryPDF({classSection:classId+'-'+section,classTeachers,coClassTeachers,
-         students:inSection,trend,threshold:data.threshold,instructions:instructions.value.trim()});
+        const {createAttendanceAdvisoryPDF}=await import('./cbse-task-report-pdf.js');
+        showDocument(await createAttendanceAdvisoryPDF({classSection:classId+'-'+section,classTeachers,coClassTeachers,
+         students:inSection,trend,threshold:data.threshold,instructions:instructions.value.trim()}));
        }));
        list.append(advisory);
       }
@@ -155,11 +178,16 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      note.append(el('strong',update.teacher+' · '+rollTimestamp(update.at)));
      const action=[...new Set([update.actionTaken,update.comment].filter(Boolean))].join('\n');
      if(action)note.append(el('p','Action taken / comment · '+action,'task6-action-note'));
-     if(update.evidenceCount)note.append(el('p',update.evidenceCount+' evidence '+(update.evidenceCount===1?'file':'files')+' attached'));
      const attachments=Array.isArray(update.evidence)?update.evidence:update.evidence?[update.evidence]:[];
-     for(const evidence of attachments){
-      const line=el('p'),link=el('a',evidence.name);
-      link.href=evidence.url;link.target='_blank';link.rel='noopener noreferrer';line.append(link);note.append(line);
+     for(const [index,evidence] of attachments.entries()){
+      const open=button('View / download '+evidence.name,async()=>{
+       const read=()=>send('attendance6-evidence',{studentKey:student.key,entryId:update.entryId,index});
+       const file=principal?await read():await withStaffViewing(read,'Open Task 6 evidence','View evidence');
+       if(!file)return;
+       const bytes=Uint8Array.from(atob(file.encoded),character=>character.charCodeAt(0));
+       showDocument({name:file.name,blob:new Blob([bytes],{type:file.mime})});
+      });
+      note.append(open);
      }
      record.append(note);
     }

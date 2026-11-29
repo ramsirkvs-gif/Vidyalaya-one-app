@@ -1,6 +1,6 @@
 import {objectionRoster} from '../cbse-roll-objection-targets.js';
 import {attendanceTaskImport,attendanceDriveFolder} from '../cbse-task-attendance-model.js';
-import {uploadAttendanceFiles} from './task-attendance-drive.js';
+import {readAttendanceEvidence,uploadAttendanceFiles} from './task-attendance-drive.js';
 import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
 import {readFile} from 'node:fs/promises';
@@ -370,6 +370,19 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
  async function attendanceTask(input,actor={}){
   const operation=input.taskOperation||input.operation;
   const state=await read('cbse/taskAttendance')||{},folder=attendanceEvidenceFolder(state);
+  if(operation==='attendance6-evidence'){
+   if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 viewing access required.',403);
+   const {studentKey,entryId,index}=input;
+   if(typeof studentKey!=='string'||!Object.hasOwn(state.targets||{},studentKey)||
+      typeof entryId!=='string'||!/^[-a-f0-9]{36}$/.test(entryId)||!Number.isInteger(index)||index<0||index>4)
+    throw new AccessError('Choose a saved Task 6 attachment.',400);
+   const caseKey=createHash('sha256').update(studentKey).digest('hex');
+   const evidence=state.updates?.[caseKey]?.[entryId]?.evidence;
+   const attachment=Array.isArray(evidence)?evidence[index]:index===0?evidence:null;
+   if(!attachment)throw new AccessError('The saved attachment could not be found.',404);
+   try{return await readAttendanceEvidence(attachment);}
+   catch(error){throw new AccessError(error.message,502);}
+  }
   if(operation==='attendance6-photos'){
    if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 is awaiting publication.',403);
    const keys=input.studentKeys;
@@ -470,13 +483,13 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const caseKey=createHash('sha256').update(key).digest('hex');
    const assignees=assigned(person),sectionRoles=bySection.get(person.classId+' '+person.section);
    const comments=evaluatorDirectory(enabled,viewerAccess,id=>teacherIdentityIds(id,faculty,mission),new Set(assignees));
-   const updates=Object.values(state.updates?.[caseKey]||{}).sort((a,b)=>b.at-a.at);
+   const updates=Object.entries(state.updates?.[caseKey]||{}).map(([entryId,update])=>({...update,entryId})).sort((a,b)=>b.at-a.at);
    return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,
     teachers:assignees.map(id=>staff[id]?.name).filter(Boolean),
     classTeachers:[...(sectionRoles?.CT||[])],coClassTeachers:[...(sectionRoles?.['Co-CT']||[])],
     ...(actor.staffView?{commentTeachers:comments}:{}),
-    updates:actor.staffView?updates.map(({actionTaken,comment,teacher,at,evidence})=>
-     ({actionTaken,comment,teacher,at,evidenceCount:Array.isArray(evidence)?evidence.length:evidence?1:0})):updates}];
+    updates:actor.staffView?updates.map(({entryId,actionTaken,comment,teacher,at,evidence})=>
+     ({entryId,actionTaken,comment,teacher,at,evidence:(Array.isArray(evidence)?evidence:evidence?[evidence]:[]).map(({name})=>({name}))})):updates}];
   }).sort((a,b)=>Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null))||a.name.localeCompare(b.name));
   return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,
    ...(actor.staffView?{evidenceEnabled:!!folder}:{folder})};
@@ -869,11 +882,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    }
    if((admin&&String(input.operation||'').startsWith('attendance6-'))||(!admin&&input.operation==='attendance6-directory'))
     return attendanceTask(input,adminIdentity||{});
-   if(!admin&&['portfolio-staff-read','attendance6-staff-read','attendance6-photos'].includes(input.operation)){
+   if(!admin&&['portfolio-staff-read','attendance6-staff-read','attendance6-photos','attendance6-evidence'].includes(input.operation)){
     const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
     if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}
     return input.operation==='portfolio-staff-read'?supportPortfolio({},{staffView:true}):
-     attendanceTask({operation:input.operation==='attendance6-photos'?'attendance6-photos':'attendance6-read',studentKeys:input.studentKeys},{staffView:true});
+     attendanceTask({...input,taskOperation:undefined,operation:input.operation==='attendance6-staff-read'?'attendance6-read':input.operation},{staffView:true});
    }
    if(!admin&&input.operation==='portfolio-directory')return supportPortfolio(input,{});
    if(admin&&['portfolio-read','portfolio-advisory-save','portfolio-publish','portfolio-unpublish'].includes(input.operation))return supportPortfolio(input,{uid:adminIdentity.uid});

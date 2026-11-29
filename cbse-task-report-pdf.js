@@ -251,7 +251,7 @@ function letterBody(doc,canvas,margin,bottom){
  return {write,ensure,space:height=>{y+=height;},position:()=>y};
 }
 
-export async function downloadAttendanceAdvisoryPDF({classSection,classTeachers,coClassTeachers,students,trend,threshold,instructions}){
+export async function createAttendanceAdvisoryPDF({classSection,classTeachers,coClassTeachers,students,trend,threshold,instructions}){
  const PDF=await pdfLibrary(),doc=new PDF({unit:'mm',format:'a4'});
  const margin=16,width=doc.internal.pageSize.getWidth()-2*margin;
  const bottom=doc.internal.pageSize.getHeight()-18;
@@ -296,7 +296,7 @@ export async function downloadAttendanceAdvisoryPDF({classSection,classTeachers,
   doc.setPage(page).setFont('helvetica','normal').setFontSize(8).setTextColor('#536a70');
   doc.text('Class '+classSection+' | '+page+' / '+pages,margin+width,bottom+10,{align:'right'});
  }
- doc.save('Task-6-Low-Attendance-Advisory-'+classSection+'.pdf');
+ return {name:'Task-6-Low-Attendance-Advisory-'+classSection+'.pdf',blob:doc.output('blob')};
 }
 
 export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
