@@ -707,3 +707,27 @@ test('Principal holds require Principal access, save held attendance, and cannot
  const publicBoard=await f.service('roll-call-read',{},'','hold-test',session);assert.equal(publicBoard.rollCall.objections[holdId].kind,'principal-hold');assert.equal(publicBoard.rollCall.reports[afternoonId].answers,undefined);assert.equal(publicBoard.rollCall.reports[afternoonId].answerComments,undefined);assert.equal(publicBoard.rollCall.reports[afternoonId].staffId,'X:one');assert.equal(publicBoard.rollCall.reports[afternoonId].period,'afternoon');
  const released=await f.service('roll-call-principal',{rollOperation:'clear',objectionId:holdId},'principal');assert.equal(Object.values(released.rollCall.reports).find(r=>r.period==='afternoon').status,'recorded');
 });
+
+test('public remedial strips expose aggregate counts and only explicitly shared photos',async()=>{
+ const {data,service}=fixture(),date='1970-01-01',recent='1970-01-02',planId='remedial_public_test',ref='photo_public_test';
+ data.cbse.mission.remedialPlans={
+  [planId]:{id:planId,status:'planned',dates:[date],teacherName:'Sample Teacher',classId:'X',sections:['A'],subjectName:'Science',
+   purpose:'Private notes',studentKeys:['X:a:one'],sessions:{[date]:{status:'completed',submittedAt:1,revision:1,presentKeys:['X:a:one'],evidence:{ref}}}},
+  remedial_recent_test:{dates:[recent],sessions:{[recent]:{status:'submitted',submittedAt:2}},sections:['B']}
+ };
+ data.cbse.remedialEvidence={[ref]:{planId,date,photo:'data:image/png;base64,AAAA',actorId:'private'}};
+ const list=()=>service('completed-remedial-public');
+ const photo=()=>service('completed-remedial-public',{operation:'photo',planId,date});
+ const rows=(await list()).rows;
+ assert.deepEqual(rows.map(row=>row.date),[recent,date]);
+ assert.equal(rows[1].hasPhoto,false);
+ assert.equal(rows[1].present,1);
+ assert.doesNotMatch(JSON.stringify(rows),/X:a:one|Private notes|photo_public_test/);
+ await assert.rejects(photo(),/unavailable/);
+ const change={operation:'share-photo',planId,date,sessionRevision:1,shared:true};
+ await service('remedial-principal',change,'principal');
+ assert.equal((await list()).rows[1].hasPhoto,true);
+ assert.deepEqual(await photo(),{photo:'data:image/png;base64,AAAA'});
+ await service('remedial-principal',{...change,sessionRevision:2,shared:false},'principal');
+ await assert.rejects(photo(),/unavailable/);
+});

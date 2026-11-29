@@ -1,4 +1,4 @@
-import {remedialTeacherCanEdit} from './cbse-remedial-status.js';
+import {remedialSessionCompleted,remedialTeacherCanEdit} from './cbse-remedial-status.js';
 import {REMEDIAL_HOLIDAYS,REMEDIAL_CALENDAR} from './cbse-remedial-holidays.js';
 import {resolvedAllocations,teacherIdentityIds} from './cbse-view-data.js';
 import {staffIndex} from './cbse-mission-model.js';
@@ -14,7 +14,7 @@ export function remedialConflicts(mission,plan,faculty={},excludeId=''){const te
 export const remedialConflictSignature=conflicts=>JSON.stringify(conflicts.map(c=>[c.kind,c.id,c.start,c.end,c.dates,c.studentCount,[...(c.studentKeys||[])].sort()]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
 const planFingerprint=p=>JSON.stringify([...['teacherId','start','end','schedule','dates','studentKeys','purpose'].map(key=>p[key]),[...(p.scopes||[[p.classId,p.sectionId,p.subjectId].join('|')])].sort()]);
 export function applyRemedialPlan(mission,draft,faculty,input,actor,now){
- if(['observe','complete','amend-attendance','verify','revert'].includes(input.operation))return applyRemedialSession(mission,faculty,input,actor,now);
+ if(['observe','complete','amend-attendance','verify','revert','share-photo'].includes(input.operation))return applyRemedialSession(mission,faculty,input,actor,now);
  if(input.operation==='delete'){
   check(actor.id==='principal','Only the Principal can permanently delete a class.');check(typeof input.planId==='string'&&Object.hasOwn(mission.remedialPlans||{},input.planId),'This plan is no longer available.');const old=mission.remedialPlans[input.planId];check(old.status==='cancelled','Cancel the plan before permanently deleting it.');check(input.confirmDelete===true,'Confirm permanent deletion.');check(input.expectedRevision===(old.revision||0),'This plan changed. Refresh the calendar before deleting.');const next=structuredClone(mission);delete next.remedialPlans[input.planId];next.revision=(next.revision||0)+1;return {next,planId:input.planId};
  }
@@ -52,7 +52,13 @@ export function applyRemedialSession(mission,faculty,input,actor,now){
  const prior=old.sessions?.[input.date]||{};check((prior.revision||0)===(input.sessionRevision||0),'This class record changed. Reopen it before saving.');
  if(actor.id!=='principal'&&['observe','complete','amend-attendance'].includes(input.operation))check(remedialTeacherCanEdit(old,input.date,now),'Teacher attendance editing is allowed only on the class day for editable records.');
  let session={...prior,revision:(prior.revision||0)+1};
- if(input.operation==='observe'){
+ if(input.operation==='share-photo'){
+  check(actor.id==='principal','Principal access required.');
+  check(remedialSessionCompleted(prior)&&prior.evidence?.ref,'Choose a completed class with photo evidence.');
+  check(typeof input.shared==='boolean','Choose whether to share the photo.');
+  if(input.shared)session.publicPhotoRef=prior.evidence.ref;
+  else delete session.publicPhotoRef;
+ }else if(input.operation==='observe'){
   check(!prior.submittedAt,'This class was already submitted.');session={...session,observationRequestedAt:now,observationRequestedBy:actor.id,observationRequestedByName:actor.name};
  }else if(input.operation==='complete'){
   check(!prior.submittedAt||prior.status==='returned','This class was already submitted.');

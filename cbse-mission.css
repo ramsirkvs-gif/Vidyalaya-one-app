@@ -220,3 +220,7 @@ body.mission-app.mission-home-view #mission-nav{display:grid;grid-template-colum
 .remedial-table-wrap{overflow-x:auto;margin:12px 0;border:1px solid #c8dcd6;border-radius:10px}.remedial-summary-table{width:100%;border-collapse:collapse;font-size:14px}.remedial-summary-table th{background:#176c72;color:#fff;text-align:left}.remedial-summary-table th,.remedial-summary-table td{padding:10px;border:1px solid #d9e5e0;vertical-align:middle}.remedial-summary-table tbody tr:nth-child(even){background:#edf7f3}.remedial-summary-table th:first-child{white-space:nowrap}[name=remedial-board-teacher]{width:100%;max-width:400px;margin:8px;padding:10px}
 
 .mcq-preparation-layout{margin:12px 0}.mcq-preparation-layout .mcq-print-layout-actions{display:flex;flex-wrap:wrap;gap:.5rem}.mcq-print-size-hint{display:block;color:#365c6b;line-height:1.5}.mcq-assigned-print-dialog .mcq-a4-preview iframe{height:500px!important}
+
+.remedial-public-strip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;padding:12px;margin:8px 0;border:1px solid #c8ded6;border-radius:12px;background:#fff}
+.remedial-public-strip p{margin:5px 0 0}
+.remedial-public-strip img{display:block;width:auto;height:auto;max-width:min(35vw,180px);max-height:140px;border-radius:8px;object-fit:contain;image-orientation:from-image}

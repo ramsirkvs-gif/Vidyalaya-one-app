@@ -1,3 +1,4 @@
+import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
 import {readFile} from 'node:fs/promises';
 import {portfolioCases,portfolioView,portfolioAction} from './pb1-support-portfolio.js';
@@ -680,6 +681,32 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   return actor.id?{revision:record.revision,row:record.rows[input.rowId]}:record;
  }
  return async function handle(action,input={},token='',ip='unknown',session={}){
+  if(action==='completed-remedial-public'){
+   if(input.operation==='photo'){
+    const {planId,date}=input;
+    if(typeof planId!=='string'||!/^remedial_[a-zA-Z0-9_-]{8,100}$/.test(planId)||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new AccessError('Class photo unavailable.',404);
+    const plan=await read('cbse/mission/remedialPlans/'+planId),record=plan?.sessions?.[date];
+    if(plan?.status==='cancelled'||!plan?.dates?.includes(date)||!remedialSessionCompleted(record)||
+       !record.publicPhotoRef||record.publicPhotoRef!==record.evidence?.ref||!/^[-_a-zA-Z0-9]{8,100}$/.test(record.publicPhotoRef))
+     throw new AccessError('Class photo unavailable.',404);
+    const stored=await read('cbse/remedialEvidence/'+record.publicPhotoRef);
+    if(!stored?.photo||stored.planId!==planId||stored.date!==date)throw new AccessError('Class photo unavailable.',404);
+    return {photo:stored.photo};
+   }
+   const plans=await read('cbse/mission/remedialPlans'),rows=[];
+   for(const [planId,plan] of Object.entries(plans||{})){
+    if(plan.status==='cancelled')continue;
+    for(const date of plan.dates||[]){
+     const record=plan.sessions?.[date];
+     if(!remedialSessionCompleted(record))continue;
+     rows.push({planId,date,teacher:plan.teacherName,classId:plan.classId,sections:plan.sections||[plan.section],
+      subject:plan.subjectName,start:plan.start,present:(record.presentKeys||[]).length,absent:(record.absentKeys||[]).length,
+      hasPhoto:!!record.publicPhotoRef&&record.publicPhotoRef===record.evidence?.ref});
+    }
+   }
+   rows.sort((a,b)=>b.date.localeCompare(a.date)||String(b.start).localeCompare(String(a.start)));
+   return {rows};
+  }
   if(action==='task-principal'||action==='task-read'){
    const admin=action==='task-principal',adminIdentity=admin?await principal(token):null;
    if(['pb1-samagam-preview','pb1-samagam-import'].includes(input.operation)){

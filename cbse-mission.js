@@ -1,3 +1,4 @@
+import {renderCompletedRemedial} from './cbse-remedial-public-view.js';
 import {createReadCoalescer} from './cbse-read-coalescer.js';
 import {renderContributionCredits,renderCreditBadge} from './cbse-contribution-credit-view.js';
 import {createPrincipalNotificationPanel} from './cbse-principal-notifications-view.js';
@@ -118,6 +119,13 @@ function renderMissionContent(force=false){
  for(const[id,selected]of [['mobile-mission-home',!r.size],['mobile-mission-x',r.get('class')==='X'&&!r.has('q')],['mobile-mission-xii',r.get('class')==='XII'&&!r.has('q')],['mobile-mission-search',r.has('q')]]){if(selected)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}
  const reviewState=teacherViews.get(r.get('staff'));if(reviewState?.review&&document.querySelector('.teacher-inline-review:not([hidden])'))reviewState.reviewY=scrollY;if(reviewState&&!reviewState.review)reviewState.listScroll=Object.fromEntries([...document.querySelectorAll('.teacher-student-scroll')].map(n=>[n.dataset.sectionKey,n.scrollTop]));document.body.classList.remove('teacher-student-review-open');
  const view=$('mission-view');view.setAttribute('aria-busy','false');view.replaceChildren();const cl=r.get('class'),section=r.get('section'),student=r.get('student'),staffId=r.get('staff'),tab=r.get('tab');
+ if(tab==='completed-remedial'){
+  renderCompletedRemedial(view,values=>sharedAPI('completed-remedial-public',values));return;
+ }
+ if(!active||!r.size||tab==='remedial'||tab==='timetable'){
+  const completed=el('a','Completed remedial classes','button');
+  completed.href='#tab=completed-remedial';view.append(completed);
+ }
  if(principalLoginPending&&!active&&tab!=='mcq'){panel('Signing in to your Principal workspace…');return;}
  if(!active&&!principal&&curtainRequired){renderCurtain();return;}
  if(!active){renderRosterConnection(view,tab,r.get('q'));return;}

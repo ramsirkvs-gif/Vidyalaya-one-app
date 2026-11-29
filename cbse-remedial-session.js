@@ -21,7 +21,7 @@ export function openRemedialClass(plan,ctx,credentials,refresh,initialDate){
    const r=await ctx.submit({...credentials(),...(!ctx.principal?{pin:classPin.value}:{}),operation,planId:plan.id,date,sessionRevision:plan.sessions?.[date]?.revision||0,...extra});
    if(closed)return;
    if(operation==='evidence'){message.textContent='';return r;}
-   plan=(ctx.currentMission?.()||ctx.mission).remedialPlans[plan.id];classPin.value='';editingAttendance=false;refresh();draw();message.textContent='Class completed. Attendance and photo saved.';return r;
+   plan=(ctx.currentMission?.()||ctx.mission).remedialPlans[plan.id];classPin.value='';editingAttendance=false;refresh();draw();message.textContent=operation==='share-photo'?(extra.shared?'Photo shared on the public list.':'Photo removed from the public list.'):'Class completed. Attendance and photo saved.';return r;
   }catch(e){if(!closed)message.textContent=e.message+(ctx.principal?' Please retry the review.':' Your attendance and photo remain here; you can retry.');}
   finally{saving=false;locked.forEach(control=>control.disabled=false);dates.disabled=false;actions.querySelectorAll('button').forEach(b=>b.disabled=false);}
  }
@@ -36,6 +36,13 @@ export function openRemedialClass(plan,ctx,credentials,refresh,initialDate){
    if(!ctx.principal&&!remedialTeacherCanEdit(plan,dates.value))body.append(el('p','Attendance editing is closed for this record.','notice'));
    if(!ctx.principal&&remedialTeacherCanEdit(plan,dates.value))actions.append(button('Edit today’s attendance',()=>{editingAttendance=true;draw();}));
    if(ctx.principal){
+    if(plan.status!=='cancelled'&&session.status!=='returned'&&session.evidence?.ref){
+     const shared=session.publicPhotoRef===session.evidence.ref;
+     actions.append(button(shared?'Remove photo from public list':'Share photo on public list',()=>{
+      if(!shared&&!confirm('Share this class photo publicly? Confirm the school has permission to share it.'))return;
+      send('share-photo',{shared:!shared});
+     }));
+    }
     actions.append(button('View captured evidence',async()=>{const r=await send('evidence');if(r?.photo?.photo){body.querySelector('[data-class-photo]')?.remove();const holder=el('div'),image=el('img');holder.dataset.classPhoto='true';image.src=r.photo.photo;image.alt='Captured class evidence';image.style.maxWidth='100%';holder.append(image,el('p','Captured '+new Date(session.evidence.capturedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})));if(Number.isFinite(session.evidence.latitude)&&Number.isFinite(session.evidence.longitude)){const map=el('a','View photo location in Google Maps');map.href='https://www.google.com/maps?q='+session.evidence.latitude+','+session.evidence.longitude;map.target='_blank';map.rel='noopener';holder.append(map);}body.append(holder);}}));
 
    }return;
