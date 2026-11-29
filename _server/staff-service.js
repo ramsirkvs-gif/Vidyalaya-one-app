@@ -1,6 +1,6 @@
 import {objectionRoster} from '../cbse-roll-objection-targets.js';
 import {attendanceTaskImport,attendanceDriveFolder} from '../cbse-task-attendance-model.js';
-import {uploadAttendanceEvidence} from './task-attendance-drive.js';
+import {uploadAttendanceFiles} from './task-attendance-drive.js';
 import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
 import {readFile} from 'node:fs/promises';
@@ -425,17 +425,19 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const {studentKey,entryId}=input,person=people[studentKey];
    if(typeof entryId!=='string'||!/^[-a-f0-9]{36}$/.test(entryId)||!person||!Object.hasOwn(state.targets||{},studentKey)||!canEdit(person))
     throw new AccessError('Only the assigned class teacher or co-class teacher can update this student.',403);
-   const actionTaken=typeof input.actionTaken==='string'?input.actionTaken.trim():'',comment=typeof input.comment==='string'?input.comment.trim():'';
-   if(actionTaken.length>1500||comment.length>1000||(!actionTaken&&!comment&&!input.evidence))throw new AccessError('Enter an action, comment or evidence within the field limits.',400);
+   const parts=[input.actionTaken,input.comment].filter(value=>typeof value==='string').map(value=>value.trim()).filter(Boolean);
+   const actionTaken=[...new Set(parts)].join('\n');
+   const files=Array.isArray(input.evidence)?input.evidence:input.evidence?[input.evidence]:[];
+   if(actionTaken.length>1500||(!actionTaken&&!files.length))throw new AccessError('Enter an action or comment up to 1,500 characters, or attach evidence.',400);
    const caseKey=createHash('sha256').update(studentKey).digest('hex');
    if(state.updates?.[caseKey]?.[entryId])return {ok:true};
    let evidence;
-   if(input.evidence){
+   if(files.length){
     if(!/^[-\w]{10,150}$/.test(state.folder||''))throw new AccessError('The Principal needs to set the attendance evidence Drive folder.',409);
-    try{evidence=await uploadAttendanceEvidence(input.evidence,{folder:state.folder,key:caseKey+entryId});}
+    try{evidence=await uploadAttendanceFiles(files,{folder:state.folder,key:caseKey+entryId});}
     catch(error){throw new AccessError(error.message,error.status||400);}
    }
-   const entry={actionTaken,comment,...(evidence?{evidence}:{}),teacher:actor.name,at:now()};
+   const entry={actionTaken,...(evidence?{evidence}:{}),teacher:actor.name,at:now()};
    const saved=await mcqTransaction(db,'cbse',current=>{
     if(!current)return null;
     const task=current.taskAttendance,access=current.staffAccess?.[actor.id];

@@ -44,31 +44,36 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     for(const update of student.updates){
      const note=el('section',undefined,'task-card');
      note.append(el('strong',update.teacher+' · '+rollTimestamp(update.at)));
-     if(update.actionTaken)note.append(el('p','Action taken · '+update.actionTaken));
-     if(update.comment)note.append(el('p','Comment · '+update.comment));
-     if(update.evidence){
-      const link=el('a',update.evidence.name);link.href=update.evidence.url;link.target='_blank';link.rel='noopener noreferrer';note.append(link);
+     const action=[...new Set([update.actionTaken,update.comment].filter(Boolean))].join('\n');
+     if(action)note.append(el('p','Action taken / comment · '+action,'task6-action-note'));
+     const attachments=Array.isArray(update.evidence)?update.evidence:update.evidence?[update.evidence]:[];
+     for(const evidence of attachments){
+      const line=el('p'),link=el('a',evidence.name);
+      link.href=evidence.url;link.target='_blank';link.rel='noopener noreferrer';line.append(link);note.append(line);
      }
      record.append(note);
     }
     if(staffId)record.append(entryForm(student,staffId,record));
-    if(principal&&!student.updates.length)record.append(el('p','Action taken · Pending'),el('p','Comment · Pending'),el('p','Evidence · Pending'));
+    if(principal&&!student.updates.length)record.append(el('p','Action taken / comment · Pending'));
     group.append(record);
    }
   }
  }
  function entryForm(student,id,record){
-  const editor=form(),action=field(editor,'Action taken','attendance6-action','textarea'),comment=field(editor,'Comment','attendance6-comment','textarea');
-  action.maxLength=1500;comment.maxLength=1000;
-  const evidence=field(editor,'Parent notice or home-visit evidence (PDF, JPEG, PNG)','attendance6-evidence','file');
-  evidence.accept='.pdf,.jpg,.jpeg,.png';evidence.disabled=!folder;
+  const editor=form(),action=field(editor,'Action taken / comment','attendance6-action','textarea');
+  action.maxLength=1500;
+  const evidence=field(editor,'Optional evidence · parent letters, home-visit photos or other records','attendance6-evidence','file');
+  evidence.accept='.pdf,.jpg,.jpeg,.png';evidence.multiple=true;evidence.disabled=!folder;
+  if(folder)editor.append(el('p','PDF, JPEG or PNG. Up to five files, 2.5 MB total.'));
   if(!folder)editor.append(el('p','Evidence upload opens when the Principal sets the Drive folder.'));
   const pin=field(editor,'Personal PIN to save','attendance6-save-pin','password');pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
   editor.append(el('button','Save attendance update'));
   const entryId=crypto.randomUUID();
   editor.onsubmit=event=>{event.preventDefault();const secret=pin.value;pin.value='';run(async()=>{
-   const attachment=await evidenceFile(evidence.files[0]);
-   await pinSend('attendance6-save',id,secret,{studentKey:student.key,entryId,actionTaken:action.value,comment:comment.value,evidence:attachment});
+   const files=[...evidence.files];
+   if(files.length>5||files.reduce((sum,file)=>sum+file.size,0)>2_500_000)throw Error('Choose up to five evidence files, 2.5 MB total.');
+   const attachments=await Promise.all(files.map(evidenceFile));
+   await pinSend('attendance6-save',id,secret,{studentKey:student.key,entryId,actionTaken:action.value,evidence:attachments});
    editor.dataset.portalDirty='false';
    const data=await pinSend('attendance6-read',id,secret);
    draw(data,id);

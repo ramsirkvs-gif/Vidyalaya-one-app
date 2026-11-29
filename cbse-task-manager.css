@@ -391,3 +391,4 @@
 .task-app summary.portfolio-student-strip{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid #d8e5ef;border-radius:13px;background:#fff;cursor:pointer;list-style:none}
 .task-app summary.portfolio-student-strip::-webkit-details-marker{display:none}
 .task6-student[open] .portfolio-student-arrow{transform:rotate(90deg)}
+.task6-action-note{white-space:pre-line}

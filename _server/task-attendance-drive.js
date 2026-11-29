@@ -1,7 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {driveAuthorization} from './task-signed-slip-drive.js';
 
-export async function uploadAttendanceEvidence(value,{folder,key},{env=process.env,fetchImpl=fetch}={}){
+function prepareEvidence(value){
  const {name,encoded}=value||{};
  if(typeof name!=='string'||name.length>120||typeof encoded!=='string'||encoded.length>3_333_336)
   throw Error('Choose a PDF, JPEG or PNG up to 2.5 MB.');
@@ -11,8 +11,18 @@ export async function uploadAttendanceEvidence(value,{folder,key},{env=process.e
   bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a'?'image/png':'';
  if(!mime||bytes.length>2_500_000||bytes.toString('base64')!==encoded)throw Error('Choose a valid PDF, JPEG or PNG up to 2.5 MB.');
  const safeName=name.replace(/[\x00-\x1f\\/:*?"<>|]/g,' ').trim()||'Attendance evidence';
- const digest=createHash('sha256').update(key).update(bytes).digest('hex'),signal=AbortSignal.timeout(25000);
- const headers=await driveAuthorization(env,fetchImpl,signal);
+ return {bytes,mime,safeName};
+}
+
+export async function uploadAttendanceFiles(values,{folder,key},{env=process.env,fetchImpl=fetch}={}){
+ if(!Array.isArray(values)||values.length<1||values.length>5)throw Error('Choose up to five evidence files.');
+ const files=values.map(prepareEvidence);
+ if(files.reduce((sum,file)=>sum+file.bytes.length,0)>2_500_000)throw Error('Evidence files must total 2.5 MB or less.');
+ const signal=AbortSignal.timeout(25000),headers=await driveAuthorization(env,fetchImpl,signal);
+ return Promise.all(files.map((file,index)=>uploadFile(file,folder,values.length===1?key:key+'|'+index,headers,signal,fetchImpl)));
+}
+async function uploadFile({bytes,mime,safeName},folder,key,headers,signal,fetchImpl){
+ const digest=createHash('sha256').update(key).update(bytes).digest('hex');
  const files='https://www.googleapis.com/drive/v3/files';
  const query=new URLSearchParams({q:"'"+folder+"' in parents and trashed = false and appProperties has { key='attendanceEvidence' and value='"+digest+"' }",fields:'files(id)',supportsAllDrives:'true',includeItemsFromAllDrives:'true'});
  const previous=await fetchImpl(files+'?'+query,{headers,signal});

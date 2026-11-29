@@ -27,11 +27,11 @@ test('Task 6 imports roster-matched targets and restricts student updates to CT 
  await f.teacher(update);
  await f.teacher(update);
  assert.equal((await f.admin({operation:'attendance6-read'})).rows[0].updates.length,1);
- assert.equal((await f.teacher(read)).rows[0].updates[0].actionTaken,'Called parent');
+ assert.equal((await f.teacher(read)).rows[0].updates[0].actionTaken,'Called parent\nReview next week');
 });
 
 test('attendance evidence uploads to the configured Drive folder and returns its file link',async()=>{
- const {uploadAttendanceEvidence}=await import('../_server/task-attendance-drive.js');
+ const {uploadAttendanceFiles}=await import('../_server/task-attendance-drive.js');
  const env={TASK_DRIVE_CLIENT_ID:'example',TASK_DRIVE_CLIENT_SECRET:'example',TASK_DRIVE_REFRESH_TOKEN:'example'};
  const photo=Buffer.from([0xff,0xd8,0xff,0xd9]).toString('base64');
  const calls=[];
@@ -40,11 +40,12 @@ test('attendance evidence uploads to the configured Drive folder and returns its
   const data=url.includes('oauth2')?{access_token:'sample'}:url.includes('/upload/')?{id:'evidenceId'}:{files:[]};
   return {ok:true,json:async()=>data};
  };
- const evidence=await uploadAttendanceEvidence({name:'Visit.jpg',encoded:photo},{folder:'approvedFolder123',key:'requestId'},{env,fetchImpl});
- assert.deepEqual(evidence,{name:'Visit.jpg',url:'https://drive.google.com/open?id=evidenceId'});
- assert.equal(calls.length,3);
- assert.match(calls[2].init.body.toString(),/"parents":\["approvedFolder123"\]/);
- await assert.rejects(uploadAttendanceEvidence({name:'file.jpg',encoded:'AAAA'},{folder:'approvedFolder123',key:'requestId'},{env,fetchImpl}),/valid PDF/);
+ const evidence=await uploadAttendanceFiles([{name:'Visit.jpg',encoded:photo},{name:'Parent notice.pdf',encoded:Buffer.from('%PDF-1.4\n%%EOF').toString('base64')}],{folder:'approvedFolder123',key:'requestId'},{env,fetchImpl});
+ assert.deepEqual(evidence.map(file=>file.name),['Visit.jpg','Parent notice.pdf']);
+ assert.ok(evidence.every(file=>file.url==='https://drive.google.com/open?id=evidenceId'));
+ assert.equal(calls.length,5);
+ assert.ok(calls.filter(call=>call.url.includes('/upload/')).every(call=>call.init.body.toString().includes('"parents":["approvedFolder123"]')));
+ await assert.rejects(uploadAttendanceFiles([{name:'file.jpg',encoded:'AAAA'}],{folder:'approvedFolder123',key:'requestId'},{env,fetchImpl}),/valid PDF/);
 });
 
 test('Task 6 accepts the Class IX and XI exam rosters and uses saved Roll Call section roles',async()=>{
