@@ -10,7 +10,7 @@ import {effectiveStudentMarks,currentMarkSubject} from '../cbse-maths-carryover.
 
 const {updated,groups}=hqPB1Verification();
 // Match completed subject blocks from the HQ return, including both Class X Maths variants.
-const reported=new Set(groups.filter(group=>!group.total.at(-1)&&group.sections.every(paper=>paper.frozen))
+const reported=new Set(groups.filter(group=>!group.total.at(-1)&&group.sections.every(paper=>paper.samagamFinal||paper.frozen))
  .flatMap(group=>group.sections.map(paper=>JSON.stringify([paper.section,paper.paper]))));
 const paperKey=paper=>JSON.stringify([paper.classId+paper.section,paper.paperName]);
 export const portfolioCaseKey=(student,paper)=>JSON.stringify([student,paper.subjectId]);
