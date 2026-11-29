@@ -2,7 +2,7 @@ import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
 import {readFile} from 'node:fs/promises';
 import {portfolioCases,portfolioView,portfolioAction} from './pb1-support-portfolio.js';
-import {hqPB1Verification} from './pb1-hq-verification.js';
+import {hqPB1Verification,pb1ConferenceOverview} from './pb1-hq-verification.js';
 import {parseRetestCSV,retestUpdates,RETEST_STEPS} from '../cbse-task-retest-model.js';
 import {checkTaskSlipDrive,uploadTaskSignedSlip} from './task-signed-slip-drive.js';
 import {afternoonLeaveExemption} from '../cbse-roll-call-leave.js';
@@ -371,7 +371,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const [{draft,faculty,mission},access]=await Promise.all([context(),read('cbse/staffAccess')]);
    const {cases,directory}=supportPortfolioData(draft,faculty,mission,actor);
    const assigned=new Set(cases.flatMap(entry=>[...entry.classTeacherKeys,...entry.paper.teachers.map(({key})=>key)]));
-   return {published,teachers:evaluatorDirectory(directory,access||{},id=>teacherIdentityIds(id,faculty,mission),assigned)};
+   return {published,overview:pb1ConferenceOverview(),teachers:evaluatorDirectory(directory,access||{},id=>teacherIdentityIds(id,faculty,mission),assigned)};
   }
   if(input.operation==='portfolio-advisory-save'){
    if(!actor.uid)throw new AccessError('Principal access required.',403);
@@ -400,7 +400,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const {cases,ids,directory}=supportPortfolioData(draft,faculty,mission,actor);
    const byCase=source=>Object.fromEntries(cases.flatMap(({key,row})=>[key,JSON.stringify(['issues',row.key])]).map(key=>[key,source?.[createHash('sha256').update(key).digest('hex')]]));
    return {...portfolioView(cases,mission,byCase(actions),ids,draft,directory,byCase(advisories)),published,
-    ...(actor.uid&&mission.samagamPB1?.importedAt?{samagamImportedAt:mission.samagamPB1.importedAt}:{})};
+    ...(actor.uid?{overview:pb1ConferenceOverview(),samagamImportedAt:mission.samagamPB1?.importedAt||null}:{})};
   }
   if(typeof input.caseKey!=='string'||input.caseKey.length>700||
      typeof input.entryId!=='string'||!/^[a-f0-9-]{36}$/.test(input.entryId))throw new AccessError('Choose a portfolio case.',400);

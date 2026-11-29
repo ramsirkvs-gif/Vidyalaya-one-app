@@ -36,6 +36,20 @@ const groups=[
 
 const consolidated={"X": {"roster": 99, "appeared": 97, "absent": 2, "passed": 79, "failed": 18, "passRate": 0.8144329896907216, "bands": [18, 33, 20, 8, 0]}, "XII": {"roster": 141, "appeared": 138, "absent": 3, "passed": 115, "failed": 23, "passRate": 0.8333333333333334, "bands": [31, 60, 20, 4, 0]}};
 
+export function pb1ConferenceOverview(){
+ return {
+  updated:HQ_PB1_SNAPSHOT_TIME,
+  classes:Object.entries(consolidated).map(([classId,counts])=>({classId,...counts})),
+  streams:[
+   {name:'Science',roster:53,appeared:52,absent:1,passed:40,failed:12},
+   {name:'Commerce',roster:26,appeared:26,absent:0,passed:20,failed:6},
+   {name:'Humanities',roster:62,appeared:60,absent:2,passed:55,failed:5}
+  ],
+  subjects:groups.map(({classId,stream,subject,total:[roster,appeared,absent,passed,failed]})=>
+   ({classId,stream,subject,roster,appeared,absent,passed,failed}))
+ };
+}
+
 export function hqPB1Verification(scopes){
  if(!scopes)return {updated:HQ_PB1_SNAPSHOT_TIME,groups,consolidated};
  const assigned=new Set(scopes.map(paper=>JSON.stringify([paper.classId+paper.section,paper.paperName])));

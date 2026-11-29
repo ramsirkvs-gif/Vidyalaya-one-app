@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {portfolioCases} from '../_server/pb1-support-portfolio.js';
+import {pb1ConferenceOverview} from '../_server/pb1-hq-verification.js';
 import {PB1_SAMAGAM_SOURCE} from '../cbse-academic-exam-kind.js';
 
 test('Task 5 includes failed results from final Samagam papers in the HQ return',()=>{
@@ -8,4 +9,18 @@ test('Task 5 includes failed results from final Samagam papers in the HQ return'
  const result={scope:0,key:'X:a:one',current:{importSource:PB1_SAMAGAM_SOURCE,percentage:30,failed:true}};
  const report={scopes:[paper],rows:[result,{...result,current:{...result.current,failed:false}}]};
  assert.deepEqual(portfolioCases(report).map(entry=>entry.row),[result]);
+});
+
+test('conference stream totals reconcile with Class XII and the overview contains aggregate figures only',()=>{
+ const {classes,streams,subjects}=pb1ConferenceOverview();
+ assert.deepEqual(classes.map(({classId,appeared,passed})=>[classId,appeared,passed]),[['X',97,79],['XII',138,115]]);
+ for(const key of ['roster','appeared','absent','passed','failed']){
+  assert.equal(streams.reduce((sum,row)=>sum+row[key],0),classes[1][key]);
+ }
+ assert.ok(subjects.length>0);
+ for(const row of [...classes,...streams,...subjects]){
+  assert.equal(row.appeared+row.absent,row.roster);
+  assert.equal(row.passed+row.failed,row.appeared);
+  assert.equal(row.students,undefined);
+ }
 });

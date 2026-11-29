@@ -1654,6 +1654,33 @@ function portfolioPortrait(name,photo){
  return avatar;
 }
 
+function task5Overview(overview){
+ const section=el('section',undefined,'task-card');
+ section.append(el('h3','PB-1 performance overview'),el('p','Final Samagam results · '+overview.updated));
+ function results(parent,heading,rows,label){
+  const wrap=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals');
+  const headers=table.createTHead().insertRow(),body=table.createTBody();
+  for(const text of [heading,'Enrolled','Appeared','Absent','Passed','Failed','Pass %'])headers.append(el('th',text));
+  for(const row of rows){
+   const tr=body.insertRow();
+   const name=el('th',label(row));name.scope='row';tr.append(name);
+   const rate=row.appeared?(row.passed/row.appeared*100).toFixed(2)+'%':'—';
+   for(const value of [row.roster,row.appeared,row.absent,row.passed,row.failed,rate])tr.insertCell().textContent=value;
+  }
+  wrap.append(table);parent.append(wrap);
+ }
+ results(section,'Overall',overview.classes,row=>'Class '+row.classId);
+ results(section,'Class XII stream',overview.streams,row=>row.name);
+ section.append(el('p','Overall and stream results use the five main written subjects, excluding AI. Pass percentage is based on students who appeared in all five.'));
+ for(const [classId,stream] of [['X',''],...overview.streams.map(({name})=>['XII',name])]){
+  const breakdown=el('details');
+  breakdown.append(el('summary','Subject results · Class '+classId+(stream?' '+stream:'')));
+  results(breakdown,'Subject',overview.subjects.filter(row=>row.classId===classId&&row.stream===stream),row=>row.subject);
+  section.append(breakdown);
+ }
+ return section;
+}
+
 async function openSupportPortfolio(teacherMode=false){
  const asPrincipal=principal&&!teacherMode;
  const back=()=>{if(discard())return principal?drawPrincipal():drawStaff();};
@@ -1665,7 +1692,8 @@ async function openSupportPortfolio(teacherMode=false){
  const content=el('div');
  function render(data,staffId='',view={}){
   content.replaceChildren();
-  content.append(el('p','HQ report reference · '+data.updated));
+  if(asPrincipal)content.append(el('h3','Teacher and class portfolios'));
+  content.append(el('p','Recorded efforts, action taken and action plans · HQ report reference '+data.updated));
   if(!data.students.length){content.append(el('p','No reported PB-1 fail cases are available for this view.'));return;}
   const classOf=student=>student.classId||(/^XII/.test(student.section)?'XII':'X');
   const subjectLabel=(student,item)=>classOf(student)==='X'&&/^(?:maths|mathematics)\s+(?:basic|standard)$/i.test(item.subject.trim())?'Maths':item.subject;
@@ -1684,8 +1712,11 @@ async function openSupportPortfolio(teacherMode=false){
    classPicker.append(choose);
    return [classId,choose];
   }));
-  const filters=el('div',undefined,'pb1-filters'),subjects=field(filters,'Subject','portfolio-subject','select'),
-   sections=field(filters,'Section','portfolio-section','select');
+  const filters=el('div',undefined,'pb1-filters'),teacher=field(filters,'Subject teacher','portfolio-filter-teacher','select'),
+   subjects=field(filters,'Subject','portfolio-subject','select'),sections=field(filters,'Section','portfolio-section','select');
+  options(teacher,[['','All subject teachers'],...Object.entries(data.teachers).sort(([,a],[,b])=>a.name.localeCompare(b.name)).map(([key,person])=>[key,person.name])],view.teacher||'');
+  const matchesTeacher=item=>!teacher.value||item.teacherKeys?.includes(teacher.value);
+  const matchesSubject=(student,item)=>matchesTeacher(item)&&(!subjects.value||subjectLabel(student,item)===subjects.value);
   const list=el('ul',undefined,'portfolio-student-list'),count=el('p',undefined,'portfolio-student-count'),detail=el('div');
   detail.tabIndex=-1;
   content.append(classPicker,filters,count,list,detail);
@@ -1716,7 +1747,7 @@ async function openSupportPortfolio(teacherMode=false){
       run(async()=>{
        const saved=await request({action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-save',staffId,pin:secret,
         kind:'issues',caseKey:student.issueKey,entryId,issues:notes.value});
-       render(saved,staffId,{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value});
+       render(saved,staffId,{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value,teacher:teacher.value});
        message('Student issues saved.');
       });
      };
@@ -1732,7 +1763,7 @@ async function openSupportPortfolio(teacherMode=false){
     participation.append(el('p',[date,paper.paperId,paper.subject,paper.score+'/'+paper.maximum,paper.teacher].filter(Boolean).join(' · ')));
    }
    if(mcq.length)detail.append(participation);
-   for(const item of student.subjects.filter(item=>allSubjects||!subjects.value||subjectLabel(student,item)===subjects.value)){
+   for(const item of student.subjects.filter(item=>allSubjects||matchesSubject(student,item))){
     const section=el('section',undefined,'task-card');
     section.append(el('h4',item.subject+' · PB-1 '+item.score+'/'+item.maximum));
     const teachers=(item.teacherKeys||[]).map(key=>data.teachers?.[key]).filter(Boolean);
@@ -1793,7 +1824,7 @@ async function openSupportPortfolio(teacherMode=false){
       run(async()=>{
        const saved=await request({action:'pin-submit',operation:'task-manager',taskOperation:'portfolio-save',staffId,pin:secret,
         caseKey:item.key,entryId,taken:taken.value,plan:plan.value,progress:progress.value,review:review.value});
-       render(saved,staffId,{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value});
+       render(saved,staffId,{classId:activeClass,student:student.key,section:sections.value,subject:subjects.value,teacher:teacher.value});
        message('Portfolio update saved.');
       });
      };
@@ -1854,7 +1885,7 @@ async function openSupportPortfolio(teacherMode=false){
   }
   function filterStudents(){
    const matches=data.students.filter(student=>classOf(student)===activeClass&&(!sections.value||student.section===sections.value)&&
-    (!subjects.value||student.subjects.some(item=>subjectLabel(student,item)===subjects.value)));
+    student.subjects.some(item=>matchesSubject(student,item)));
    if(!matches.some(student=>student.key===selected))selected='';
    count.textContent=matches.length?matches.length+' '+(matches.length===1?'student':'students'):'No matching students';
    list.replaceChildren();
@@ -1872,7 +1903,7 @@ async function openSupportPortfolio(teacherMode=false){
     const avatar=portfolioPortrait(student.name,student.photo),arrow=el('span','›','portfolio-student-arrow');
     arrow.setAttribute('aria-hidden','true');
     const copy=el('span',undefined,'portfolio-student-copy');
-    copy.append(el('strong',student.name),el('small',[student.section,student.roll?'Roll '+student.roll:'',student.subjects.map(subject=>subject.subject).join(', ')].filter(Boolean).join(' · ')));
+    copy.append(el('strong',student.name),el('small',[student.section,student.roll?'Roll '+student.roll:'',student.subjects.filter(subject=>matchesSubject(student,subject)).map(subject=>subject.subject).join(', ')].filter(Boolean).join(' · ')));
     strip.append(avatar,copy,arrow);
     item.append(strip);list.append(item);
    }
@@ -1885,13 +1916,24 @@ async function openSupportPortfolio(teacherMode=false){
    const current=data.students.filter(student=>classOf(student)===activeClass);
    const order=new Map([['maths',0],['mathematics',0],['science',1],['english',2],['ai',3],['artificial intelligence',3]]);
    const rank=name=>order.get(name.trim().toLowerCase())??order.size;
-   const names=[...new Set(current.flatMap(student=>student.subjects.map(item=>subjectLabel(student,item))))];
+   const names=[...new Set(current.flatMap(student=>student.subjects.filter(matchesTeacher).map(item=>subjectLabel(student,item))))];
    names.sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
    options(subjects,[['','All subjects'],...names.map(value=>[value,value])],subject);
    options(sections,[['','All sections'],...[...new Set(current.map(student=>student.section))].sort().map(value=>[value,value])],section);
    previous={section:sections.value,subject:subjects.value};
    filterStudents();
   }
+  let previousTeacher=teacher.value;
+  teacher.onchange=()=>{
+   if(!discard()){teacher.value=previousTeacher;return;}
+   previousTeacher=teacher.value;
+   const assigned=data.students.filter(student=>student.subjects.some(matchesTeacher));
+   if(assigned.length&&!assigned.some(student=>classOf(student)===activeClass)){
+    activeClass=classOf(assigned[0]);drawClass();return;
+   }
+   const section=sections.value;
+   drawClass(assigned.some(student=>student.section===section)?section:'');
+  };
   sections.onchange=subjects.onchange=()=>{
    if(discard()){previous={section:sections.value,subject:subjects.value};filterStudents();}
    else{sections.value=previous.section;subjects.value=previous.subject;}
@@ -1927,11 +1969,12 @@ async function openSupportPortfolio(teacherMode=false){
    ?'Marks source · Samagam final · Applied '+rollTimestamp(data.samagamImportedAt)
    :'Marks source · Local PB-1 records. Final Samagam marks are awaiting import.');
   controls.append(toggle,teacherEntry);
-  card.append(source,state,controls,content);
+  card.append(source,state,controls,task5Overview(data.overview),content);
   drawPublication();render(data);return;
  }
- const {teachers,published}=await request({action:'task-read',operation:'portfolio-directory'});
+ const {teachers,published,overview}=await request({action:'task-read',operation:'portfolio-directory'});
  if(!published){card.append(el('p','Task 5 is awaiting publication.'));return;}
+ card.append(task5Overview(overview),el('h3','Teacher and class portfolios'),el('p','Sign in with your PIN to view assigned students and record efforts and action plans.'));
  const login=form(),person=field(login,'Select your name','portfolio-teacher','select'),
   pin=field(login,'Personal PIN','portfolio-pin','password');
  options(person,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])]);
