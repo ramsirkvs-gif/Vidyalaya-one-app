@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {planRollRosterProfiles} from '../cbse-roll-call-setup.js';import {emptyFaculty} from '../cbse-faculty-model.js';import {emptyMission} from '../cbse-mission-model.js';
-test('setup adds reporting profiles without inventing teaching assignments and does not duplicate inactive or aliased staff',()=>{const f=emptyFaculty(),m=emptyMission();f.classes.XII.teachers.existing={name:'PARTHA PROTIM BORAH',designation:'PGT-CS',status:'active'};f.classes.X.teachers.inactive={name:'MR. ABHISHEK SINGH',designation:'TGT-English',status:'inactive'};const r=planRollRosterProfiles(m,f,100);assert.equal(r.created.length,46);assert.equal(r.next.revision,m.revision+1);assert.deepEqual(r.next.allocations,m.allocations);assert.ok(!Object.values(r.next.staff).some(p=>/Principal|VACANT/i.test(p.name)));assert.equal(planRollRosterProfiles(r.next,f,200).created.length,0);});
+test('setup adds reporting profiles without inventing teaching assignments and does not duplicate inactive or aliased staff',()=>{const f=emptyFaculty(),m=emptyMission();f.classes.XII.teachers.existing={name:'PARTHA PROTIM BORAH',designation:'PGT-CS',status:'active'};f.classes.X.teachers.inactive={name:'MR. ABHISHEK SINGH',designation:'TGT-English',status:'inactive'};const r=planRollRosterProfiles(m,f,100);assert.equal(r.created.length,47);assert.equal(r.next.revision,m.revision+1);assert.deepEqual(r.next.allocations,m.allocations);assert.ok(!Object.values(r.next.staff).some(p=>/Principal|VACANT/i.test(p.name)));assert.equal(planRollRosterProfiles(r.next,f,200).created.length,0);});
 
 test('Principal can prepare Gocham Yagom alone and keeps her existing unique PIN',async()=>{
  const {taskFixture}=await import('./task-manager-fixture.mjs');
@@ -44,4 +44,18 @@ test('four new secondary staff can set up Roll Call with individual PINs',async(
   assert.equal(row.designation,teachers[row.name]);
   assert.match(pins[row.id].pin,/^\d{3}$/);
  }
+});
+
+test('Miti Ratan uses one shared profile for Roll Call and Staff Meetings',async()=>{
+ const {taskFixture}=await import('./task-manager-fixture.mjs');
+ const {service}=taskFixture();
+ const setup=()=>service('roll-call-setup',{rosterName:'Mr. Miti Ratan'},'principal');
+ assert.deepEqual(await setup(),{ok:true,createdStaff:1,createdPins:1});
+ assert.deepEqual(await setup(),{ok:true,createdStaff:0,createdPins:0});
+ const roll=await service('roll-call-read');
+ const meetings=await service('staff-meetings-principal',{meetingOperation:'read'},'principal');
+ const mitis=meetings.roster.filter(person=>person.name==='MR. MITI RATAN');
+ assert.equal(mitis.length,1);
+ assert.equal(roll.staff[mitis[0].id]?.designation,'AI Instructor');
+ assert.equal(mitis[0].wing,'secondary');
 });
