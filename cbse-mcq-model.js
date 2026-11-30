@@ -121,8 +121,14 @@ export function previewMCQContributions(bank,input){
  const classId=input.classId,subjectId=text(input.subjectId,100,'the subject');check(['X','XII'].includes(classId),'Choose Class X or XII.');
  const contributorId=input.contributorId||'',date=input.contributionDate||'',questionId=input.questionId||'';let uploadIds=null;if(input.historyId){const upload=mcqContributionHistory(bank,input).uploads.find(row=>row.id===input.historyId);check(upload,'This upload is not in the selected class and subject. Refresh history.');uploadIds=new Set(upload.questionIds);}
  check(!date||/^\d{4}-\d{2}-\d{2}$/.test(date),'Choose a valid contribution date.');
- const questions=Object.values(bank.questions||{}).filter(q=>!q.deleted&&classOf(q)===classId&&q.subjectId===subjectId&&(!uploadIds||uploadIds.has(q.id))&&(!input.sourceTopic||q.topic===input.sourceTopic)&&(!questionId||q.id===questionId)&&(!contributorId||q.contributorId===contributorId)&&(!date||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(q.createdAt))===date)).sort((a,b)=>a.id.localeCompare(b.id));
- const linkedSets=new Set(questions.map(q=>q.linkedSetId).filter(Boolean));const complete=Object.values(bank.questions||{}).filter(q=>!q.deleted&&(questions.some(v=>v.id===q.id)||linkedSets.has(q.linkedSetId))).sort((a,b)=>a.id.localeCompare(b.id));return {revision:bank.revision||0,questions:complete.map(safeQuestion)};
+ const dateLabel=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'});
+ const candidates=Object.values(bank.questions||{}).filter(q=>q&&!q.deleted);
+ const questions=candidates.filter(q=>classOf(q)===classId&&q.subjectId===subjectId&&(!uploadIds||uploadIds.has(q.id))&&
+  (!input.sourceTopic||q.topic===input.sourceTopic)&&(!questionId||q.id===questionId)&&(!contributorId||q.contributorId===contributorId)&&
+  (!date||Number.isFinite(q.createdAt)&&dateLabel.format(q.createdAt)===date));
+ const ids=new Set(questions.map(q=>q.id)),linkedSets=new Set(questions.map(q=>q.linkedSetId).filter(Boolean));
+ const complete=candidates.filter(q=>ids.has(q.id)||linkedSets.has(q.linkedSetId)).sort((a,b)=>a.id.localeCompare(b.id));
+ return {revision:bank.revision||0,questions:complete.map(safeQuestion)};
 }
 export function manageMCQContributions(bank,input,actor,staff,now){
  check(actor.id==='principal','Only the Principal can manage contributions.');
