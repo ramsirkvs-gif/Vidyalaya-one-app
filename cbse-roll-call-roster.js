@@ -1,5 +1,5 @@
 import {primaryStaffEntry} from './cbse-primary-roster.js';
-import {guestFacultyName,isAvinashGuestProfile} from './cbse-faculty-guest.js';
+import {guestFacultyName,isAvinashGuestProfile,isBamangMehaProfile} from './cbse-faculty-guest.js';
 import {activeRollLongLeave} from './cbse-roll-call-leave.js';
 import {facultyPortraits} from './cbse-faculty-portrait-data.js';
 export const SECONDARY_ROSTER=[
@@ -12,16 +12,16 @@ export const SECONDARY_ROSTER=[
 ];
 export const rollNameKey=v=>String(guestFacultyName(/^AVINASH$/i.test(String(v||'').trim())?'AVINASH/Bibek':v)||'').replace(/\b(MRS|MR|MS|DR|SHRI|SMT|MISS)\b\.?\s*/gi,'').toUpperCase().replace(/[^A-Z]/g,'');
 const aliases=name=>{const key=rollNameKey(name),portrait=facultyPortraits.find(p=>p.names.some(n=>rollNameKey(n)===key));return new Set([key,...(portrait?.names||[]).map(rollNameKey)]);};
-export const rollDisplayName=name=>isAvinashGuestProfile({name})?'AVINASH':guestFacultyName(name);
+export const rollDisplayName=name=>isAvinashGuestProfile({name})?'AVINASH':isBamangMehaProfile({name})?'Bamang Meha':guestFacultyName(name);
 const roster=SECONDARY_ROSTER.map(([name,designation],index)=>({name:rollDisplayName(name),designation,serial:index+1,aliases:aliases(name)}));
 export function secondaryStaffEntry(person){const key=rollNameKey(person?.name);return roster.find(r=>r.aliases.has(key));}
-const excludedRollNames=new Set(['IPIRIBA','JENLANMONYAK']);
+const excludedRollNames=new Set(['IPIRIBA','JENLANMONYAK','MITIRATAN']);
 export function rollReportingStaff(person){return !excludedRollNames.has(rollNameKey(person?.name))&& !/\bVACANT\b|\bPRINCIPAL\b|^VP\b/i.test((person?.name||'')+' '+(person?.designation||''))&&!['RAMKUMARSINGHS','RAMKUMARSINGHSIKARWAR'].includes(rollNameKey(person?.name));}
 export function compareRollStaff(a,b){const rank=p=>{const designation=p.designation||secondaryStaffEntry(p)?.designation||'';return primaryStaffEntry(p)?2:/^PGT\b/i.test(designation)?0:/^TGT\b/i.test(designation)?1:/^PRT\b/i.test(designation)?2:3;};return rank(a)-rank(b)||((primaryStaffEntry(a)?.serial??9999)-(primaryStaffEntry(b)?.serial??9999))||(secondaryStaffEntry(a)?.serial??9999)-(secondaryStaffEntry(b)?.serial??9999)||String(a.name||'').localeCompare(String(b.name||''));}
-export function rollCombinedRoster(staff){return [...rollRoster(staff,'secondary'),...rollRoster(staff,'primary'),...Object.entries(staff||{}).filter(([,p])=>!['primary','secondary'].includes(p.wing)&&rollReportingStaff(p)).map(([id,p])=>({...p,id,ids:[id]}))].sort(compareRollStaff).map((p,i)=>({...p,serial:i+1}));}
+export function rollCombinedRoster(staff){return [...rollRoster(staff,'secondary'),...rollRoster(staff,'primary'),...Object.entries(staff||{}).filter(([,p])=>!['primary','secondary'].includes(p.wing)&&!primaryStaffEntry(p)&&!isAvinashGuestProfile(p)&&rollReportingStaff(p)).map(([id,p])=>({...p,id,ids:[id]}))].sort(compareRollStaff).map((p,i)=>({...p,serial:i+1}));}
 export function rollRoster(staff,wing){
  const active=Object.entries(staff||{}).filter(([,p])=>(primaryStaffEntry(p)?'primary':isAvinashGuestProfile(p)?'secondary':p.wing)===wing&&rollReportingStaff(p));
- if(wing!=='secondary'){const groups=new Map();for(const[id,p]of active){const entry=primaryStaffEntry(p),key=entry?'primary:'+entry.serial:'id:'+id;if(groups.has(key)){groups.get(key).ids.push(id);continue;}groups.set(key,{...p,name:entry?.name||rollDisplayName(p.name),designation:entry?.designation||p.designation,id,ids:[id],order:entry?.serial||999});}return [...groups.values()].sort((a,b)=>a.order-b.order||compareRollStaff(a,b)).map((p,i)=>({...p,serial:i+1}));}
+ if(wing!=='secondary'){const groups=new Map();for(const[id,p]of active){const entry=primaryStaffEntry(p),key=entry?'primary:'+entry.serial:'id:'+id;if(groups.has(key)){groups.get(key).ids.push(id);continue;}groups.set(key,{...p,wing,name:entry?.name||rollDisplayName(p.name),designation:entry?.designation||p.designation,id,ids:[id],order:entry?.serial||999});}return [...groups.values()].sort((a,b)=>a.order-b.order||compareRollStaff(a,b)).map((p,i)=>({...p,serial:i+1}));}
  const used=new Set(),out=roster.filter(r=>rollReportingStaff(r)&&!primaryStaffEntry(r)).map(r=>{const matches=active.filter(([,p])=>r.aliases.has(rollNameKey(p.name)));for(const[id]of matches)used.add(id);return {name:r.name,designation:r.designation,serial:r.serial,wing:'secondary',id:matches[0]?.[0]||'',ids:matches.map(([id])=>id),unlinked:!matches.length};});
  for(const[id,p]of active)if(!used.has(id))out.push({...p,name:rollDisplayName(p.name),id,ids:[id],serial:out.length+1});return out.sort(compareRollStaff).map((p,i)=>({...p,serial:i+1}));
 }

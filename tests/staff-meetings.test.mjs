@@ -153,3 +153,24 @@ test('new meetings reuse the latest saved attendance and language assignments',a
  assert.deepEqual((await list(third)).writers,[]);
  assert.equal((await list(first)).writers.length,2);
 });
+
+test('active rosters list the seven shared Primary Wing staff once and use Bamang Meha',async()=>{
+ const {meetingRoster,meetingAttendanceRoster}=await import('../cbse-staff-meetings-model.js');
+ const {rollCombinedRoster,rollNameKey}=await import('../cbse-roll-call-roster.js');
+ const names=['Anil Kumar','Aarushi Batra','Suyash Patel','Preeti','Adesh Choudhry','Sonam Kumari','Panjib Sarkar'];
+ const staff=Object.fromEntries(names.flatMap((name,index)=>[
+  ['p'+index,{name,status:'active'}],
+  ['s'+index,{name:'Mr. '+name,status:'active',wing:'secondary'}]
+ ]));
+ staff.old={name:'Ms. Damiang Meha',status:'active',wing:'secondary'};
+ staff.current={name:'Ms. Bamang Meha',status:'active',wing:'secondary'};
+ staff.miti={name:'Mr. Miti Ratan',status:'active',wing:'secondary'};
+ const roster=Object.entries(staff).map(([id,p])=>({...p,id}));
+ const meeting={roster,hasAttendanceSelection:true,expectedAttendees:names.map((_,i)=>'s'+i).concat('current','miti')};
+ for(const rows of [meetingRoster(staff),rollCombinedRoster(staff),meetingAttendanceRoster(meeting)]){
+  for(const name of names)assert.equal(rows.filter(row=>rollNameKey(row.name)===rollNameKey(name)).length,1);
+  assert.deepEqual(rows.filter(row=>rollNameKey(row.name)==='BAMANGMEHA').map(row=>row.name),['Bamang Meha']);
+  assert.ok(!rows.some(row=>rollNameKey(row.name)==='MITIRATAN'));
+ }
+ assert.ok(meetingAttendanceRoster(meeting).some(row=>row.id==='s0'&&row.wing==='primary'));
+});

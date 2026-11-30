@@ -33,7 +33,7 @@ function sortMeetingRoster(roster){
 export function meetingRoster(staff){
  const covered=new Set(),roster=[{id:'principal',name:'Principal',designation:''}];
  for(const [id,person] of Object.entries(staff)){
-  if(['JENLANMONYAK','DAMIANGMEHA'].includes(rollNameKey(person.name))||person.status!=='active'||covered.has(id)||!person.name?.trim()||(/\bvacant\b/i.test(person.name+' '+(person.designation||''))||/^principal$/i.test(person.designation?.trim()||'')))continue;
+  if(['JENLANMONYAK','MITIRATAN'].includes(rollNameKey(person.name))||person.status!=='active'||covered.has(id)||!person.name?.trim()||(/\bvacant\b/i.test(person.name+' '+(person.designation||''))||/^principal$/i.test(person.designation?.trim()||'')))continue;
   for(const linked of rollStaffIdentityIds(staff,id))covered.add(linked);
   roster.push({id,name:rollDisplayName(person.name),designation:person.designation||'',wing:meetingWing(person)});
  }
@@ -43,9 +43,24 @@ export function meetingRoster(staff){
 export function meetingWriters(meeting){
  return (meeting.writers||(meeting.writerId?[{id:meeting.writerId,name:meeting.writerName}]:[])).map(writer=>({...writer,language:writer.language||meeting.language||meeting.draft?.language||'en'}));
 }
+function meetingListEntries(meeting){
+ const roster=meeting.roster||[];
+ if(meeting.publishedReport||meeting.publishedReport===undefined&&meeting.savedAt)return roster;
+ const entries=new Map(),expected=new Set(meeting.expectedAttendees||[]);
+ const priority=person=>Number(expected.has(person.id))*2+Number(Object.hasOwn(meeting.attendance||{},person.id));
+ for(const person of roster){
+  const key=rollNameKey(person.name),primary=primaryStaffEntry(person);
+  if(key==='MITIRATAN')continue;
+  const identity=primary?'primary:'+primary.serial:key==='BAMANGMEHA'?key:person.id;
+  const existing=entries.get(identity);
+  if(!existing||priority(person)>priority(existing))
+   entries.set(identity,{...person,name:rollDisplayName(person.name),...(primary?{wing:'primary'}:{})});
+ }
+ return [...entries.values()];
+}
 export function meetingAttendanceRoster(meeting,staff={},includeUnselected=false){
  const wing=meeting.attendanceWing||'both';
- const roster=meeting.roster.map(person=>({...person,wing:meetingWing({...person,wing:person.wing||staff[person.id]?.wing})}));
+ const roster=meetingListEntries(meeting).map(person=>({...person,wing:meetingWing({...person,wing:person.wing||staff[person.id]?.wing})}));
  return sortMeetingRoster(roster.filter(person=>(wing==='both'||person.id==='principal'||person.wing===wing)
   &&(includeUnselected||!meeting.hasAttendanceSelection||meeting.expectedAttendees?.includes(person.id))));
 }
@@ -210,6 +225,6 @@ export function staffMeetingList(store,{principal=false}={}){
    &&roster.length>0
    &&roster.every(({id})=>['present','absent'].includes(meeting.attendance?.[id]));
   const agenda=meeting.meetingAgenda||meeting.publishedReport?.versions?.[0]?.agenda||(published?meeting.agenda:undefined);
-  return {id,createdAt,scheduledAt:meeting.scheduledAt||createdAt,writers,published,completed,signedMinutesRevision:meeting.signedMinutesRevision||0,submittedLanguages:versions,returnedLanguages,attendanceWing:meeting.attendanceWing||'both',attendanceTakers:meeting.attendanceTakers||[],...(principal?{revision,minuteRevisions,roster:meeting.roster,expectedAttendees:meeting.hasAttendanceSelection?meeting.expectedAttendees||[]:null,attendanceTakersConfigured:!!meeting.attendanceTakersConfigured}:{}),...(agenda?{agenda}:{})};
+  return {id,createdAt,scheduledAt:meeting.scheduledAt||createdAt,writers,published,completed,signedMinutesRevision:meeting.signedMinutesRevision||0,submittedLanguages:versions,returnedLanguages,attendanceWing:meeting.attendanceWing||'both',attendanceTakers:meeting.attendanceTakers||[],...(principal?{revision,minuteRevisions,roster:meetingListEntries(meeting),expectedAttendees:meeting.hasAttendanceSelection?meeting.expectedAttendees||[]:null,attendanceTakersConfigured:!!meeting.attendanceTakersConfigured}:{}),...(agenda?{agenda}:{})};
  });
 }

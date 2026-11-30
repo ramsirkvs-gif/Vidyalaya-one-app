@@ -1,4 +1,3 @@
-import {rollNameKey} from './cbse-roll-call-roster.js';
 import {renderRollObjectionForm} from './cbse-roll-objection-form.js';
 import {objectionRoster} from './cbse-roll-objection-targets.js';
 import {attendanceWings,attendanceRoles,minuteLanguages,meetingWriters} from './cbse-staff-meetings-model.js';
@@ -397,14 +396,6 @@ async function drawPrincipal(){
  await request({action:'remember-view'},true);
  adminMode=true;
  content.replaceChildren(el('h2','Manage staff meetings'));
- if(!roster.some(person=>rollNameKey(person.name)==='MITIRATAN')){
-  content.append(button('Set up Mr. Miti Ratan for Staff Meetings and Roll Call',async()=>{
-   await request({action:'roll-call-setup',rosterName:'Mr. Miti Ratan'},true);
-   await drawPrincipal();
-   message('Mr. Miti Ratan is available for Staff Meetings and Roll Call.');
-  }));
- }
-
  const meetingId=crypto.randomUUID().replaceAll('-','');
  const create=trackedForm('Create meeting'),date=field(create,'Meeting date'),time=field(create,'Meeting time (IST)'),agenda=field(create,'Meeting agenda','textarea');
  date.type='date';time.type='time';date.required=time.required=agenda.required=true;agenda.maxLength=500;agenda.rows=3;
