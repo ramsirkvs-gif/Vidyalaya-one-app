@@ -1130,7 +1130,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(action==='mcq-read'&&input.operation==='prepared-political-science'){
    if(!token)throw new AccessError('Principal access required.',403);
    await principal(token);
-   const filename='Class-X-Political-Science-MCQs-Mr-Nitesh-Raj.csv';
+   const filename='Class-X-Political-Science-MCQs-Nitish-Raj-Sharma.csv';
    const csv=await readFile(new URL('../private-templates/'+filename,import.meta.url),'utf8');
    return {filename,csv};
   }

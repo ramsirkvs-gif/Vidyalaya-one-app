@@ -41,14 +41,14 @@ export function renderMCQCSV(parent,ctx,ui){
  if(ctx.classId==='X'&&ctx.principal){
   const prepared=()=>ctx.read({operation:'prepared-political-science'});
   const showError=e=>{error.textContent=e.message;error.hidden=false;};
-  controls.append(button('Download Nitesh Raj’s Political Science CSV',async()=>{
+  controls.append(button('Download Nitish Raj Sharma’s Political Science CSV',async()=>{
    try{
     const {csv,filename}=await prepared();
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
     const link=el('a');link.href=url;link.download=filename;link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
    }catch(e){showError(e);}
-  }),button('Load Nitesh Raj’s 50 Political Science MCQs',async()=>{
+  }),button('Load Nitish Raj Sharma’s 50 Political Science MCQs',async()=>{
    if(working)return;
    error.hidden=true;
    try{
@@ -56,8 +56,8 @@ export function renderMCQCSV(parent,ctx,ui){
     if(!socialScience)throw Error('Class X Social Science is unavailable.');
     kind.value='normal';kind.onchange();
     subject.value=socialScience.value;subject.onchange();
-    const contributor=[...who.name.options].find(option=>/\bnitesh\s+raj\b/i.test(option.textContent));
-    if(!contributor)throw Error('Mr. Nitesh Raj is unavailable in the Class X Social Science contributor list.');
+    const contributor=[...who.name.options].find(option=>/\bniti(?:sh|esh)\s+raj\s+sharma\b/i.test(option.textContent));
+    if(!contributor)throw Error('Nitish Raj Sharma is unavailable in the Class X Social Science contributor list.');
     who.name.value=contributor.value;who.name.onchange();
     await loadCSV(async()=>(await prepared()).csv);
    }catch(e){showError(e);}
