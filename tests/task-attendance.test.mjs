@@ -131,3 +131,25 @@ test('Task 6 derives November-only attendance from matched cumulative counts',as
  assert.deepEqual(state.novemberOnly.X,{attended:16,working:20});
  assert.throws(()=>attendanceTaskImport('Class,Section,Name,October,November,November Attended,November Working Days\nX,A,Student 10,60,63.33,21,20',{},75,people),/valid November-only/);
 });
+
+test('Task 6 backfills matching November counts and restricts signature changes to Principal',async()=>{
+ const f=taskFixture(),{draft}=f.data.cbse;
+ draft.classes.X.sections.a.students.one={name:'Sample Student',roll:'10101'};
+ await f.admin({operation:'attendance6-import',csv:'Class,Section,Roll,October,November\nX,A,10101,66.67,65.49',threshold:75});
+ const header='Class,Section,Roll,October,November,November Attended,November Working Days\n';
+ const counts={operation:'attendance6-november-counts',csv:header+'X,A,10101,66.67,65.49,13,22'};
+ await assert.rejects(f.admin({...counts,csv:header+'X,A,10101,66,65.49,13,22'}),/No exact November counts/);
+ await f.admin(counts);
+ const notice={operation:'attendance6-notice-signature',studentKey:'X:a:one'};
+ const signature='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6FcAAAAASUVORK5CYII=';
+ await assert.rejects(f.service('task-principal',{operation:'attendance6-signature-save',signature},'outsider'),/Principal access/);
+ await assert.rejects(f.admin({operation:'attendance6-signature-save',signature:'data:image/png;base64,AAAA'}),/valid PNG or JPEG/);
+ await f.admin({operation:'attendance6-signature-save',signature});
+ assert.equal((await f.admin(notice)).signature,signature);
+ await assert.rejects(f.service('task-read',notice),error=>error.curtainRequired===true);
+ const state=await f.admin({operation:'attendance6-read'});
+ assert.equal(state.signatureConfigured,true);
+ assert.deepEqual(state.rows[0].months,[66.67,65.49]);
+ assert.deepEqual(state.rows[0].novemberOnly,{attended:13,working:22});
+ assert.ok(!JSON.stringify(state).includes(signature));
+});

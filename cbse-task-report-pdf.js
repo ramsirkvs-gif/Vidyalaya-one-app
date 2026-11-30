@@ -314,7 +314,7 @@ export async function createAttendanceAdvisoryPDF({classSection,classTeachers,co
  return {name:'Task-6-Low-Attendance-Advisory-'+classSection+'.pdf',blob:doc.output('blob')};
 }
 
-export async function createParentAttendanceNoticePDF(student){
+export async function createParentAttendanceNoticePDF(student,signature){
  const PDF=await pdfLibrary(),doc=new PDF({unit:'mm',format:'a4'});
  const margin=16,right=doc.internal.pageSize.getWidth()-margin;
  const canvas=await drawSchoolLetterhead(doc,'Parent Notice on Attendance',margin);
@@ -340,8 +340,12 @@ export async function createParentAttendanceNoticePDF(student){
  if(student.months.includes(null))write('A dash means your child was not listed in that month’s low-attendance report.',{size:9});
  write('Under the CBSE attendance norms followed by KVS, students in Classes X and XII are required to maintain at least 75% cumulative attendance to be eligible for the Board examinations. If attendance remains below 75%, your child may be ineligible to appear for the applicable Board examination, subject to CBSE rules. Please help your child attend school regularly and inform the Class Teacher promptly about any unavoidable absence.',{align:'justify',gap:3});
  write('If illness or any other difficulty is affecting attendance, please contact the Class Teacher so we can understand the circumstances and agree on practical steps together. Thank you for your support.',{align:'justify',gap:3});
- ensure(49);
- space(8);
+ ensure(55);
+ space(13);
+ if(signature){
+  const image=doc.getImageProperties(signature),scale=Math.min(42/image.width,12/image.height);
+  doc.addImage(signature,image.fileType,right-image.width*scale,position()-image.height*scale-1,image.width*scale,image.height*scale);
+ }
  doc.setDrawColor('#87999b').line(margin,position(),margin+57,position()).line(right-52,position(),right,position());
  space(5);
  const y=position();

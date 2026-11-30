@@ -415,6 +415,26 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
  async function attendanceTask(input,actor={}){
   const operation=input.taskOperation||input.operation;
   const state=await read('cbse/taskAttendance')||{},folder=attendanceEvidenceFolder(state);
+  const signaturePath='cbse/taskAttendanceSignature';
+  if(operation==='attendance6-signature-save'){
+   if(!actor.uid)throw new AccessError('Principal access required.',403);
+   const signature=input.signature;
+   if(typeof signature!=='string'||signature.length>450000||
+      !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(signature))
+    throw new AccessError('Choose a PNG or JPEG signature image up to 330 KB.',400);
+   const [header,encoded]=signature.split(','),bytes=Buffer.from(encoded,'base64');
+   const valid=header.includes('/png')?bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a':bytes.subarray(0,3).toString('hex')==='ffd8ff';
+   if(!valid||bytes.length>330000||bytes.toString('base64')!==encoded)
+    throw new AccessError('Choose a valid PNG or JPEG signature image up to 330 KB.',400);
+   await db.ref(signaturePath).set(signature);
+   return {ok:true};
+  }
+  if(operation==='attendance6-notice-signature'){
+   if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 viewing access required.',403);
+   if(typeof input.studentKey!=='string'||!Object.hasOwn(state.targets||{},input.studentKey))
+    throw new AccessError('Choose a Task 6 student.',404);
+   return {signature:await read(signaturePath)||null};
+  }
   if(operation==='attendance6-evidence'){
    if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 viewing access required.',403);
    const {studentKey,entryId,index}=input;
@@ -442,6 +462,25 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   const {directory:staff,bySection}=attendanceAssignments(faculty,mission,draft,overrides);
   const assigned=(person,sections=bySection)=>[...(sections.get(person.classId+' '+person.section)?.ids||[])];
   const canEdit=(person,sections=bySection)=>assigned(person,sections).includes(actor.id);
+  if(actor.uid&&operation==='attendance6-november-counts'){
+   let incoming;
+   try{incoming=attendanceTaskImport(input.csv,draft,state.threshold||75,people);}
+   catch(error){throw new AccessError(error.message,400);}
+   const saved=await mcqTransaction(db,'cbse/taskAttendance',current=>{
+    if(!current?.imported)return;
+    const novemberOnly={...current.novemberOnly};
+    let matched=0;
+    for(const [key,counts] of Object.entries(incoming.novemberOnly)){
+     const recorded=current.cumulative?.[key]||current.targets?.[key];
+     if(recorded?.[0]!==incoming.cumulative[key][0]||recorded?.[1]!==incoming.cumulative[key][1])continue;
+     novemberOnly[key]=counts;
+     matched++;
+    }
+    if(matched)return {...current,novemberOnly};
+   },{restTransaction});
+   if(!saved.committed)throw new AccessError('No exact November counts matched the saved cumulative figures.',409);
+   return {ok:true};
+  }
   if(actor.uid&&['attendance6-import','attendance6-folder','attendance6-publish','attendance6-unpublish'].includes(operation)){
    let change;
    try{
@@ -511,7 +550,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      ({entryId,actionTaken,comment,teacher,at,evidence:(Array.isArray(evidence)?evidence:evidence?[evidence]:[]).map(({name})=>({name}))})):updates}];
   }).sort((a,b)=>Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null))||a.name.localeCompare(b.name));
   return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,
-   ...(actor.staffView?{evidenceEnabled:!!folder}:{folder})};
+   ...(actor.staffView?{evidenceEnabled:!!folder}:{folder,...(actor.uid?{signatureConfigured:!!await read(signaturePath)}:{})})};
  }
  async function supportPortfolio(input,actor){
   const publicationPath='cbse/taskPB1PortfolioPublished';
@@ -904,7 +943,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    }
    if((admin&&String(input.operation||'').startsWith('attendance6-'))||(!admin&&input.operation==='attendance6-directory'))
     return attendanceTask(input,adminIdentity||{});
-   if(!admin&&['portfolio-staff-read','attendance6-staff-read','attendance6-photos','attendance6-evidence'].includes(input.operation)){
+   if(!admin&&['portfolio-staff-read','attendance6-staff-read','attendance6-photos','attendance6-evidence','attendance6-notice-signature'].includes(input.operation)){
     const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
     if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}
     return input.operation==='portfolio-staff-read'?supportPortfolio({},{staffView:true}):

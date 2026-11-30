@@ -206,7 +206,9 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     });
     record.append(strip,graph,el('p','November only (1–29 Nov) · '+novemberAttendanceText(student.novemberOnly)),button('View / download parent notice PDF',async()=>{
      const {createParentAttendanceNoticePDF}=await import('./cbse-task-report-pdf.js');
-     showDocument(await createParentAttendanceNoticePDF(student));
+     const read=()=>send('attendance6-notice-signature',{studentKey:student.key});
+     const notice=principal?await read():await withStaffViewing(read,'Open Task 6 parent notice','View notice');
+     if(notice)showDocument(await createParentAttendanceNoticePDF(student,notice.signature));
     }));
     if(student.updates.length)record.append(el('h4','Recorded actions and comments'));
     for(const update of student.updates){
@@ -273,6 +275,12 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
    await send(operation,values);settings.dataset.portalDirty='false';await openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait});
   }
   settings.append(el('p','Select all eight original KVS reports and choose Import KVS PDFs. For a CSV, use Class, Section, Roll or Name, October and November. Optional CSV columns: November Attended and November Working Days. Include all students with both cumulative percentages to calculate Mission 100 credit for attendance above 75% in both months.'));
+  settings.append(button('Add November-only counts from KVS PDFs',async()=>{
+   const {readLowAttendanceReports}=await import('./cbse-task-attendance-pdf.js');
+   const csv=await readLowAttendanceReports(pdfs.files);
+   await update('attendance6-november-counts',{csv});
+   message('November-only counts saved for matching attendance cases.');
+  }));
   settings.append(button('Import KVS PDFs',async()=>{
    const {readLowAttendanceReports}=await import('./cbse-task-attendance-pdf.js');
    const csv=await readLowAttendanceReports(pdfs.files);
@@ -284,7 +292,24 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
    await update('attendance6-import',{csv:await file.files[0].text(),threshold:Number(threshold.value)});
   }),button('Save Drive folder',()=>update('attendance6-folder',{folder:drive.value})),
   button(state.published?'Stop publishing Task 6':'Publish Task 6',()=>update(state.published?'attendance6-unpublish':'attendance6-publish')));
-  card.append(el('p',state.published?'Published for assigned CTs and Co-CTs':'Draft · awaiting publication'),settings,content);
+  const signature=form(),signatureFile=field(signature,'Principal signature for parent notices','attendance6-signature','file');
+  signatureFile.accept='image/png,image/jpeg';
+  const signatureSaved='Signature saved for parent notices. Upload a new image to replace it.';
+  const signatureStatus=el('p',state.signatureConfigured?signatureSaved:'Upload a PNG or JPEG signature image up to 330 KB.');
+  signature.append(signatureStatus);
+  signature.append(button('Save Principal signature',async()=>{
+   const image=signatureFile.files[0];
+   if(!image||image.size>330000)throw Error('Choose a PNG or JPEG signature image up to 330 KB.');
+   const bytes=new Uint8Array(await image.arrayBuffer());
+   const mime=bytes[0]===255&&bytes[1]===216?'image/jpeg':'image/png';
+   const encoded=await evidenceFile(image);
+   await send('attendance6-signature-save',{signature:'data:'+mime+';base64,'+encoded.encoded});
+   signatureFile.value='';
+   signature.dataset.portalDirty='false';
+   signatureStatus.textContent=signatureSaved;
+   message('Principal signature saved for parent notices.');
+  }));
+  card.append(el('p',state.published?'Published for assigned CTs and Co-CTs':'Draft · awaiting publication'),settings,signature,content);
   draw(state);return;
  }
  const {published}=await send('attendance6-directory');
