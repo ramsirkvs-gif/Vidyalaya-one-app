@@ -56,6 +56,7 @@ import {publishMCQReport} from '../cbse-mcq-evaluation-reports.js';
 import {readMCQAnswerKey} from '../cbse-mcq-answer-key.js';
 import {previewResetAllMCQ,resetAllMCQ,previewClearMCQBanks,clearMCQBanks} from '../cbse-mcq-reset.js';
 import {applyTeamNews,readTeamNews} from '../cbse-team-news-model.js';
+import {parseMCQCSV,mcqCSVRowKey} from '../cbse-mcq-csv.js';
 import {mcqContributionHistory,previewMCQContributions,manageMCQContributions,contributeMCQ,importMCQCSV,changeMCQQuestion,deleteMCQPaper,createMCQPaper,evaluateMCQ,publicMCQBank,mcqContributors} from '../cbse-mcq-model.js';
 import {planStudentContactUpdate} from '../cbse-contact-audit.js';
 import {planFacultySave} from '../cbse-faculty-editor-model.js';
@@ -1228,6 +1229,47 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(action==='remember-view'){await principal(token);return sharedView('view-grant');}
   let pinIdentity,mcqPrincipal,officeRollActor;
+  if(action==='mcq-principal'&&input.operation==='mcq-reassign-prepared-political-science'){
+   await principal(token);
+   const {draft,faculty,mission}=await context(),classId='X',subjectId=input.subjectId;
+   const subjectName=Object.values(draft?.classes?.X?.sections||{}).find(section=>Object.hasOwn(section.subjects||{},subjectId))?.subjects[subjectId]?.name||'';
+   if(subjectName.toLowerCase().replace(/[^a-z]/g,'')!=='socialscience')
+    throw new AccessError('Open Class X Social Science to correct this contribution.',400);
+   const csv=await readFile(new URL('../private-templates/Class-X-Political-Science-MCQs-Nitish-Raj-Sharma.csv',import.meta.url),'utf8');
+   const signature=rows=>JSON.stringify(rows.map(row=>JSON.stringify([mcqCSVRowKey(row),row.answer])).sort());
+   const expected=signature(parseMCQCSV(csv,{classId,subjectId,subjectName,allowUnverifiedTopics:true}));
+   const match=bank=>mcqContributionHistory(bank,{classId,subjectId}).uploads.filter(upload=>
+    upload.id.startsWith('request:')&&upload.activeCount===50&&upload.totalCount===50&&
+    upload.contributorNames.length===1&&upload.contributorNames[0]==='Principal'&&
+    upload.questionIds.every(id=>bank.questions[id]?.contributorId==='principal')&&
+    signature(upload.questionIds.map(id=>bank.questions[id]))===expected);
+   const path='cbse/mcq',existing=await read(path);
+   if(!existing||!match(existing).length)return {ok:true,changedCount:0};
+   const staff=staffIndex(faculty,mission);
+   const contributors=mcqContributors(faculty,mission,classId,subjectId,subjectName)
+    .filter(person=>/\bnit(?:i|e)sh\s+raj\s+sharma\b/i.test(person.name));
+   if(contributors.length!==1)throw new AccessError('Could not identify a unique Nitish Raj Sharma contributor profile.',409);
+   const creditContributorId=contributors[0].id,requestId='prepared_credit_'+randomUUID().replaceAll('-','');
+   let changedCount=0,reason='';
+   const result=await mcqTransaction(db,path,current=>{
+    changedCount=0;reason='';
+    if(!current)return;
+    const matches=match(current);
+    if(!matches.length)return current;
+    if(matches.length!==1){reason='More than one upload matches this CSV. Review Contribution history.';return;}
+    const selection={classId,subjectId,historyId:matches[0].id,contributorId:'principal'};
+    try{
+     const preview=previewMCQContributions(current,selection);
+     const updated=manageMCQContributions(current,{...selection,creditContributorId,requestId,
+      operation:'mcq-contribution-credit',expectedRevision:preview.revision,questionIds:preview.questions.map(row=>row.id)},
+      {id:'principal',name:'Principal'},staff,now());
+     changedCount=updated.changedCount;
+     return updated.next;
+    }catch(error){reason=error.message;return;}
+   },{restTransaction});
+   if(!result.committed)throw new AccessError(reason||'The contributor correction could not be confirmed. Reopen the question bank.',409);
+   return {ok:true,changedCount};
+  }
   if(action==='mcq-principal'){mcqPrincipal=await principal(token);action=String(input.operation||'');if(!['mcq-reset-all-preview','mcq-reset-all','mcq-clear-banks-preview','mcq-clear-banks','mcq-contribution-history','mcq-manage-preview','mcq-contribution-topic','mcq-contribution-credit','mcq-contribution-delete','mcq-contribute','mcq-import-csv','mcq-question-edit','mcq-question-delete','mcq-paper-delete','mcq-paper','mcq-evaluate','mcq-answer-key','mcq-report-publish'].includes(action))throw new AccessError('Unknown Principal MCQ operation.',400);}
   if(action==='pin-submit'){
    if(['staff-meetings','podcast-list','podcast-ack','exam-attendance-save'].includes(input.operation)){const access=await sharedView('view-version',{},session.viewerToken||'');if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}}
