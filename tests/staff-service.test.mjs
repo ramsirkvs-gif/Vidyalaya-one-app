@@ -736,15 +736,21 @@ test('public remedial strips expose aggregate counts and only explicitly shared 
  await assert.rejects(photo(),/unavailable/);
 });
 
-test('closed Task 2 stays hidden from staff even with a saved publication',async()=>{
+test('Principal can publish Task 2 and staff access follows publication',async()=>{
  const f=fixture();
- f.data.cbse.taskMonitoring={revision:1,published:{updatedAt:1000,rows:[]},progress:{}};
- const published=structuredClone(f.data.cbse.taskMonitoring.published);
+ const login=await f.service('view-login',{password:'synthetic-curtain'});
+ const viewer={viewerToken:login.viewerToken},open=()=>f.service('task-read',{operation:'monitoring-read'},'','test',viewer);
  assert.equal((await f.service('task-read')).monitoringPublishedAt,undefined);
- await assert.rejects(f.service('task-read',{operation:'monitoring-read'}),/closed to staff/);
- await assert.rejects(f.service('pin-submit',{operation:'task-manager',taskOperation:'monitoring-update'}),/closed to staff/);
- await assert.rejects(f.service('task-principal',{operation:'monitoring-publish'},'principal'),/closed to staff/);
- assert.deepEqual(f.data.cbse.taskMonitoring.published,published);
+ await assert.rejects(open(),/no longer published/);
+ const publish={operation:'monitoring-publish',expectedRevision:0};
+ await assert.rejects(f.service('task-principal',publish,'outsider'));
+ const {monitoring}=await f.service('task-principal',publish,'principal');
+ assert.equal((await f.service('task-read')).monitoringPublishedAt,monitoring.published.updatedAt);
+ await assert.rejects(f.service('task-read',{operation:'monitoring-read'}),error=>error.curtainRequired===true);
+ assert.equal((await open()).monitoring.revision,monitoring.published.revision);
+ await f.service('task-principal',{operation:'monitoring-unpublish',expectedRevision:monitoring.revision},'principal');
+ assert.equal((await f.service('task-read')).monitoringPublishedAt,undefined);
+ await assert.rejects(open(),/no longer published/);
 });
 
 test('published Task 5 staff browsing requires staff viewing access and PIN saves stay role-scoped',async()=>{

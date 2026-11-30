@@ -450,6 +450,12 @@ function drawMonitoring(record,{index=0,editing=false,emergencyPeople,focusRow,s
   actions.append(button('Edit cells',()=>drawMonitoring(record,{index,editing:true})),
    button('Workflow settings',()=>drawMonitoringSettings(record,index)),
    button('Mock practice',()=>openMonitoringPractice(record,index)));
+  const publish=button(publication?'Update published Task 2':'Publish Task 2',async()=>{
+   if(confirm('Publish this saved Task 2 plan for staff with viewing access?'))await update('monitoring-publish');
+  });
+  const publishActions=el('div',undefined,'task-actions');
+  publishActions.append(publish);
+  card.append(publishActions);
   if(publication)actions.append(button('Task status report / PDF',async()=>{
    const {monitoring}=await request({action:'task-principal',operation:'monitoring-read'},true);
    openTaskStatusReport(monitoring);
@@ -2107,6 +2113,7 @@ function drawStaff(){
  for(const [number,title,status,style,open] of [
   ['Task 5',PB1_CONFERENCE_TITLE,store.portfolioPublished?'Running':'Awaiting publication',store.portfolioPublished?'running':'upcoming',openSupportPortfolio],
   ['Task 6',ATTENDANCE_TASK_TITLE,'October and November','upcoming',openTask6],
+  ...(store.monitoringPublishedAt?[['Task 2','Pre-Samagam Evaluation Monitoring','Running','running',drawStaffTask2]]:[]),
   ['Task 3','Class IX Pre-Annual Exam','Running','upcoming',drawClassIXExam],
   ['Task 4',RETEST_TITLE,'High priority','priority',openRetest],
  ]){
@@ -2115,6 +2122,7 @@ function drawStaff(){
   const info=el('span',undefined,'task-stage-info');
   info.append(el('span',number,'task-stage-number'),el('strong',title,'task-stage-title'));
   if(number==='Task 5')info.append(el('span',PB1_CONFERENCE_DATES,'task-stage-subtitle'));
+  if(number==='Task 2')info.append(el('span','Wisdom Analyser · PB-1 & Half-Yearly','task-stage-subtitle'));
   if(number==='Task 3')info.append(el('span','Date sheet, seating, marks and remedial action','task-stage-subtitle'));
   const state=el('span',undefined,'task-stage-state');
   const symbol=el('span','→');symbol.setAttribute('aria-hidden','true');state.append(symbol);
