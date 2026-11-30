@@ -56,7 +56,7 @@ export function renderMCQCSV(parent,ctx,ui){
     if(!socialScience)throw Error('Class X Social Science is unavailable.');
     kind.value='normal';kind.onchange();
     subject.value=socialScience.value;subject.onchange();
-    const contributor=[...who.name.options].find(option=>/\bniti(?:sh|esh)\s+raj\s+sharma\b/i.test(option.textContent));
+    const contributor=[...who.name.options].find(option=>/\bnit(?:i|e)sh\s+raj\s+sharma\b/i.test(option.textContent));
     if(!contributor)throw Error('Nitish Raj Sharma is unavailable in the Class X Social Science contributor list.');
     who.name.value=contributor.value;who.name.onchange();
     await loadCSV(async()=>(await prepared()).csv);
