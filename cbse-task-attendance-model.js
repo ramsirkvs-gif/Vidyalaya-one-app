@@ -2,7 +2,10 @@ import {parseCSVRows} from './cbse-basic-import.js';
 import {studentIndex} from './cbse-mission-model.js';
 
 export const ATTENDANCE_TASK_TITLE='Low Attendance Monitoring and Action Taken';
-export const ATTENDANCE_MONTHS=['October','November'];
+export const ATTENDANCE_MONTHS=['Through 31 October','Through 29 November'];
+export const novemberAttendanceText=counts=>counts
+ ?counts.attended+' / '+counts.working+' days ('+(100*counts.attended/counts.working).toFixed(2)+'%)'
+ :'Unavailable';
 export function attendanceChangeCounts(students){
  const counts={improved:0,decreased:0,unchanged:0,missing:0};
  for(const {months:[october,november]} of students){
@@ -20,23 +23,32 @@ export function attendanceTaskImport(csv,draft,threshold,people=studentIndex(dra
  if(!Number.isFinite(threshold)||threshold<=0||threshold>100)throw Error('Enter a low-attendance threshold from above 0 to 100.');
  const [header,...rows]=parseCSVRows(csv.replace(/^\uFEFF/,''));
  const columns=header?.map(cell=>cell.trim().toLowerCase()).join(',');
- const byName=columns==='class,section,name,october,november';
- if((!byName&&columns!=='class,section,roll,october,november')||!rows.length||rows.length>2000)
+ const countSuffix=',november attended,november working days';
+ const withCounts=columns?.endsWith(countSuffix);
+ const base=withCounts?columns.slice(0,-countSuffix.length):columns;
+ const byName=base==='class,section,name,october,november';
+ if((!byName&&base!=='class,section,roll,october,november')||!rows.length||rows.length>2000)
   throw Error('Use Class, Section, Roll (or Name), October and November columns.');
- const roster=Object.values(people),seen=new Set(),targets={},above75={};
+ const roster=Object.values(people),seen=new Set(),targets={},cumulative={},above75={},novemberOnly={};
  for(const [index,values] of rows.entries()){
-  const [classId,section,roll,...months]=values.map(cell=>cell.trim().toUpperCase());
+  const [classId,section,roll,october,november,attended,working]=values.map(cell=>cell.trim().toUpperCase());
   const matches=roster.filter(person=>person.classId===classId&&String(person.section).toUpperCase()===section&&(byName?nameKey(person.name)===nameKey(roll):String(person.roll)===roll));
-  if(!['IX','X','XI','XII'].includes(classId)||matches.length!==1||values.length!==5||seen.has(matches[0].key))
+  if(!['IX','X','XI','XII'].includes(classId)||matches.length!==1||values.length!==(withCounts?7:5)||seen.has(matches[0].key))
    throw Error('Row '+(index+2)+': use a unique class, section and '+(byName?'name':'roll number')+' from the saved roster.');
-  const percentages=months.map(value=>value===''?null:/^\d+(?:\.\d+)?%?$/.test(value)?Number(value.replace('%','')):NaN);
+  const percentages=[october,november].map(value=>value===''?null:/^\d+(?:\.\d+)?%?$/.test(value)?Number(value.replace('%','')):NaN);
   if(!percentages.some(value=>value!==null)||percentages.some(value=>value!==null&&(!Number.isFinite(value)||value<0||value>100)))
    throw Error('Row '+(index+2)+': enter at least one attendance percentage from 0 to 100.');
   const person=matches[0];seen.add(person.key);
+  if(withCounts&&(attended||working)){
+   if(!/^\d+$/.test(attended)||!/^\d+$/.test(working)||+working<1||+working>29||+attended>+working)
+    throw Error('Row '+(index+2)+': enter valid November-only attended days and working days.');
+   novemberOnly[person.key]={attended:+attended,working:+working};
+  }
+  cumulative[person.key]=percentages;
   if(percentages.every(value=>value>75))above75[person.key]=true;
   if(percentages.some(value=>value!==null&&value<threshold))targets[person.key]=percentages;
  }
- return {targets,above75,imported:seen.size,threshold};
+ return {targets,cumulative,above75,novemberOnly,imported:seen.size,threshold};
 }
 
 export function attendanceDriveFolder(value){

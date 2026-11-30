@@ -503,7 +503,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const assignees=assigned(person),sectionRoles=bySection.get(person.classId+' '+person.section);
    const comments=evaluatorDirectory(enabled,viewerAccess,id=>teacherIdentityIds(id,faculty,mission),new Set(assignees));
    const updates=Object.entries(state.updates?.[caseKey]||{}).map(([entryId,update])=>({...update,entryId})).sort((a,b)=>b.at-a.at);
-   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,
+   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,novemberOnly:state.novemberOnly?.[key]||null,
     teachers:assignees.map(id=>staff[id]?.name).filter(Boolean),
     classTeachers:[...(sectionRoles?.CT||[])],coClassTeachers:[...(sectionRoles?.['Co-CT']||[])],
     ...(actor.staffView?{commentTeachers:comments}:{}),
@@ -551,9 +551,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(!actor.uid&&!published)throw new AccessError('Task 5 is awaiting publication.',403);
   if(input.taskOperation!=='portfolio-save'){
-   const [{draft,faculty,mission},actions,advisories,attendance,attendanceImported,viewerAccess]=await Promise.all([
+   const [{draft,faculty,mission},actions,advisories,attendance,cumulative,attendanceImported,novemberOnly,viewerAccess]=await Promise.all([
     context(),read('cbse/taskPB1Portfolio'),actor.uid?read('cbse/taskPB1Advisories'):null,
-    read('cbse/taskAttendance/targets'),actor.staffView?read('cbse/staffAccess'):null
+    read('cbse/taskAttendance/targets'),read('cbse/taskAttendance/cumulative'),read('cbse/taskAttendance/imported'),read('cbse/taskAttendance/novemberOnly'),actor.staffView?read('cbse/staffAccess'):null
    ]);
    const {cases,ids,directory,performanceTargets}=supportPortfolioData(draft,faculty,mission,actor);
    const byCase=source=>Object.fromEntries(cases.flatMap(({key,row})=>[key,JSON.stringify(['issues',row.key])]).map(key=>[key,source?.[createHash('sha256').update(key).digest('hex')]]));
@@ -569,7 +569,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      for(const subject of student.subjects)subject.commentTeachers=choices(subject.teacherKeys);
     }
    }
-   if(attendanceImported)for(const student of view.students)student.attendanceSnapshot=attendance?.[student.key]||[null,null];
+   if(attendanceImported)for(const student of view.students){
+    student.attendanceSnapshot=cumulative?.[student.key]||attendance?.[student.key]||[null,null];
+    student.novemberAttendance=novemberOnly?.[student.key]||null;
+   }
    return {...view,published,performanceTargets:performanceTargets(),
     ...(actor.uid?{overview:pb1ConferenceOverview(),samagamImportedAt:mission.samagamPB1?.importedAt||null}:{})};
   }

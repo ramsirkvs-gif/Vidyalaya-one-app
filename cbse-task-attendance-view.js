@@ -1,7 +1,7 @@
 import {markStudentPhoto,observeStudentPhotos} from './cbse-student-photo.js';
 import {el,options} from './cbse-ui.js';
 import {rollTimestamp} from './cbse-roll-call-time.js';
-import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts} from './cbse-task-attendance-model.js';
+import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts,novemberAttendanceText} from './cbse-task-attendance-model.js';
 
 async function showPDFPages(dialog,preview,blob,name){
  const status=el('p','Loading PDF…'),pages=el('div',undefined,'task6-document-toolbar');
@@ -162,7 +162,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
       el('small','CT · '+(classTeachers.join(' / ')||'Assignment pending')),
       el('small','Co-CT · '+(coClassTeachers.join(' / ')||'Assignment pending')));
      const trend=attendanceChangeCounts(inSection),comparison=el('span',undefined,'task6-section-trend');
-     comparison.append(el('strong','November vs October'));
+     comparison.append(el('strong','Cumulative change · November vs October'));
      for(const [key,label] of [['improved','Improved'],['decreased','Decreased'],['unchanged','Unchanged'],['missing','One figure missing']]){
       if(key==='missing'&&!trend.missing)continue;
       comparison.append(el('span',label+' '+trend[key],'task6-trend-'+key));
@@ -195,7 +195,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   function drawStudent(student,threshold){
     const record=el('details',undefined,'task6-student'),strip=el('summary',undefined,'portfolio-student-strip'),copy=el('span',undefined,'portfolio-student-copy');
     copy.append(el('strong',student.name),el('small',student.classId+'-'+student.section+' · Roll '+student.roll),
-     el('small',student.months.map((value,index)=>ATTENDANCE_MONTHS[index]+' '+(value===null?'—':value+'%')).join(' · ')));
+     el('small','Cumulative · '+student.months.map((value,index)=>ATTENDANCE_MONTHS[index]+' '+(value===null?'—':value+'%')).join(' · ')));
     strip.append(markStudentPhoto(portrait(student.name),student.key,'avatar'),copy,el('span','›','portfolio-student-arrow'));
     const graph=el('ul',undefined,'portfolio-progress-graph');
     student.months.forEach((value,index)=>{
@@ -204,7 +204,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      if(value!==null){bar.style.width=value+'%';if(value<threshold)bar.style.background='#92283b';track.append(bar);line.append(track);}
      graph.append(line);
     });
-    record.append(strip,graph,button('View / download parent notice PDF',async()=>{
+    record.append(strip,graph,el('p','November only (1–29 Nov) · '+novemberAttendanceText(student.novemberOnly)),button('View / download parent notice PDF',async()=>{
      const {createParentAttendanceNoticePDF}=await import('./cbse-task-report-pdf.js');
      showDocument(await createParentAttendanceNoticePDF(student));
     }));
@@ -272,7 +272,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   async function update(operation,values){
    await send(operation,values);settings.dataset.portalDirty='false';await openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait});
   }
-  settings.append(el('p','Select all eight original KVS reports and choose Import KVS PDFs. For a CSV, use Class, Section, Roll or Name, October and November. Include all students with both percentages to calculate Mission 100 credit for attendance above 75% in both months.'));
+  settings.append(el('p','Select all eight original KVS reports and choose Import KVS PDFs. For a CSV, use Class, Section, Roll or Name, October and November. Optional CSV columns: November Attended and November Working Days. Include all students with both cumulative percentages to calculate Mission 100 credit for attendance above 75% in both months.'));
   settings.append(button('Import KVS PDFs',async()=>{
    const {readLowAttendanceReports}=await import('./cbse-task-attendance-pdf.js');
    const csv=await readLowAttendanceReports(pdfs.files);

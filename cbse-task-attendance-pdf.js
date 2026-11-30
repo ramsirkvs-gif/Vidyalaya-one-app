@@ -23,7 +23,7 @@ export function combineLowAttendanceReports(reports){
    const entry=students.get(id)||{classId,section,student};
    if(entry.student!==student||entry.classId!==classId||entry.section!==section||entry[month]!==undefined)
     throw Error(name+': duplicate or conflicting attendance record.');
-   entry[month]=percentage;
+   entry[month]={percentage,working:+working,present:+present};
    students.set(id,entry);
   }
   if(groups.size!==1)throw Error(name+': choose one class and month per PDF.');
@@ -34,8 +34,14 @@ export function combineLowAttendanceReports(reports){
  }
  if(covered.size!==8)throw Error('Select all eight reports, one for each class in each month.');
  const quote=value=>'"'+String(value??'').replaceAll('"','""')+'"';
- return ['Class,Section,Name,October,November',...[...students.values()].map(entry=>
-  [entry.classId,entry.section,entry.student,entry.october,entry.november].map(quote).join(','))].join('\n');
+ return ['Class,Section,Name,October,November,November Attended,November Working Days',...[...students.values()].map(entry=>{
+  const {october,november}=entry;
+  const working=november?.working-october?.working;
+  const attended=november?.present-october?.present;
+  const comparable=working>0&&working<=29&&attended>=0&&attended<=working;
+  return [entry.classId,entry.section,entry.student,october?.percentage,november?.percentage,
+   comparable?attended:'',comparable?working:''].map(quote).join(',');
+ })].join('\n');
 }
 
 export async function readLowAttendanceReports(files){

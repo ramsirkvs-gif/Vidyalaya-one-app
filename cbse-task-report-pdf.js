@@ -1,3 +1,4 @@
+import {novemberAttendanceText} from './cbse-task-attendance-model.js';
 import {RETEST_TITLE,RETEST_HEADERS,RETEST_FIELDS} from './cbse-task-retest-model.js';
 import {rollDateText} from './cbse-roll-call-time.js';
 
@@ -292,16 +293,16 @@ export async function createAttendanceAdvisoryPDF({classSection,classTeachers,co
  space(4);
  write('Annexure | Class '+classSection+' cumulative low-attendance statement',{bold:true,size:11});
  write(students.length+' students below '+threshold+'% in either report.',{gap:1});
- write('November vs October: '+trend.improved+' improved, '+trend.decreased+' decreased, '+trend.unchanged+
+ write('Cumulative change, November vs October: '+trend.improved+' improved, '+trend.decreased+' decreased, '+trend.unchanged+
   ' unchanged, '+trend.missing+' with one figure missing.',{gap:1});
  write('A dash indicates that the student was not listed in that month’s low-attendance report.',{size:9});
  doc.autoTable({
   startY:position(),margin:{top:16,left:margin,right:margin,bottom:16},
-  head:[['Roll','Student','31 Oct 2026','29 Nov 2026','November vs October']],
-  body:students.map(({roll,name,months:[october,november]})=>[
+  head:[['Roll','Student','Through 31 Oct','Through 29 Nov','Cumulative change','November only']],
+  body:students.map(({roll,name,months:[october,november],novemberOnly})=>[
    roll,name,october===null?'—':october+'%',november===null?'—':november+'%',
    october===null||november===null?'One figure missing':
-    november>october?'Improved':november<october?'Decreased':'Unchanged'
+    november>october?'Improved':november<october?'Decreased':'Unchanged',novemberAttendanceText(novemberOnly)
   ]),
   styles:{fontSize:9,cellPadding:2},headStyles:{fillColor:'#175849'},rowPageBreak:'avoid'
  });
@@ -328,13 +329,16 @@ export async function createParentAttendanceNoticePDF(student){
  write('We are writing to share your child’s cumulative attendance as recorded in the October and November 2026 low-attendance reports. Regular attendance helps your child stay engaged in lessons and make steady progress.',{align:'justify',gap:3});
  doc.autoTable({
   startY:position(),margin:{left:margin,right:margin},
-  head:[['Cumulative attendance as of','Attendance recorded']],
-  body:student.months.map((value,index)=>[index===0?'31 October 2026':'29 November 2026',value===null?'—':value+'%']),
+  head:[['Attendance period','Attendance recorded']],
+  body:[
+   ...student.months.map((value,index)=>['Cumulative through '+(index===0?'31 October 2026':'29 November 2026'),value===null?'—':value+'%']),
+   ['November only (1–29 November 2026)',novemberAttendanceText(student.novemberOnly)]
+  ],
   styles:{fontSize:10,cellPadding:2},headStyles:{fillColor:'#175849'}
  });
  space(doc.lastAutoTable.finalY-position()+5);
  if(student.months.includes(null))write('A dash means your child was not listed in that month’s low-attendance report.',{size:9});
- write('Under the CBSE attendance norms followed by KVS, students in Classes X and XII are required to maintain at least 75% attendance to be eligible for the Board examinations. If attendance remains below 75%, your child may be ineligible to appear for the applicable Board examination, subject to CBSE rules. Please help your child attend school regularly and inform the Class Teacher promptly about any unavoidable absence.',{align:'justify',gap:3});
+ write('Under the CBSE attendance norms followed by KVS, students in Classes X and XII are required to maintain at least 75% cumulative attendance to be eligible for the Board examinations. If attendance remains below 75%, your child may be ineligible to appear for the applicable Board examination, subject to CBSE rules. Please help your child attend school regularly and inform the Class Teacher promptly about any unavoidable absence.',{align:'justify',gap:3});
  write('If illness or any other difficulty is affecting attendance, please contact the Class Teacher so we can understand the circumstances and agree on practical steps together. Thank you for your support.',{align:'justify',gap:3});
  ensure(49);
  space(8);

@@ -113,3 +113,21 @@ test('Mission 100 scores October to November cases once for each assigned CT and
   assert.deepEqual(summary.ledger.filter(row=>row.staffId===id&&row.kind==='attendance').map(row=>row.points),[50,-100,25]);
  }
 });
+
+test('Task 6 derives November-only attendance from matched cumulative counts',async()=>{
+ const {combineLowAttendanceReports}=await import('../cbse-task-attendance-pdf.js');
+ const reports=[9,10,11,12].flatMap(grade=>['October','November'].map(month=>{
+  const october=month==='October';
+  const counts=october?'100 60 40 60':'120 76 44 63.33';
+  return {name:grade+' '+month,text:[
+   'Low Attendance Students (< 75%) — '+month+' 2026',
+   'Session-to-date: 2026-04-01 to '+(october?'2026-10-31':'2026-11-29'),
+   '1 TINSUKIA PM SHRI KENDRIYA VIDYALAYA NO.1 ITANAGAR '+grade+' A '+grade+' Student '+grade+' '+counts+'%'
+  ].join('\n')};
+ }));
+ const people=Object.fromEntries(['IX','X','XI','XII'].map((classId,index)=>[classId,{key:classId,classId,section:'A',name:'Student '+(index+9)}]));
+ const state=attendanceTaskImport(combineLowAttendanceReports(reports),{},75,people);
+ assert.deepEqual(state.targets.X,[60,63.33]);
+ assert.deepEqual(state.novemberOnly.X,{attended:16,working:20});
+ assert.throws(()=>attendanceTaskImport('Class,Section,Name,October,November,November Attended,November Working Days\nX,A,Student 10,60,63.33,21,20',{},75,people),/valid November-only/);
+});

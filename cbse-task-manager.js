@@ -1,4 +1,4 @@
-import {ATTENDANCE_TASK_TITLE} from './cbse-task-attendance-model.js';
+import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,novemberAttendanceText} from './cbse-task-attendance-model.js';
 import {openAttendanceTask} from './cbse-task-attendance-view.js';
 import {RETEST_TITLE,RETEST_HEADERS,RETEST_CSV_HEADERS,RETEST_FIELDS,RETEST_STEPS} from './cbse-task-retest-model.js';
 import {openTaskStatusReport} from './cbse-task-status-report.js';
@@ -1800,10 +1800,11 @@ async function openSupportPortfolio(teacherMode=false){
    heading.append(portfolioPortrait(student.name,student.photo),copy);
    detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
    const attendance=student.attendanceSnapshot;
-   const attendanceSummary=attendance?['31 October','29 November'].map((label,index)=>
+   const attendanceSummary=attendance?ATTENDANCE_MONTHS.map((label,index)=>
     label+' · '+(attendance[index]==null?'No figure in the import':attendance[index]+'%')).join(' | ')
     :'Attendance figures awaiting Task 6 import';
    detail.append(el('p','Cumulative attendance · '+attendanceSummary));
+   if(attendance)detail.append(el('p','November only (1–29 Nov) · '+novemberAttendanceText(student.novemberAttendance)));
    if(asPrincipal||student.issues?.length||student.commentTeachers?.length&&!allSubjects){
     const issues=el('section',undefined,'task-card');
     issues.append(el('h4','Class teacher / Co-class teacher comments'));
