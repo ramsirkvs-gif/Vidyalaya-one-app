@@ -1,3 +1,4 @@
+import {verifiedNovemberCounts} from './task-attendance-november-2026.js';
 import {objectionRoster} from '../cbse-roll-objection-targets.js';
 import {attendanceTaskImport,attendanceDriveFolder} from '../cbse-task-attendance-model.js';
 import {readAttendanceEvidence,uploadAttendanceFiles} from './task-attendance-drive.js';
@@ -542,7 +543,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const assignees=assigned(person),sectionRoles=bySection.get(person.classId+' '+person.section);
    const comments=evaluatorDirectory(enabled,viewerAccess,id=>teacherIdentityIds(id,faculty,mission),new Set(assignees));
    const updates=Object.entries(state.updates?.[caseKey]||{}).map(([entryId,update])=>({...update,entryId})).sort((a,b)=>b.at-a.at);
-   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,novemberOnly:state.novemberOnly?.[key]||null,
+   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,novemberOnly:state.novemberOnly?.[key]||verifiedNovemberCounts(person,months),
     teachers:assignees.map(id=>staff[id]?.name).filter(Boolean),
     classTeachers:[...(sectionRoles?.CT||[])],coClassTeachers:[...(sectionRoles?.['Co-CT']||[])],
     ...(actor.staffView?{commentTeachers:comments}:{}),
@@ -608,9 +609,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      for(const subject of student.subjects)subject.commentTeachers=choices(subject.teacherKeys);
     }
    }
+   const attendancePeople=studentIndex(draft);
    if(attendanceImported)for(const student of view.students){
     student.attendanceSnapshot=cumulative?.[student.key]||attendance?.[student.key]||[null,null];
-    student.novemberAttendance=novemberOnly?.[student.key]||null;
+    student.novemberAttendance=novemberOnly?.[student.key]||verifiedNovemberCounts(attendancePeople[student.key],student.attendanceSnapshot);
    }
    return {...view,published,performanceTargets:performanceTargets(),
     ...(actor.uid?{overview:pb1ConferenceOverview(),samagamImportedAt:mission.samagamPB1?.importedAt||null}:{})};
