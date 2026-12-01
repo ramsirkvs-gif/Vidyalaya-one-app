@@ -1,6 +1,6 @@
 import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,novemberAttendanceText} from './cbse-task-attendance-model.js';
-import {openAttendanceTask} from './cbse-task-attendance-view.js';
+import {attendanceFigures,openAttendanceTask} from './cbse-task-attendance-view.js';
 import {RETEST_TITLE,RETEST_HEADERS,RETEST_CSV_HEADERS,RETEST_FIELDS,RETEST_STEPS} from './cbse-task-retest-model.js';
 import {openTaskStatusReport} from './cbse-task-status-report.js';
 import {rollStaffStatus} from './cbse-roll-call-status.js';
@@ -1907,11 +1907,13 @@ async function openSupportPortfolio(teacherMode=false){
    copy.append(el('h3',student.name),el('p',student.section+(student.roll?' · Roll '+student.roll:'')));
    heading.append(portfolioPortrait(student.name,student.photo),copy);
    detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
-   for(const line of task5AttendanceLines(student))detail.append(el('p',line));
-   const attendanceLink=el('a','Open Task 6 attendance');
-   attendanceLink.href='#attendance';
-   const attendanceSource=el('p');attendanceSource.append(attendanceLink);
-   detail.append(attendanceSource);
+   const attendance=el('section',undefined,'task-card');
+   attendance.append(el('h4','Attendance'),attendanceFigures(student.attendanceSnapshot,student.novemberAttendance));
+   if(!student.attendanceSnapshot?.some(Number.isFinite))
+    attendance.append(el('p',student.attendanceSnapshot?
+     'The Task 6 source reports contain no cumulative figures for this student.':
+     'Cumulative attendance figures are awaiting the Task 6 import.'));
+   detail.append(attendance);
    if(asPrincipal||student.issues?.length||student.commentTeachers?.length&&!allSubjects){
     const issues=el('section',undefined,'task-card');
     issues.append(el('h4','Class teacher / Co-class teacher comments'));

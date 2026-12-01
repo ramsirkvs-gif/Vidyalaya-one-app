@@ -131,6 +131,26 @@ function evidencePicker(editor,enabled){
  return {files,isPreparing:()=>preparing};
 }
 
+export function attendanceFigures(months,novemberOnly,threshold=75){
+ const panel=el('div'),graph=el('ul',undefined,'portfolio-progress-graph');
+ graph.setAttribute('aria-label','Cumulative attendance');
+ ATTENDANCE_MONTHS.forEach((label,index)=>{
+  const value=months?.[index],available=Number.isFinite(value);
+  const line=el('li');
+  line.append(el('span',label),el('strong',available?value+'%':'—'));
+  if(available){
+   const track=el('span',undefined,'portfolio-progress-track'),bar=el('span');
+   track.setAttribute('aria-hidden','true');
+   bar.style.width=value+'%';
+   if(value<threshold)bar.style.background='#92283b';
+   track.append(bar);line.append(track);
+  }
+  graph.append(line);
+ });
+ panel.append(graph,el('p','November only (1–29 Nov) · '+novemberAttendanceText(novemberOnly)));
+ return panel;
+}
+
 export async function openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait}){
  const card=el('section',undefined,'task-card'),content=el('div'),studentSearch=el('section',undefined,'task-card');
  studentSearch.hidden=true;
@@ -213,14 +233,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     copy.append(el('strong',student.name),el('small',student.classId+'-'+student.section+' · Roll '+student.roll),
      el('small','Cumulative · '+student.months.map((value,index)=>ATTENDANCE_MONTHS[index]+' '+(value===null?'—':value+'%')).join(' · ')));
     strip.append(markStudentPhoto(portrait(student.name),student.key,'avatar'),copy,el('span','›','portfolio-student-arrow'));
-    const graph=el('ul',undefined,'portfolio-progress-graph');
-    student.months.forEach((value,index)=>{
-     const line=el('li'),track=el('span',undefined,'portfolio-progress-track'),bar=el('span');
-     line.append(el('span',ATTENDANCE_MONTHS[index]),el('strong',value===null?'—':value+'%'));
-     if(value!==null){bar.style.width=value+'%';if(value<threshold)bar.style.background='#92283b';track.append(bar);line.append(track);}
-     graph.append(line);
-    });
-    record.append(strip,graph,el('p','November only (1–29 Nov) · '+novemberAttendanceText(student.novemberOnly)),button('View / download parent notice PDF',async()=>{
+    record.append(strip,attendanceFigures(student.months,student.novemberOnly,threshold),button('View / download parent notice PDF',async()=>{
      const {createParentAttendanceNoticePDF}=await import('./cbse-task-report-pdf.js');
      const read=()=>send('attendance6-notice-signature',{studentKey:student.key});
      const notice=principal?await read():await withStaffViewing(read,'Open Task 6 parent notice','View notice');
