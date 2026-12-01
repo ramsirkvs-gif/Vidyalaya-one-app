@@ -1,3 +1,4 @@
+import {xiSamagamAnalysis,XI_ANALYSIS_STREAMS} from './cbse-xi-samagam-analysis.js';
 import {xiStreamFailures,xiFailureCellText} from './cbse-xi-stream-failures.js';
 import {el,options} from './cbse-ui.js';
 import {pb1ClassAnalysis} from './cbse-pb1-class-analysis.js';
@@ -289,7 +290,7 @@ function renderMarksGraph(parent,grouped,exam){
  if(graph.childElementCount)parent.append(graph);else parent.append(el('p','No records match these filters.'));
 }
 
-export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,back,teacher,publicView,entryOnly,openEntry,openNames,refresh,exam=PB1_ANALYSER,setup,requestedPaper,backLabel,openPrincipalReview,hqVerification,downloadHQVerification,downloadMarks,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks}){
+export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,back,teacher,publicView,entryOnly,openEntry,openNames,refresh,exam=PB1_ANALYSER,setup,requestedPaper,backLabel,openPrincipalReview,hqVerification,downloadHQVerification,downloadMarks,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadXISamagam}){
  const card=el('section',undefined,'task-card pb1-analyser'),toolbar=el('div',undefined,'task-actions'),content=el('div');
  const filters=el('div',undefined,'pb1-filters'),report=el('div');
  let entering=entryOnly,entryAction,classMode=false;
@@ -321,6 +322,31 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
  toolbar.append(runAnalysis);
  if(unfreezeAll)toolbar.append(button('Unfreeze all XI Half-Yearly marks',unfreezeAll));
  if(downloadMarks)toolbar.append(button('Download subject-wise marks Excel',downloadMarks));
+ if(downloadXISamagam)toolbar.append(button('XI Samagam-style result analysis',async()=>{
+  const latest=await readXIStreamMarks();
+  const dialog=el('dialog',undefined,'task-start-dialog pb1-student-dialog xi-stream-failure-dialog');
+  dialog.setAttribute('aria-label','Class XI Half-Yearly Samagam-style analysis');
+  dialog.append(el('h2','Class XI Half-Yearly · Result Analysis'),
+   el('p','Written marks only. Overall pass percentage uses students who appeared in all five main subjects. AI is listed last in subject analysis.'));
+  const stream=control(dialog,'Stream'),body=el('div'),actions=el('div',undefined,'task-actions');
+  options(stream,XI_ANALYSIS_STREAMS.map(value=>[value,value||'All streams']));
+  actions.append(button('Download analysis Excel',downloadXISamagam),button('Close',()=>dialog.close()));
+  dialog.append(actions,body);
+  stream.onchange=()=>{
+   const {overall,subjects}=xiSamagamAnalysis(latest,stream.value);
+   body.replaceChildren(el('h3',overall.title));
+   table(body,overall.headers,overall.rows);
+   const subjectAnalysis=el('details');
+   subjectAnalysis.append(el('summary','Subject-wise analysis'));
+   for(const block of subjects){
+    subjectAnalysis.append(el('h4',block.title));
+    table(subjectAnalysis,block.headers,block.rows);
+   }
+   body.append(subjectAnalysis);
+  };
+  stream.onchange();
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+ }));
  if(readXIStreamMarks)toolbar.append(button('XI stream-wise failure sheet',async()=>{
   const streams=xiStreamFailures(await readXIStreamMarks());
   const dialog=el('dialog',undefined,'task-start-dialog pb1-student-dialog xi-stream-failure-dialog');
