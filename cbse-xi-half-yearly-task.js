@@ -112,7 +112,7 @@ function appendTable(parent,headers,rows){
 export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks,openDraft,draftLabel}){
  const page=el('section',undefined,'task-card');
  const search=el('section',undefined,'task-card');
- const overview=el('section',undefined,'task-card');
+ const overview=el('section',undefined,'task-card xi-exam-overview');
  const targetsPanel=el('section',undefined,'task-card');
  targetsPanel.hidden=true;
  const comparison=el('section',undefined,'task-card');
@@ -131,8 +131,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
   return [name,enrolled,appeared,absent,passed,failed,passRate];
  });
  const summaryColumns=['Enrolled','Appeared','Absent','Passed','Failed','Pass %'];
- appendTable(overview,['Overall',...summaryColumns],summaryRows(comparisonGroups.slice(-1)));
- appendTable(overview,['Class XI stream',...summaryColumns],summaryRows(samagam));
+ appendTable(overview,['Class XI results',...summaryColumns],summaryRows([...comparisonGroups.slice(-1),...samagam]));
  overview.append(el('p','AI is excluded from overall results. Pass percentage uses students who appeared.'));
  comparison.append(el('h3','App marks review'),
   el('p','Critical Fail and Borderline Pass are app follow-up categories. The refreshed XI A statement includes Physics by roll number. The updated XI A and XI B statements reconcile with the latest Samagam pass counts.'));
@@ -221,8 +220,12 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    ],draw);
    const stream=filterStrip(filters,'Stream','xi-stream',[['','All streams'],...samagam.map(([label])=>[label,label])],draw);
    const section=filterStrip(filters,'Section','xi-section',choices(entries.map(student=>student.section),'All sections'),draw);
-   const subject=filterStrip(filters,'Subject','xi-subject',choices(subjects.map(paper=>paper.subject),'All subjects'),draw);
-   const teacher=filterStrip(filters,'Subject teacher','xi-teacher',choices(subjects.map(paper=>paper.teacher),'All teachers'),draw);
+   const extraFilters=el('details',undefined,'xi-extra-filters');
+   const extraSummary=el('summary','Subject and teacher filters');
+   extraFilters.append(extraSummary);
+   filters.append(extraFilters);
+   const subject=filterStrip(extraFilters,'Subject','xi-subject',choices(subjects.map(paper=>paper.subject),'All subjects'),draw);
+   const teacher=filterStrip(extraFilters,'Subject teacher','xi-teacher',choices(subjects.map(paper=>paper.teacher),'All teachers'),draw);
    const status=el('p');
    status.setAttribute('role','status');
    const results=el('div',undefined,'task5-target-list xi-ranked-list');
@@ -230,6 +233,8 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    targetsPanel.prepend(el('h3','Student performance targets'));
    targetsPanel.append(el('p','Students are ranked from most to fewest failed subjects. AI is excluded from the ranking.'),status,results);
    function draw(){
+    const selectedFilters=[subject.value,teacher.value].filter(Boolean);
+    extraSummary.textContent=['Subject and teacher filters',...selectedFilters].join(' · ');
     const words=name.value.toLowerCase().trim().split(/\s+/);
     const matches=entries.filter(student=>{
      if(!words.every(word=>student.name.toLowerCase().includes(word))||

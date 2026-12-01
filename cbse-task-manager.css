@@ -455,3 +455,11 @@
 .xi-filter-choices span{display:block;padding:.3rem .55rem;border:1px solid #c5d7e3;border-radius:6px;background:#fff;color:#183c52}
 .xi-filter-choices input:checked+span{background:#145653;border-color:#145653;color:#fff}
 .xi-filter-choices input:focus-visible+span{outline:2px solid #236da5;outline-offset:2px}
+
+.task-app .xi-exam-overview{padding:.8rem 1rem}
+.xi-exam-overview > :is(h3,p){margin:.35rem 0}
+.xi-exam-overview .task-totals :is(th,td){padding:.35rem .55rem}
+.xi-exam-overview .task-totals td{text-align:right;font-variant-numeric:tabular-nums}
+.xi-exam-overview .task-totals tbody tr:first-child td{font-weight:700}
+.xi-extra-filters > summary{cursor:pointer;font-size:.83rem;font-weight:700}
+.xi-extra-filters > .xi-filter-strip{margin-top:.45rem}
