@@ -987,3 +987,22 @@ test('teacher PIN entry reopens legacy Class XI papers and preserves marks and l
  assert.equal((await openTeacher()).scopes[0].approvedAt,report.scopes[0].approvedAt);
  assert.equal((await f.admin(command)).scopes[0].approvedAt,report.scopes[0].approvedAt);
 });
+
+test('Class XI AI opens for its recorded instructor and concurrent saves keep independent marks',async()=>{
+ const f=taskFixture(),exam='half-yearly',ai='X:avinash';
+ f.data.cbse.facultyDraft.classes.X.teachers.avinash={name:'MR. AVINASH SINGH',status:'active',designation:'Computer Instructor'};
+ await f.service('set-pin',{staffId:ai,pin:'123'},'principal');
+ const csv=['Section,RollNo,StudentName,Subject,PreviousMarks,PreviousMM,HalfYearlyMM,Teacher',
+  'E,1,Sample A,AI,20,40,50,','E,2,Sample B,AI,22,40,50,','E,1,Sample A,English,20,40,80,X:one'].join('\n');
+ await f.admin({exam,operation:'half-yearly-import',expectedRevision:0,csv});
+ const report=await f.teacher({exam,taskOperation:'pb1-read'},ai);
+ assert.equal(report.scopes.length,1);
+ const {classId,sectionId,subjectId}=report.scopes[0];
+ const payload={exam,taskOperation:'pb1-save',classId,sectionId,subjectId,expectedRevision:report.revision,expectedMaximum:50};
+ const save=(row,mark)=>f.teacher({...payload,entries:[{key:report.rows[row].key,mark,previous:null}]},ai);
+ await save(0,50);
+ const second=await save(1,'AB');
+ assert.equal(second.rows[0].current.score,50);
+ assert.equal(second.rows[1].current.absent,true);
+ await assert.rejects(save(0,49),/These marks changed/);
+});

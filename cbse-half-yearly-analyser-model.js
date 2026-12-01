@@ -1,3 +1,4 @@
+import {isAvinashGuestProfile} from './cbse-faculty-guest.js';
 import {parseCSVRows} from './cbse-basic-import.js';
 import {rollNameKey,secondaryStaffEntry} from './cbse-roll-call-roster.js';
 import {pb1ResultBand,paperDiscussionComment} from './cbse-pb1-analyser-model.js';
@@ -59,6 +60,19 @@ export function assignClassXIIP(state,staff,identityIds){
  const papers={...state.papers};
  for(const [key,paper] of changes)papers[key]={...paper,teacherId:id,teacher:staff[id].name};
  return {...state,papers};
+}
+
+export function fillUnassignedClassXIAI(state,staff,identityIds){
+ const papers=Object.entries(state?.papers||{}).filter(([,paper])=>paper.classId==='XI'&&
+  /^(?:AI|ARTIFICIAL INTELLIGENCE)(?:\s*\(843\))?$/i.test(paper.subject.trim()));
+ const unassigned=papers.filter(([,paper])=>!paper.teacherId);
+ if(!unassigned.length)return state;
+ const instructors=Object.entries(staff).filter(([,person])=>person.status==='active'&&isAvinashGuestProfile(person));
+ const established=instructors.find(([id])=>papers.some(([,paper])=>paper.teacherId===id));
+ const id=(established||instructors[0])?.[0];
+ if(!id||!instructors.every(([candidate])=>identityIds(id).includes(candidate)))return state;
+ return {...state,papers:{...state.papers,...Object.fromEntries(unassigned.map(([key,paper])=>
+  [key,{...paper,teacherId:id,teacher:staff[id].name}]))}};
 }
 
 function result(value,maximum,exam){
@@ -153,7 +167,8 @@ export const reopenLegacyXIPapers=(state,now)=>reopenClassXIPapers(state,now,Dat
 
 export function updateHalfYearly(state,input,allowedIds,now,checkers=()=>[],exam){
  const classId=exam?.classId||'XI',examName=exam?.name||'Half-Yearly';
- if(input.expectedRevision!==(state?.revision||0))throw Error('Class '+classId+' results changed. Reopen the analyser before saving.');
+ const stale=input.expectedRevision!==(state?.revision||0);
+ if(stale&&(exam||input.operation!=='pb1-save'))throw Error('Class '+classId+' results changed. Reopen the analyser before saving.');
  if(input.operation==='half-yearly-unfreeze-all'){
   if(allowedIds||classId!=='XI')throw Error('Principal access is required to reopen all Class XI Half-Yearly papers.');
   return reopenClassXIPapers(state,now,Infinity);
@@ -203,6 +218,12 @@ export function updateHalfYearly(state,input,allowedIds,now,checkers=()=>[],exam
   paper.approvedAt=now;
  }else{
   if(!Array.isArray(input.entries)||!input.entries.length||input.entries.length>200)throw Error('Enter at least one mark or AB.');
+  if(input.expectedMaximum!==undefined&&input.expectedMaximum!==paper.maximum)
+   throw Error('The paper maximum changed. Reopen this paper before saving.');
+  if(stale&&(input.expectedMaximum!==paper.maximum||input.entries.some(entry=>{
+   const current=paper.students[entry?.key]?.current,previous=entry?.previous;
+   return current?!previous||current.score!==previous.score||!!current.absent!==previous.absent||current.maximum!==previous.maximum:previous!==null;
+  })))throw Error('These marks changed since you opened the paper. Reopen it before saving.');
   const seen=new Set();
   for(const {key,mark} of input.entries){
    if(!Object.hasOwn(paper.students,key)||seen.has(key))throw Error('A marks entry has an invalid or duplicate student.');

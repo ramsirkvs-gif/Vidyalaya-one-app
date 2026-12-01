@@ -17,7 +17,7 @@ import {monitoringAssignments,monitoringAdvance,monitoringReopenUpload,monitorin
 import {TASK_MONITORING_SEED} from './task-monitoring-seed.js';
 import {advanceFrozenDiscussions,evaluatorDirectory,publishedMarksCheckers,withPublishedPB1Evaluators} from './pb1-evaluators.js';
 import {pb1Report,pb1Scopes,paperDiscussionComment} from '../cbse-pb1-analyser-model.js';
-import {halfYearlyReport,importHalfYearly,updateHalfYearly,CLASS_IX_EXAM,CLASS_IX_EXAM_IC,CLASS_IX_SEATING,CLASS_IX_SEATING_FIELDS,CLASS_IX_PAPERS,assignClassIXMathsD,assignClassXIIP,reopenLegacyXIPapers} from '../cbse-half-yearly-analyser-model.js';
+import {halfYearlyReport,importHalfYearly,updateHalfYearly,CLASS_IX_EXAM,CLASS_IX_EXAM_IC,CLASS_IX_SEATING,CLASS_IX_SEATING_FIELDS,CLASS_IX_PAPERS,assignClassIXMathsD,assignClassXIIP,reopenLegacyXIPapers,fillUnassignedClassXIAI} from '../cbse-half-yearly-analyser-model.js';
 import {pb1ApprovalKey} from '../cbse-academic-exam-kind.js';
 import {createPINPolicy} from './pin-policy.js';
 import {createMissingStaffPINGenerator} from './staff-pin-allocation.js';
@@ -288,8 +288,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
  const codedExamStudent=(key,prefix)=>'Student '+createHmac('sha256',displayKey).update(prefix+key).digest('hex').slice(0,10).toUpperCase();
  const classIXAssignments=(state,faculty,mission)=>assignClassIXMathsD(state,
   staffIndex(faculty,mission,{includeRollOnly:true}),id=>teacherIdentityIds(id,faculty,mission));
- const classXIAssignments=(state,faculty,mission)=>assignClassXIIP(state,
-  staffIndex(faculty,mission),id=>teacherIdentityIds(id,faculty,mission));
+ const classXIAssignments=(state,faculty,mission)=>{
+  const staff=staffIndex(faculty,mission),identities=id=>teacherIdentityIds(id,faculty,mission);
+  return fillUnassignedClassXIAI(assignClassXIIP(state,staff,identities),staff,identities);
+ };
  async function halfYearlyWorkspace(input,actor){
   const exam=input.exam==='class-ix'?CLASS_IX_EXAM:undefined;
   const stateKey=exam?'taskClassIX':'taskHalfYearly',statePath='cbse/'+stateKey;

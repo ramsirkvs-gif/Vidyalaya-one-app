@@ -812,9 +812,12 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
     const changed=changedInputs().map(({row,input})=>{
      const value=input.value.trim().toUpperCase();
      const absent=value==='ABS'||value==='AB';
-     if(!absent&&(!/^\d+(?:\.\d+)?$/.test(value)||Number(value)>scope.maximum))throw Error('Enter AB, ABS or marks from 0 to '+scope.maximum+' for '+row.name+'.');
+     if(!absent&&(!/^\d+(?:\.\d+)?$/.test(value)||Number(value)>scope.maximum)){
+      saveStatus.textContent='Enter AB, ABS or marks from 0 to '+scope.maximum+' for '+row.name+'.';
+      throw Error(saveStatus.textContent);
+     }
      const previous=row.current?{score:row.current.score,absent:!!row.current.absent,maximum:row.current.maximum}:null;
-     return {key:row.key,mark:absent?'AB':Number(value),...(exam.mission?{previous}:{})};
+     return {key:row.key,mark:absent?'AB':Number(value),...(exam.mission||exam.classId==='XI'?{previous}:{})};
     });
     if(!changed.length)return;
     if(pin&&!pin.value){
