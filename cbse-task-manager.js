@@ -1787,6 +1787,15 @@ function task5Overview(overview){
 
 const task5BandLabels={critical:'Critical Fail',red:'Fail',yellow:'Borderline'};
 
+function task5AttendanceLines(student){
+ const months=student.attendanceSnapshot;
+ if(!months)return ['Attendance figures awaiting Task 6 import'];
+ return [
+  'Cumulative attendance · '+ATTENDANCE_MONTHS.map((label,index)=>label+' '+(months[index]==null?'—':months[index]+'%')).join(' · '),
+  'November only (1–29 Nov) · '+novemberAttendanceText(student.novemberAttendance)
+ ];
+}
+
 function task5PerformanceTargets(rows,photos,openPortfolio){
  const section=el('section',undefined,'task-card');
  section.append(el('h3','Student performance targets'),
@@ -1807,6 +1816,7 @@ function task5PerformanceTargets(rows,photos,openPortfolio){
    copy.append(el('strong',student.name),el('small',[
     student.section,student.roll?'Roll '+student.roll:'',total+' target '+(total===1?'subject':'subjects')
    ].filter(Boolean).join(' · ')));
+   for(const line of task5AttendanceLines(student))copy.append(el('small',line));
    const arrow=el('span','›','portfolio-student-arrow');
    arrow.setAttribute('aria-hidden','true');
    strip.append(portfolioPortrait(student.name,photos.get(student.key)),copy,arrow);
@@ -1894,12 +1904,7 @@ async function openSupportPortfolio(teacherMode=false){
    copy.append(el('h3',student.name),el('p',student.section+(student.roll?' · Roll '+student.roll:'')));
    heading.append(portfolioPortrait(student.name,student.photo),copy);
    detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
-   const attendance=student.attendanceSnapshot;
-   const attendanceSummary=attendance?ATTENDANCE_MONTHS.map((label,index)=>
-    label+' · '+(attendance[index]==null?'No figure in the import':attendance[index]+'%')).join(' | ')
-    :'Attendance figures awaiting Task 6 import';
-   detail.append(el('p','Cumulative attendance · '+attendanceSummary));
-   if(attendance)detail.append(el('p','November only (1–29 Nov) · '+novemberAttendanceText(student.novemberAttendance)));
+   for(const line of task5AttendanceLines(student))detail.append(el('p',line));
    if(asPrincipal||student.issues?.length||student.commentTeachers?.length&&!allSubjects){
     const issues=el('section',undefined,'task-card');
     issues.append(el('h4','Class teacher / Co-class teacher comments'));
@@ -2116,6 +2121,7 @@ async function openSupportPortfolio(teacherMode=false){
     arrow.setAttribute('aria-hidden','true');
     const copy=el('span',undefined,'portfolio-student-copy');
     copy.append(el('strong',student.name),el('small',[student.section,student.roll?'Roll '+student.roll:'',student.subjects.filter(subject=>matchesSubject(student,subject)).map(subject=>subject.subject).join(', ')].filter(Boolean).join(' · ')));
+    for(const line of task5AttendanceLines(student))copy.append(el('small',line));
     strip.append(avatar,copy,arrow);
     item.append(strip);list.append(item);
    }

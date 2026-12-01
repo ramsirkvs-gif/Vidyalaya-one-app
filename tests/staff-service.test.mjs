@@ -764,6 +764,7 @@ test('published Task 5 staff browsing requires staff viewing access and PIN save
  cbse.mission.pb1Approvals={[paperKey]:{approvedAt:1,source:PB1_SAMAGAM_SOURCE,maximum:80,marks:{
   [studentKey]:{score:17,maximum:80,exam:{type:'PB-1',name:'PB-1',date:'2026-11-12'},importSource:PB1_SAMAGAM_SOURCE}
  }}};
+ cbse.taskAttendance={cumulative:{[studentKey]:[66.67,65.49]},novemberOnly:{[studentKey]:{attended:13,working:22}}};
  cbse.mission.records.restricted.studentKey=studentKey;
  cbse.mission.records.general={kind:'weekly',studentKey,visibility:'general',notes:'GENERAL_NOTE'};
  await service('set-pin',{staffId:'X:one',pin:'123'},'principal');
@@ -777,6 +778,11 @@ test('published Task 5 staff browsing requires staff viewing access and PIN save
  await service('task-principal',{operation:'portfolio-advisory-save',caseKey:JSON.stringify([studentKey,'english']),instructions:'PRIVATE_ADVISORY',additional:'',revision:0},'principal');
  const view=await staffView(),student=view.students[0],subject=student.subjects[0];
  assert.equal(student.key,studentKey);
+ for(const row of [student,view.performanceTargets.find(target=>target.key===studentKey)]){
+  assert.deepEqual(row.attendanceSnapshot,[66.67,65.49]);
+  assert.deepEqual(row.novemberAttendance,{attended:13,working:22});
+ }
+ assert.doesNotMatch(JSON.stringify(await service('task-read',{operation:'portfolio-directory'})),/attendanceSnapshot|novemberAttendance/);
  assert.deepEqual(student.commentTeachers.map(person=>person.id),['X:one']);
  assert.deepEqual(subject.commentTeachers.map(person=>person.id),['X:one']);
  assert.doesNotMatch(JSON.stringify(view),/PRIVATE_NOTE|PRIVATE_ADVISORY|advisory/);
