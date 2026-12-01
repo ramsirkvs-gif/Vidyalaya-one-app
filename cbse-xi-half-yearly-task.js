@@ -1,5 +1,5 @@
 import {xiSamagamAnalysis} from './cbse-xi-samagam-analysis.js';
-import {el,options} from './cbse-ui.js';
+import {el} from './cbse-ui.js';
 import {pb1ResultBand} from './cbse-academic-exam-kind.js';
 import {sectionStream} from './cbse-stream-model.js';
 
@@ -74,6 +74,25 @@ function openStudentPortfolio(student,button){
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  document.body.append(dialog);
  dialog.showModal();
+}
+
+function filterStrip(parent,label,name,items,onChange){
+ const group=el('fieldset',undefined,'xi-filter-strip');
+ group.append(el('legend',label));
+ const choices=el('div',undefined,'xi-filter-choices');
+ items.forEach(([value,text],index)=>{
+  const choice=el('label'),radio=el('input');
+  radio.type='radio';
+  radio.name=name;
+  radio.value=value;
+  radio.checked=index===0;
+  choice.append(radio,el('span',text));
+  choices.append(choice);
+ });
+ group.append(choices);
+ group.addEventListener('change',onChange);
+ parent.append(group);
+ return {get value(){return choices.querySelector('input:checked').value;}};
 }
 
 function appendTable(parent,headers,rows){
@@ -180,18 +199,10 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    }
    search.lastElementChild.textContent='Search current saved marks by student name. These marks are read from the app separately from the Samagam export.';
    if(!students.size){search.append(el('p','No Class XI roster or marks are available in the app.'));return;}
-   const filters=el('div',undefined,'pb1-filters');
-   search.append(filters);
-   const name=field(filters,'Find a student by name','xi-student-name','search');
+   const name=field(search,'Find a student by name','xi-student-name','search');
    name.placeholder='Type all or part of a name';
-   const stream=field(filters,'Stream','xi-stream','select');
-   options(stream,[['','All streams'],...samagam.map(([label])=>[label,label])]);
-   const section=field(filters,'Section','xi-section','select');
-   const subject=field(filters,'Subject','xi-subject','select');
-   const teacher=field(filters,'Subject teacher','xi-teacher','select');
-   const filter=field(filters,'Show','xi-target','select');
-   options(filter,[['targets','Performance targets'],['failures','All failures'],['single','Exactly one failed subject'],
-    ['critical','Critical Fail'],['borderline','Borderline Pass'],['all','All students']]);
+   const filters=el('div',undefined,'xi-filter-strips');
+   search.append(filters);
    const choices=(values,label)=>[['',label],...[...new Set(values.filter(Boolean))].sort(subjectOrder).map(value=>[value,value])];
    const entries=[...students.values()].map(student=>{
     student.papers.sort((a,b)=>subjectOrder(a.paper.subject,b.paper.subject));
@@ -204,9 +215,14 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    }).sort((a,b)=>b.failures.length-a.failures.length||b.targets.length-a.targets.length||
     a.section.localeCompare(b.section)||a.name.localeCompare(b.name));
    const subjects=entries.flatMap(student=>student.papers.map(({paper})=>paper));
-   options(section,choices(entries.map(student=>student.section),'All sections'));
-   options(subject,choices(subjects.map(paper=>paper.subject),'All subjects'));
-   options(teacher,choices(subjects.map(paper=>paper.teacher),'All teachers'));
+   const filter=filterStrip(filters,'Show','xi-target',[
+    ['targets','Performance targets'],['failures','All failures'],['single','Exactly one failed subject'],
+    ['critical','Critical Fail'],['borderline','Borderline Pass'],['all','All students']
+   ],draw);
+   const stream=filterStrip(filters,'Stream','xi-stream',[['','All streams'],...samagam.map(([label])=>[label,label])],draw);
+   const section=filterStrip(filters,'Section','xi-section',choices(entries.map(student=>student.section),'All sections'),draw);
+   const subject=filterStrip(filters,'Subject','xi-subject',choices(subjects.map(paper=>paper.subject),'All subjects'),draw);
+   const teacher=filterStrip(filters,'Subject teacher','xi-teacher',choices(subjects.map(paper=>paper.teacher),'All teachers'),draw);
    const status=el('p');
    status.setAttribute('role','status');
    const results=el('div',undefined,'task5-target-list xi-ranked-list');
@@ -253,7 +269,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
      results.append(card);
     }
    }
-   name.oninput=stream.onchange=section.onchange=subject.onchange=teacher.onchange=filter.onchange=draw;
+   name.oninput=draw;
    draw();
   },
  };
