@@ -1,3 +1,4 @@
+import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,novemberAttendanceText} from './cbse-task-attendance-model.js';
 import {openAttendanceTask} from './cbse-task-attendance-view.js';
 import {RETEST_TITLE,RETEST_HEADERS,RETEST_CSV_HEADERS,RETEST_FIELDS,RETEST_STEPS} from './cbse-task-retest-model.js';
@@ -1817,14 +1818,17 @@ async function openSupportPortfolio(teacherMode=false){
   select.required=true;
   return select;
  }
- const content=el('div');
+ const content=el('div'),studentSearch=el('section',undefined,'task-card');
+ studentSearch.hidden=true;
  function render(data,view={}){
+  const classOf=student=>student.classId||(/^XII/.test(student.section)?'XII':'X');
+  renderTaskStudentSearch(studentSearch,data.students,{field,button,portrait:student=>portfolioPortrait(student.name,student.photo),
+   detail:student=>student.section,open:openTargetPortfolio});
   const photos=new Map(data.students.filter(student=>student.photo).map(student=>[student.key,student.photo]));
   content.replaceChildren(task5PerformanceTargets(data.performanceTargets||[],photos,openTargetPortfolio));
   content.append(el('h3','Teacher and class portfolios'));
   content.append(el('p','Recorded efforts, action taken and action plans · HQ report reference '+data.updated));
   if(!data.students.length){content.append(el('p','No PB-1 target portfolios are available for this view.'));return;}
-  const classOf=student=>student.classId||(/^XII/.test(student.section)?'XII':'X');
   const subjectLabel=(student,item)=>classOf(student)==='X'&&/^(?:maths|mathematics)\s+(?:basic|standard)$/i.test(item.subject.trim())?'Maths':item.subject;
   const classCounts=new Map(['X','XII'].map(classId=>[classId,data.students.filter(student=>classOf(student)===classId).length]));
   let activeClass=view.classId||[...classCounts].find(([,count])=>count)[0],selected=view.student||'';
@@ -1856,7 +1860,7 @@ async function openSupportPortfolio(teacherMode=false){
   }
   function openTargetPortfolio(target){
    if(!data.students.some(student=>student.key===target.key)||!discard())return;
-   activeClass=target.classId;
+   activeClass=classOf(target);
    selected=target.key;
    teacher.value=previousTeacher='';
    drawClass(target.section);
@@ -2158,12 +2162,12 @@ async function openSupportPortfolio(teacherMode=false){
    ?'Marks source · Samagam final · Applied '+rollTimestamp(data.samagamImportedAt)
    :'Marks source · Local PB-1 records. Final Samagam marks are awaiting import.');
   controls.append(toggle,teacherEntry);
-  card.append(source,state,controls,task5Overview(data.overview),content);
+  card.append(source,state,controls,studentSearch,task5Overview(data.overview),content);
   drawPublication();render(data);return;
  }
  const {published,overview}=await request({action:'task-read',operation:'portfolio-directory'});
  if(!published){card.append(el('p','Task 5 is awaiting publication.'));return;}
- card.append(task5Overview(overview),el('p','Browse the student portfolios below. Assigned teachers use their PIN to save comments and reports.'),content);
+ card.append(studentSearch,task5Overview(overview),el('p','Browse the student portfolios below. Assigned teachers use their PIN to save comments and reports.'),content);
  const data=await withStaffViewing(read,'Open Task 5 staff portfolios','Open portfolios');
  if(data)render(data);
  else content.append(button('Open staff portfolios',async()=>{

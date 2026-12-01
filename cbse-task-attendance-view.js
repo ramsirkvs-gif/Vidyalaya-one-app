@@ -1,3 +1,4 @@
+import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {markStudentPhoto,observeStudentPhotos} from './cbse-student-photo.js';
 import {el,options} from './cbse-ui.js';
 import {rollTimestamp} from './cbse-roll-call-time.js';
@@ -131,16 +132,21 @@ function evidencePicker(editor,enabled){
 }
 
 export async function openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait}){
- const card=el('section',undefined,'task-card'),content=el('div');
+ const card=el('section',undefined,'task-card'),content=el('div'),studentSearch=el('section',undefined,'task-card');
+ studentSearch.hidden=true;
  host.replaceChildren(button('Back to task list',back),card);
- card.append(el('h2','Task 6 — '+ATTENDANCE_TASK_TITLE),el('p','Cumulative attendance through 31 October and 29 November 2026'));
+ card.append(el('h2','Task 6 — '+ATTENDANCE_TASK_TITLE),el('p','Cumulative attendance through 31 October and 29 November 2026'),studentSearch);
  const send=(operation,values={})=>request({action:principal?'task-principal':'task-read',operation,...values},principal);
  const pinSend=(taskOperation,staffId,pin,values={})=>request({action:'pin-submit',operation:'task-manager',taskOperation,staffId,pin,...values});
  const readStaff=()=>send('attendance6-staff-read');
  let evidenceEnabled;
- observeStudentPhotos(content,()=>({enabled:content.isConnected,revision:0,
+ observeStudentPhotos(card,()=>({enabled:card.isConnected,revision:0,
   fetch:studentKeys=>send('attendance6-photos',{studentKeys})}));
  function draw(data){
+  const findCase=new Map();
+  renderTaskStudentSearch(studentSearch,data.rows,{field,button,
+   portrait:student=>markStudentPhoto(portrait(student.name),student.key,'avatar'),
+   detail:student=>student.classId+'-'+student.section,open:student=>findCase.get(student.key)?.(student.key)});
   evidenceEnabled=data.evidenceEnabled;
   content.replaceChildren(el('p','Students below '+data.threshold+'% in either report. A dash means the student was not listed in that month’s low-attendance report.'));
   for(const [title,classes] of [['Part A · Classes X and XII',['X','XII']],['Part B · Classes IX and XI',['IX','XI']]]){
@@ -186,6 +192,16 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
       sectionGroup.append(list);
      }
      sectionGroup.addEventListener('toggle',()=>{if(sectionGroup.open)loadStudents();});
+     function openCase(key){
+      group.open=standard.open=sectionGroup.open=true;
+      loadStudents();
+      const record=[...sectionGroup.querySelectorAll('.task6-student')].find(student=>student.dataset.studentKey===key);
+      if(!record)return;
+      record.open=true;
+      record.querySelector('summary')?.focus({preventScroll:true});
+      record.scrollIntoView({block:'start'});
+     }
+     for(const student of inSection)findCase.set(student.key,openCase);
      if(inSection.some(student=>student.key===data.openStudent)){sectionGroup.open=true;loadStudents();}
      standard.append(sectionGroup);
     }
