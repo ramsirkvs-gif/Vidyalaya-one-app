@@ -138,18 +138,22 @@ export function halfYearlyReport(state,allowedIds,checkers=()=>[]){
 
 export function updateHalfYearly(state,input,allowedIds,now,checkers=()=>[],exam){
  const classId=exam?.classId||'XI',examName=exam?.name||'Half-Yearly';
- if(input.expectedRevision!==(state?.revision||0))throw Error('Class '+classId+' results changed. Reopen the analyser before saving.');
- if(input.operation==='half-yearly-unfreeze-all'){
+ const oneTimeReopen=input.operation==='half-yearly-reopen-once';
+ if(!oneTimeReopen&&input.expectedRevision!==(state?.revision||0))throw Error('Class '+classId+' results changed. Reopen the analyser before saving.');
+ if(oneTimeReopen||input.operation==='half-yearly-unfreeze-all'){
   if(allowedIds||classId!=='XI')throw Error('Principal access is required to reopen all Class XI Half-Yearly papers.');
+  if(oneTimeReopen&&(!state||state.december2026ReopenedAt))return state;
   const papers={...state?.papers};
+  const cutoff=oneTimeReopen?Date.parse('2026-12-01T05:56:36Z'):Infinity;
   let reopened=false;
   for(const [id,paper] of Object.entries(papers)){
-   if(paper.classId!=='XI'||!paper.approvedAt)continue;
+   if(paper.classId!=='XI'||!paper.approvedAt||paper.approvedAt>cutoff)continue;
    const {approvedAt,...openPaper}=paper;
    papers[id]={...openPaper,unfrozenAt:now};
    reopened=true;
   }
-  return reopened?{...state,papers,revision:(state.revision||0)+1}:state;
+  return reopened||oneTimeReopen?{...state,papers,revision:(state.revision||0)+1,
+   ...(oneTimeReopen?{december2026ReopenedAt:now}:{})}:state;
  }
  if(input.operation==='half-yearly-transfer'){
   if(allowedIds)throw Error('Principal access is required to transfer a subject.');

@@ -302,6 +302,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const [state,plan,overrides]=await Promise.all([read(statePath),ids&&!exam?read('cbse/taskMonitoring/published'):null,ids&&!exam?read('cbse/taskMonitoring/overrides'):null]);
    return {...halfYearlyReport(assignments(state,faculty,mission),ids,marksCheckers(plan,faculty,mission,overrides||{})),...(ids?{teacherIds:[...ids]}:{})};
   }
+  if(operation==='half-yearly-reopen-once'){
+   const state=await read(statePath);
+   if(!state||state.december2026ReopenedAt)return halfYearlyReport(assignments(state,faculty,mission));
+  }
   let imported;
   if(operation==='half-yearly-import'){
    if(!actor.uid)throw new AccessError('Principal access required.',403);
@@ -965,7 +969,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     if(!admin)throw new AccessError('Principal access required.',403);
     return saveClassIXComments(input,'qpAssignments',{uid:adminIdentity.uid});
    }
-   if(input.operation==='half-yearly-unfreeze-all'){
+   if(['half-yearly-unfreeze-all','half-yearly-reopen-once'].includes(input.operation)){
     if(!admin||!halfYearly)throw new AccessError('Principal access is required to reopen all Class XI Half-Yearly papers.',403);
     return halfYearlyWorkspace(input,{uid:adminIdentity.uid});
    }

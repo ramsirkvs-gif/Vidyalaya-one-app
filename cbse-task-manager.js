@@ -1337,7 +1337,8 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
  const open=async(staffId='',pin='',savedReport)=>{
   const send=(operation,values={},secret='')=>request(asPrincipal?{action:'task-principal',operation,exam:examId,...values}:
    {action:'pin-submit',operation:'task-manager',taskOperation:operation,exam:examId,staffId,pin:secret,...values},asPrincipal);
-  const data=savedReport||await send('pb1-read',{},pin);
+  const readOperation=asPrincipal&&examId==='half-yearly'?'half-yearly-reopen-once':'pb1-read';
+  const data=savedReport||await send(readOperation,{},pin);
   if(remedial){drawClassIXRemedial(data,drawClassIXExam);return;}
   const setup=asPrincipal&&examId?revision=>{
    const panel=halfYearlyImportPanel(data.roster,async csv=>{

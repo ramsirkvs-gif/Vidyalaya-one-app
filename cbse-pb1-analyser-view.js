@@ -296,6 +296,7 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
 
  const description=el('p',teacher?'Your assigned '+exam.current+' papers':publicView?exam.classes+' · Public student labels are coded':exam.classes+' · '+exam.current);
  card.append(el('h2',entryOnly?(approve?'Review and freeze ':'Update ')+exam.short+' marks':exam.title),description);
+ if(exam.classId==='XI'&&save)card.append(el('p','The Principal freezes Half-Yearly marks manually after review.'));
  if(setup)card.append(setup(()=>data.revision));
  card.append(content);
  host.replaceChildren(button(backLabel||(entryOnly?'Back to Wisdom Analyser':'Back to task list'),back),card);
