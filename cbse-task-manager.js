@@ -1,3 +1,4 @@
+import {renderXIHalfYearlyTask,xiHalfYearlyDraft,XI_HALF_YEARLY_TASK_TITLE} from './cbse-xi-half-yearly-task.js';
 import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,novemberAttendanceText} from './cbse-task-attendance-model.js';
 import {attendanceFigures,openAttendanceTask} from './cbse-task-attendance-view.js';
@@ -89,7 +90,8 @@ function catalogue(parent){
  list.sort((a,b)=>b.updatedAt-a.updatedAt);
  list.unshift({title:'Task 5 — '+PB1_CONFERENCE_TITLE+' · '+PB1_CONFERENCE_DATES,
   state:store.portfolioPublished?'Published':'Draft',open:openSupportPortfolio},
-  {title:'Task 6 — '+ATTENDANCE_TASK_TITLE,state:'October and November',open:openTask6});
+  {title:'Task 6 — '+ATTENDANCE_TASK_TITLE,state:'October and November',open:openTask6},
+  {title:XI_HALF_YEARLY_TASK_TITLE,state:'Performance overview',open:openXIHalfYearlyTask});
  const scroll=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals task-register');
  const head=table.createTHead().insertRow(),body=table.createTBody();
  for(const label of ['Task','Status','Updated (IST)','Open']){
@@ -1383,7 +1385,7 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
    await downloadTaskWorkbook(buildXISamagamWorkbook(ExcelJS,latest,rollTimestamp(fetchedAt)),
     'Class-XI-Half-Yearly-Result-Analysis-'+date+'-IST.xlsx');
   }:undefined;
-  renderPB1Analyser(host,data,{button,run,exam,setup,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadXISamagam,downloadMarks:asPrincipal&&!classIX?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?'Back to PB-1 report':classIX?'Back to Task 3':undefined,
+  renderPB1Analyser(host,data,{button,run,exam,setup,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadXISamagam,downloadMarks:asPrincipal&&!classIX?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?(examId==='half-yearly'?'Back to Half-Yearly task':'Back to PB-1 report'):classIX?'Back to Task 3':undefined,
    back:()=>{if(discard())return returnTo?returnTo():classIX?drawClassIXExam():asPrincipal?drawPrincipal():openExam();},
    unfreeze:asPrincipal?async({classId,sectionId,subjectId},expectedRevision)=>{
     const result=await send('pb1-unfreeze',{classId,sectionId,subjectId,expectedRevision});
@@ -1762,6 +1764,26 @@ function portfolioPortrait(name,photo){
   image.src=photo;
  }
  return avatar;
+}
+
+async function openXIHalfYearlyTask(){
+ if(!principal||!discard())return;
+ const existing=Object.entries(store.tasks||{}).find(([,record])=>record.draft.title===XI_HALF_YEARLY_TASK_TITLE);
+ const openDraft=async()=>{
+  if(existing)return openPrincipalTask(...existing);
+  const result=await admin({operation:'create',draft:xiHalfYearlyDraft(TASK_PRIORITIES[0])});
+  openPrincipalTask(result.taskId,store.tasks[result.taskId]);
+  message('Unpublished Half-Yearly draft created.');
+ };
+ const task=renderXIHalfYearlyTask(host,{button,field,back:drawPrincipal,
+  openDraft,draftLabel:existing?'Open task settings':'Create unpublished task draft',
+  refresh:openXIHalfYearlyTask,openMarks:()=>openPB1Analyser(false,'half-yearly',undefined,false,openXIHalfYearlyTask)});
+ try{
+  const report=await request({action:'task-principal',operation:'pb1-read',exam:'half-yearly'},true);
+  task.showMarks(report);
+ }catch(error){
+  task.showError(error.message);
+ }
 }
 
 function task5Overview(overview){
