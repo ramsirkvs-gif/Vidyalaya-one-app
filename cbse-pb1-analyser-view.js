@@ -317,7 +317,7 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
  });
  runAnalysis.classList.add('pb1-primary-action');
  toolbar.append(runAnalysis);
- if(downloadMarks)toolbar.append(button('Download latest PB-1 & XI Half-Yearly Excel',downloadMarks));
+ if(downloadMarks)toolbar.append(button('Download subject-wise marks Excel',downloadMarks));
  if(!entryOnly)toolbar.append(button('Class Teacher Analysis',async()=>{
   if(content.querySelector('[data-portal-dirty=true]')&&!confirm('Discard unsaved marks?'))return;
   if(refresh)data=await refresh(!publicView);

@@ -726,7 +726,7 @@ async function downloadLatestExamMarks(){
  const fetchedAt=Date.now();
  const filenameDate=new Date(fetchedAt+19_800_000).toISOString().slice(0,16).replace('T','-').replace(':','');
  await downloadTaskWorkbook(buildExamMarksWorkbook(ExcelJS,pb1,halfYearly,rollTimestamp(fetchedAt)),
-  'PB-1-and-Class-XI-Half-Yearly-Marks-'+filenameDate+'-IST.xlsx');
+  'PB-1-and-Class-XI-Half-Yearly-Subject-wise-Marks-'+filenameDate+'-IST.xlsx');
  message('Excel downloaded with the latest saved marks.');
 }
 
@@ -1347,7 +1347,7 @@ function drawAnalyserCards(){
   card.append(el('h3',exam.title),actions);
   cards.append(card);
  }
- if(principal)host.append(button('Download latest PB-1 & XI Half-Yearly Excel',downloadLatestExamMarks));
+ if(principal)host.append(button('Download subject-wise marks Excel',downloadLatestExamMarks));
  host.append(cards);
 }
 function classIXTable(panel,{headers,columns,rows,editors}){
