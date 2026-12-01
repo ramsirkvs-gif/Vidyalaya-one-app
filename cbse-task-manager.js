@@ -717,17 +717,58 @@ function downloadExcelBytes(bytes,filename){
 async function downloadTaskWorkbook(workbook,filename){
  downloadExcelBytes(await workbook.xlsx.writeBuffer(),filename);
 }
-async function downloadLatestExamMarks(){
- const [{ExcelJS},{buildExamMarksWorkbook}]=await Promise.all([taskExcel(),import('./cbse-exam-marks-excel.js')]);
- const [pb1,halfYearly]=await Promise.all([
-  request({action:'task-principal',operation:'pb1-read'},true),
-  request({action:'task-principal',operation:'pb1-read',exam:'half-yearly'},true)
- ]);
- const fetchedAt=Date.now();
- const filenameDate=new Date(fetchedAt+19_800_000).toISOString().slice(0,16).replace('T','-').replace(':','');
- await downloadTaskWorkbook(buildExamMarksWorkbook(ExcelJS,pb1,halfYearly,rollTimestamp(fetchedAt)),
-  'PB-1-and-Class-XI-Half-Yearly-Subject-wise-Marks-'+filenameDate+'-IST.xlsx');
- message('Excel downloaded with the latest saved marks.');
+async function openExamMarksDownload(initialClass='X'){
+ const {examMarksSubjects,buildSubjectMarksWorkbook}=await import('./cbse-exam-marks-excel.js');
+ const dialog=el('dialog',undefined,'task-start-dialog');
+ dialog.setAttribute('aria-label','Download subject-wise marks Excel');
+ const classField=field(dialog,'Class and exam','export-marks-class','select');
+ options(classField,[['X','Class X · PB-1'],['XI','Class XI · Half-Yearly'],['XII','Class XII · PB-1']],initialClass);
+ const subjectField=field(dialog,'Subject','export-marks-subject','select');
+ const status=el('p');status.setAttribute('role','status');
+ const download=el('button','Download selected subject Excel'),close=el('button','Close');
+ download.type=close.type='button';
+ const read=classId=>request({action:'task-principal',operation:'pb1-read',...(classId==='XI'?{exam:'half-yearly'}:{})},true);
+ async function loadSubjects(){
+  const classId=classField.value;
+  classField.disabled=subjectField.disabled=download.disabled=true;
+  status.textContent='Loading subjects…';
+  try{
+   const subjects=examMarksSubjects(await read(classId),classId);
+   options(subjectField,[['','Choose a subject'],...subjects],'');
+   status.textContent=subjects.length?'':'No subjects are available for this class.';
+  }catch(error){
+   options(subjectField,[['','Choose a subject']],'');
+   status.textContent=error.message;
+  }finally{classField.disabled=subjectField.disabled=false;}
+ }
+ classField.onchange=loadSubjects;
+ subjectField.onchange=()=>{download.disabled=!subjectField.value;status.textContent='';};
+ download.onclick=async()=>{
+  const classId=classField.value,key=subjectField.value,subject=subjectField.selectedOptions[0].textContent;
+  const exam=classId==='XI'?'Half-Yearly':'PB-1';
+  classField.disabled=subjectField.disabled=download.disabled=true;
+  status.textContent='Fetching the latest saved marks…';
+  try{
+   const {ExcelJS}=await taskExcel();
+   const latest=await read(classId),fetchedAt=Date.now();
+   if(!dialog.open)return;
+   const workbook=buildSubjectMarksWorkbook(ExcelJS,latest,{classId,exam,key,timestamp:rollTimestamp(fetchedAt)});
+   const date=new Date(fetchedAt+19_800_000).toISOString().slice(0,16).replace('T','-').replace(':','');
+   const filename=['Class',classId,exam,subject,date,'IST'].join('-').replace(/[^\p{L}\p{N}-]+/gu,'-')+'.xlsx';
+   const bytes=await workbook.xlsx.writeBuffer();
+   if(!dialog.open)return;
+   downloadExcelBytes(bytes,filename);
+   status.textContent='Downloaded '+subject+'. Choose another subject to continue.';
+  }catch(error){status.textContent=error.message;}
+  finally{classField.disabled=subjectField.disabled=download.disabled=false;}
+ };
+ close.onclick=()=>dialog.close();
+ const actions=el('div',undefined,'task-actions');actions.append(download,close);
+ dialog.prepend(el('h2','Download subject-wise marks Excel'));
+ dialog.append(actions,status);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);dialog.showModal();
+ void loadSubjects();
 }
 
 
@@ -1303,7 +1344,7 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
    if(transfer)panel.append(transfer);
    return panel;
   }:undefined;
-  renderPB1Analyser(host,data,{button,run,exam,setup,downloadMarks:asPrincipal&&!classIX?downloadLatestExamMarks:undefined,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?'Back to PB-1 report':classIX?'Back to Task 3':undefined,
+  renderPB1Analyser(host,data,{button,run,exam,setup,downloadMarks:asPrincipal&&!classIX?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?'Back to PB-1 report':classIX?'Back to Task 3':undefined,
    back:()=>{if(discard())return returnTo?returnTo():classIX?drawClassIXExam():asPrincipal?drawPrincipal():openExam();},
    unfreeze:asPrincipal?async({classId,sectionId,subjectId},expectedRevision)=>{
     const result=await send('pb1-unfreeze',{classId,sectionId,subjectId,expectedRevision});
@@ -1347,7 +1388,7 @@ function drawAnalyserCards(){
   card.append(el('h3',exam.title),actions);
   cards.append(card);
  }
- if(principal)host.append(button('Download subject-wise marks Excel',downloadLatestExamMarks));
+ if(principal)host.append(button('Download subject-wise marks Excel',()=>openExamMarksDownload()));
  host.append(cards);
 }
 function classIXTable(panel,{headers,columns,rows,editors}){
