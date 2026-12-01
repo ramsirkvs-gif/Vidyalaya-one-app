@@ -19,23 +19,15 @@ export function xiHalfYearlyDraft(priority){
  };
 }
 
-// Consolidated Samagam exports prepared at 15:58 IST on 1 December 2026.
+// Consolidated Samagam export prepared at 17:48 IST on 1 December 2026.
 const samagam=[
- ['Science','XI A–B',77,74,46,11],
- ['Commerce','XI C',40,40,31,5],
- ['Humanities','XI D–E',76,75,55,13],
-];
-const total=samagam.reduce((sums,row)=>sums.map((sum,index)=>sum+row[index+2]),[0,0,0,0]);
-const rate=(passed,appeared)=>(100*passed/appeared).toFixed(2)+'%';
-
-// Five Half-Yearly marks statements and two Principal-confirmed Economics marks.
-const marksReview=[
- ['Science','XI A–B',77,36,1,40,23,5],
+ ['Science','XI A–B',77,74,3,0,48,9],
  ['Commerce','XI C',40,40,0,0,31,5],
  ['Humanities','XI D–E',76,75,1,0,55,13],
 ];
-const comparisonGroups=[...marksReview,['Class XI overall','XI A–E',
- ...marksReview.reduce((sums,row)=>sums.map((sum,index)=>sum+row[index+2]),[0,0,0,0,0,0])]];
+const comparisonGroups=[...samagam,['Class XI overall','XI A–E',
+ ...samagam.reduce((sums,row)=>sums.map((sum,index)=>sum+row[index+2]),[0,0,0,0,0,0])]];
+const rate=(passed,appeared)=>(100*passed/appeared).toFixed(2)+'%';
 const comparisonHeaders=['Stream','Sections','Enrolled','Appeared','Absent','Incomplete','Passed','Failed','Pass %','Failed in one subject'];
 const comparisonCells=([stream,sections,enrolled,appeared,absent,incomplete,passed,single])=>
  [stream,sections,enrolled,appeared,absent,incomplete,passed,appeared-passed,appeared?rate(passed,appeared):'—',single];
@@ -66,15 +58,11 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
  host.replaceChildren(button('Back to task list',back),page);
 
  overview.append(el('h3','Half-Yearly performance overview'),
-  el('p','Samagam consolidated results · Exported 1 December 2026 at 3:58 pm IST'));
- appendTable(overview,['Stream','Sections','Enrolled','Appeared','Absent','Passed','Failed','Pass %','Failed in one subject'],
-  [...samagam,['Class XI overall','XI A–E',...total]].map(([stream,sections,enrolled,appeared,passed,single])=>
-   [stream,sections,enrolled,appeared,enrolled-appeared,passed,appeared-passed,rate(passed,appeared),single]));
- overview.append(el('p','AI is excluded from overall results. Pass percentage uses students who appeared. Samagam reported zero students awaiting marks entry.'));
- comparison.append(el('h3','Recalculation from the five marks statements'),
-  el('p','Includes the two Economics marks confirmed by the Principal. AI is excluded. The app’s overall rule requires five assigned non-AI subjects per student.'));
- appendTable(comparison,comparisonHeaders,comparisonGroups.map(comparisonCells));
- comparison.append(el('p','The XI A statement has no Physics or Economics column. The two Economics entries complete two five-subject records. The other 40 XI A records have four subjects in the supplied file. Rates in this recalculation apply to the appeared count shown and are provisional.'));
+  el('p','Samagam consolidated results · Exported 1 December 2026 at 5:48 pm IST'));
+ appendTable(overview,comparisonHeaders,comparisonGroups.map(comparisonCells));
+ overview.append(el('p','AI is excluded from overall results. Pass percentage uses students who appeared.'));
+ comparison.append(el('h3','App marks review'),
+  el('p','Critical Fail and Borderline Pass are app follow-up categories. Student-level verification for XI A requires the Half-Yearly Physics marks by roll number.'));
  const appComparison=el('section');
  appComparison.append(el('h4','Comparison with saved app marks'),el('p','Checking saved app marks…'));
  comparison.append(appComparison);
@@ -96,14 +84,14 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
   },
   showMarks(report){
    const appRows=comparisonGroups.map(([stream,sections],index)=>{
-    const row=xiSamagamAnalysis(report,index===marksReview.length?'':stream).overall.rows.at(-1);
+    const row=xiSamagamAnalysis(report,index===samagam.length?'':stream).overall.rows.at(-1);
     const [, ,enrolled,appeared,absent,incomplete,passed]=row;
     return [stream,sections,enrolled,appeared,absent,incomplete,passed,row[14]];
    });
    const matches=appRows.every((row,index)=>row.slice(2).every((value,column)=>value===comparisonGroups[index][column+2]));
    appComparison.lastElementChild.textContent=matches?
-    'The saved app totals match the recalculation for all streams and Class XI overall.':
-    'The saved app totals differ from the recalculation. Compare the counts below.';
+    'The saved app totals match the Samagam export for all streams and Class XI overall.':
+    'The saved app totals differ from the Samagam export. Compare the counts below.';
    appendTable(appComparison,comparisonHeaders,appRows.map(comparisonCells));
    const students=new Map((report.roster||[]).filter(student=>student.classId==='XI')
     .map(student=>[student.key,{...student,papers:[]}]));
