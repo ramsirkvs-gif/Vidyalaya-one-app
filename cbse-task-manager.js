@@ -1,4 +1,4 @@
-import {renderXIHalfYearlyTask,xiHalfYearlyDraft,XI_HALF_YEARLY_TASK_TITLE} from './cbse-xi-half-yearly-task.js';
+import {renderXIHalfYearlyTask,planXIAbsenceUpdates,xiHalfYearlyDraft,XI_HALF_YEARLY_TASK_TITLE} from './cbse-xi-half-yearly-task.js';
 import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,novemberAttendanceText} from './cbse-task-attendance-model.js';
 import {attendanceFigures,openAttendanceTask} from './cbse-task-attendance-view.js';
@@ -1775,7 +1775,27 @@ async function openXIHalfYearlyTask(){
   openPrincipalTask(result.taskId,store.tasks[result.taskId]);
   message('Unpublished Half-Yearly draft created.');
  };
- const task=renderXIHalfYearlyTask(host,{button,field,back:drawPrincipal,loadExcel:taskExcel,
+ const send=(operation,values={})=>request({action:'task-principal',operation,exam:'half-yearly',...values},true);
+ const saveAbsences=async absences=>{
+  const report=await send('pb1-read');
+  const {groups,skipped}=planXIAbsenceUpdates(report,absences);
+  const count=groups.reduce((sum,group)=>sum+group.entries.length,0);
+  const issues=skipped.length?' Review separately: '+skipped.join('; '):'';
+  if(!count)return 'No missing AB entries can be saved.'+issues;
+  if(!confirm('Save AB for '+count+' blank Half-Yearly marks, including any matching AI absences?'))return 'Save cancelled.'+issues;
+  let revision=report.revision,saved=0;
+  try{
+   for(const {paper:{classId,sectionId,subjectId,maximum},entries} of groups){
+    const result=await send('pb1-save',{classId,sectionId,subjectId,expectedRevision:revision,expectedMaximum:maximum,entries});
+    revision=result.revision;
+    saved+=entries.length;
+   }
+  }catch(error){
+   return 'Saved '+saved+' of '+count+' AB entries. '+error.message+' Retry to check the remaining entries.'+issues;
+  }
+  return 'Saved '+saved+' missing AB entries.'+issues;
+ };
+ const task=renderXIHalfYearlyTask(host,{button,field,back:drawPrincipal,loadExcel:taskExcel,saveAbsences,
   openDraft,draftLabel:existing?'Open task settings':'Create unpublished task draft',
   refresh:openXIHalfYearlyTask,openMarks:()=>openPB1Analyser(false,'half-yearly',undefined,false,openXIHalfYearlyTask)});
  try{

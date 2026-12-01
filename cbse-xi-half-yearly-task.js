@@ -136,7 +136,35 @@ export async function readXIAbsenceStatements(ExcelJS,files){
  return absences;
 }
 
-export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks,openDraft,draftLabel,loadExcel}){
+const absenceSubjectKey=value=>{
+ const key=value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+ return ({COMPUTERSCIENCE:'CS',MATHEMATICS:'MATHS',MATH:'MATHS',HINDICORE:'HINDI',
+  INFORMATICSPRACTICES:'IP',ARTIFICIALINTELLIGENCE:'AI',ARTIFICIALINTELLIGENCENEW:'AI'})[key]||key;
+};
+const absenceNameKey=value=>value.normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');
+
+export function planXIAbsenceUpdates(report,entries){
+ const groups=new Map(),skipped=[];
+ for(const {student,subjects} of entries){
+  for(const subject of subjects){
+   const matches=report.rows.filter(row=>{
+    const paper=report.scopes[row.scope];
+    return paper?.classId==='XI'&&paper.section===student.section&&absenceNameKey(row.name)===absenceNameKey(student.name)&&
+     absenceSubjectKey(paper.subject)===absenceSubjectKey(subject);
+   });
+   const label=student.name+' · '+subject;
+   if(matches.length!==1){skipped.push(label+' (no unique match)');continue;}
+   const [row]=matches,paper=report.scopes[row.scope];
+   if(row.current?.absent)continue;
+   if(row.current||paper.approvedAt){skipped.push(label+(row.current?' (saved mark)':' (frozen paper)'));continue;}
+   if(!groups.has(row.scope))groups.set(row.scope,{paper,entries:[]});
+   groups.get(row.scope).entries.push({key:row.key,mark:'AB',previous:null});
+  }
+ }
+ return {groups:[...groups.values()],skipped};
+}
+
+export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks,openDraft,draftLabel,loadExcel,saveAbsences}){
  const page=el('section',undefined,'task-card');
  const search=el('section',undefined,'task-card');
  const overview=el('section',undefined,'task-card xi-exam-overview');
@@ -177,6 +205,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    main.map(({student,subjects})=>[student.name,'XI '+student.section,subjects.length,subjects.join(', ')]));
   if(ai.length)result.append(el('p','AI retests ('+ai.length+') · '+ai.map(({student})=>student.name+' (XI '+student.section+')').join(', ')));
  };
+ let importedAbsences;
  let usingStatements=false;
  const importResult=el('p');
  importResult.setAttribute('role','status');
@@ -187,10 +216,16 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
   const {ExcelJS}=await loadExcel();
   const entries=await readXIAbsenceStatements(ExcelJS,importFiles.files);
   usingStatements=true;
+  importedAbsences=entries;
+  save.hidden=false;
   showAbsences(entries,'Source · Samagam statements selected for this view.');
   importResult.textContent='Samagam absences loaded.';
  });
- retests.append(retestSummary,result,importLabel,apply,importResult);
+ const save=button('Save missing AB entries',async()=>{
+  importResult.textContent=await saveAbsences(importedAbsences);
+ });
+ save.hidden=true;
+ retests.append(retestSummary,result,importLabel,apply,save,importResult);
  overview.append(retests);
  comparison.append(el('h3','App marks review'),
   el('p','Critical Fail and Borderline Pass are app follow-up categories. The refreshed XI A statement includes Physics by roll number. The updated XI A and XI B statements reconcile with the latest Samagam pass counts.'));
