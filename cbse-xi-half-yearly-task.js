@@ -202,7 +202,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    const name=field(search,'Find a student by name','xi-student-name','search');
    name.placeholder='Type all or part of a name';
    const filters=el('div',undefined,'xi-filter-strips');
-   search.append(filters);
+   targetsPanel.append(filters);
    const choices=(values,label)=>[['',label],...[...new Set(values.filter(Boolean))].sort(subjectOrder).map(value=>[value,value])];
    const entries=[...students.values()].map(student=>{
     student.papers.sort((a,b)=>subjectOrder(a.paper.subject,b.paper.subject));
@@ -227,7 +227,8 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    status.setAttribute('role','status');
    const results=el('div',undefined,'task5-target-list xi-ranked-list');
    targetsPanel.hidden=false;
-   targetsPanel.append(el('h3','Student performance targets'),el('p','Students are ranked from most to fewest failed subjects. AI is excluded from the ranking.'),status,results);
+   targetsPanel.prepend(el('h3','Student performance targets'));
+   targetsPanel.append(el('p','Students are ranked from most to fewest failed subjects. AI is excluded from the ranking.'),status,results);
    function draw(){
     const words=name.value.toLowerCase().trim().split(/\s+/);
     const matches=entries.filter(student=>{
