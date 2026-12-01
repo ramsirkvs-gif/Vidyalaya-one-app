@@ -421,3 +421,7 @@
 .task6-pdf-pages canvas{display:block;width:100%;height:auto;background:#fff}
 .task6-document-toolbar p{margin:0}
 .task6-document-toolbar button:disabled{opacity:.55;cursor:default}
+
+.xi-stream-failure-dialog{width:min(72rem,calc(100vw - 1.5rem))}
+.xi-stream-failure-dialog .pb1-table{min-width:54rem}
+.xi-stream-failure-dialog .task5-target-mark{display:inline-block}

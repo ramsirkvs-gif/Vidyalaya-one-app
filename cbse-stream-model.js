@@ -1,7 +1,7 @@
 const mapping={A:'Science',B:'Science',C:'Commerce',D:'Humanities',E:'Humanities'};
 export const XII_STREAMS=['Science','Commerce','Humanities'];
 export function sectionStream(classId,section,saved=''){
- if(classId!=='XII')return saved||'';
+ if(classId!=='XII'&&classId!=='XI')return saved||'';
  return mapping[String(section||'').trim().toUpperCase()]||(/^humanit/i.test(saved)?'Humanities':saved||'');
 }
 export function xiiStreamGroups(people){

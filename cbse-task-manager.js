@@ -1366,7 +1366,16 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
    await open('', '',updated);
    message('Reopened '+frozen+' Class XI Half-Yearly '+(frozen===1?'paper':'papers')+' for teacher marks entry.');
   }:undefined;
-  renderPB1Analyser(host,data,{button,run,exam,setup,unfreezeAll,downloadMarks:asPrincipal&&!classIX?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?'Back to PB-1 report':classIX?'Back to Task 3':undefined,
+  const readXIStreamMarks=asPrincipal&&examId==='half-yearly'?()=>send('pb1-read'):undefined;
+  const downloadXIStreamMarks=readXIStreamMarks?async()=>{
+   const [{ExcelJS},{buildXIStreamFailureWorkbook}]=await Promise.all([taskExcel(),import('./cbse-xi-stream-failures.js')]);
+   const latest=await readXIStreamMarks();
+   const fetchedAt=Date.now();
+   const date=new Date(fetchedAt+19_800_000).toISOString().slice(0,16).replace('T','-').replace(':','');
+   await downloadTaskWorkbook(buildXIStreamFailureWorkbook(ExcelJS,latest,rollTimestamp(fetchedAt)),
+    'Class-XI-Half-Yearly-Stream-wise-Failures-'+date+'-IST.xlsx');
+  }:undefined;
+  renderPB1Analyser(host,data,{button,run,exam,setup,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadMarks:asPrincipal&&!classIX?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?'Back to PB-1 report':classIX?'Back to Task 3':undefined,
    back:()=>{if(discard())return returnTo?returnTo():classIX?drawClassIXExam():asPrincipal?drawPrincipal():openExam();},
    unfreeze:asPrincipal?async({classId,sectionId,subjectId},expectedRevision)=>{
     const result=await send('pb1-unfreeze',{classId,sectionId,subjectId,expectedRevision});

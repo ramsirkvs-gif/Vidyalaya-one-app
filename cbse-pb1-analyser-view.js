@@ -1,3 +1,4 @@
+import {xiStreamFailures,xiFailureCellText} from './cbse-xi-stream-failures.js';
 import {el,options} from './cbse-ui.js';
 import {pb1ClassAnalysis} from './cbse-pb1-class-analysis.js';
 import {pb1Metrics,pb1CategoryCounts,pb1SmartSummary,pb1SmartStudents,PAPER_COMMENT_LIMIT} from './cbse-pb1-analyser-model.js';
@@ -288,7 +289,7 @@ function renderMarksGraph(parent,grouped,exam){
  if(graph.childElementCount)parent.append(graph);else parent.append(el('p','No records match these filters.'));
 }
 
-export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,back,teacher,publicView,entryOnly,openEntry,openNames,refresh,exam=PB1_ANALYSER,setup,requestedPaper,backLabel,openPrincipalReview,hqVerification,downloadHQVerification,downloadMarks,unfreezeAll}){
+export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,back,teacher,publicView,entryOnly,openEntry,openNames,refresh,exam=PB1_ANALYSER,setup,requestedPaper,backLabel,openPrincipalReview,hqVerification,downloadHQVerification,downloadMarks,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks}){
  const card=el('section',undefined,'task-card pb1-analyser'),toolbar=el('div',undefined,'task-actions'),content=el('div');
  const filters=el('div',undefined,'pb1-filters'),report=el('div');
  let entering=entryOnly,entryAction,classMode=false;
@@ -320,6 +321,31 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
  toolbar.append(runAnalysis);
  if(unfreezeAll)toolbar.append(button('Unfreeze all XI Half-Yearly marks',unfreezeAll));
  if(downloadMarks)toolbar.append(button('Download subject-wise marks Excel',downloadMarks));
+ if(readXIStreamMarks)toolbar.append(button('XI stream-wise failure sheet',async()=>{
+  const streams=xiStreamFailures(await readXIStreamMarks());
+  const dialog=el('dialog',undefined,'task-start-dialog pb1-student-dialog xi-stream-failure-dialog');
+  dialog.setAttribute('aria-label','Class XI Half-Yearly stream-wise failure sheet');
+  dialog.append(el('h2','Class XI Half-Yearly · Stream-wise failure sheet'),
+   el('p','One row per student with at least one recorded failure. AB means absent, Pending means no saved mark, and a dash means the student is not enrolled in that subject.'));
+  const stream=control(dialog,'Stream'),body=el('div');
+  options(stream,streams.map(group=>[group.name,group.name+(group.sections.length?' · XI '+group.sections.join(', '):'')]));
+  const actions=el('div',undefined,'task-actions');
+  actions.append(button('Download stream-wise Excel',downloadXIStreamMarks),button('Close',()=>dialog.close()));
+  dialog.append(actions,body);
+  stream.onchange=()=>{
+   const group=streams.find(group=>group.name===stream.value);
+   body.replaceChildren(el('p',group.students.length+' students with a recorded failure'));
+   if(!group.students.length)return;
+   table(body,['Student','Section','Roll','Failed subjects',...group.subjects],group.students.map(student=>
+    [student.name,student.section,student.roll,student.failed,...student.cells.map(mark=>{
+     const text=xiFailureCellText(mark);
+     const style={'Critical Fail':'critical',Fail:'red','Borderline Pass':'yellow'}[mark?.status];
+     return style?el('span',text,'task5-target-mark '+style):text;
+    })]));
+  };
+  stream.onchange();
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+ }));
  if(!entryOnly)toolbar.append(button('Class Teacher Analysis',async()=>{
   if(content.querySelector('[data-portal-dirty=true]')&&!confirm('Discard unsaved marks?'))return;
   if(refresh)data=await refresh(!publicView);
