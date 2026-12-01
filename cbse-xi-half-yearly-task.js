@@ -44,7 +44,7 @@ function displayMark(mark){
 }
 
 function openStudentPortfolio(student,button){
- const dialog=el('dialog',undefined,'task-start-dialog pb1-student-dialog');
+ const dialog=el('dialog',undefined,'task-start-dialog pb1-student-dialog xi-student-portfolio');
  dialog.setAttribute('aria-label','Half-Yearly portfolio for '+student.name);
  const content=el('article');
  const profile=el('header',undefined,'portfolio-profile-heading');
@@ -54,7 +54,7 @@ function openStudentPortfolio(student,button){
  profile.append(copy);
  content.append(profile,el('p',student.failures.length+' failed subjects · '+
   student.targets.filter(({band})=>band==='yellow').length+' borderline passes'));
- const performance=el('section',undefined,'task-card');
+ const performance=el('section',undefined,'xi-portfolio-performance');
  performance.append(el('h3','Subject performance'));
  if(!student.papers.length)performance.append(el('p','No papers assigned.'));
  else appendTable(performance,['Subject','Subject teacher','PT-1','Half-Yearly','Half-Yearly status'],
@@ -195,7 +195,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    options(teacher,choices(subjects.map(paper=>paper.teacher),'All teachers'));
    const status=el('p');
    status.setAttribute('role','status');
-   const results=el('div',undefined,'task5-target-list');
+   const results=el('div',undefined,'task5-target-list xi-ranked-list');
    search.append(el('h4','Student performance targets'),el('p','Students are ranked from most to fewest failed subjects. AI is excluded from the ranking.'),status,results);
    function draw(){
     const words=name.value.toLowerCase().trim().split(/\s+/);
@@ -226,15 +226,15 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
        student.targets.filter(({band})=>band==='yellow').length+' borderline'].filter(Boolean).join(' · ')));
      const arrow=el('span','›','portfolio-student-arrow');
      arrow.setAttribute('aria-hidden','true');
-     open.append(copy,arrow);
-     card.append(open);
-     const targetList=el('ul',undefined,'task5-target-subjects');
+     const targetList=el('span',undefined,'xi-target-chips');
      for(const {paper,mark,band} of student.targets){
-      const item=el('li',undefined,'task5-target-mark '+band);
-      item.append(el('strong',paper.subject),el('span',mark.score+'/'+mark.maximum+' · '+bandLabels[band]));
+      const item=el('span',paper.subject+' '+mark.score+'/'+mark.maximum,'task5-target-mark '+band);
+      item.title=bandLabels[band];
+      item.setAttribute('aria-label',item.textContent+' '+bandLabels[band]);
       targetList.append(item);
      }
-     if(targetList.children.length)card.append(targetList);
+     open.append(copy,targetList,arrow);
+     card.append(open);
      results.append(card);
     }
    }
