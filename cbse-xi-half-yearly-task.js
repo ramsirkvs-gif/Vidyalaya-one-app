@@ -1,5 +1,6 @@
 import {xiSamagamAnalysis} from './cbse-xi-samagam-analysis.js';
 import {el,options} from './cbse-ui.js';
+import {pb1ResultBand} from './cbse-academic-exam-kind.js';
 import {sectionStream} from './cbse-stream-model.js';
 
 export const XI_HALF_YEARLY_TASK_TITLE='XI Half-Yearly Academic Performance Status and Action Plan';
@@ -32,6 +33,10 @@ const comparisonHeaders=['Stream','Sections','Enrolled','Appeared','Absent','Inc
 const comparisonCells=([stream,sections,enrolled,appeared,absent,incomplete,passed,single])=>
  [stream,sections,enrolled,appeared,absent,incomplete,passed,appeared-passed,appeared?rate(passed,appeared):'—',single];
 
+const bandLabels={critical:'Critical Fail',red:'Fail',yellow:'Borderline Pass',pass:'Pass',green:'Pass'};
+const isMain=paper=>!paper.additional&&!/^(AI|Artificial Intelligence)\b/i.test(paper.subject);
+const isFailure=band=>band==='critical'||band==='red';
+
 function appendTable(parent,headers,rows){
  const wrap=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals');
  const head=table.createTHead().insertRow(),body=table.createTBody();
@@ -62,7 +67,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
  appendTable(overview,comparisonHeaders,comparisonGroups.map(comparisonCells));
  overview.append(el('p','AI is excluded from overall results. Pass percentage uses students who appeared.'));
  comparison.append(el('h3','App marks review'),
-  el('p','Critical Fail and Borderline Pass are app follow-up categories. Student-level verification for XI A requires the Half-Yearly Physics marks by roll number.'));
+  el('p','Critical Fail and Borderline Pass are app follow-up categories. The refreshed XI A statement includes Physics by roll number. The updated XI A and XI B statements reconcile with the latest Samagam pass counts.'));
  const appComparison=el('section');
  appComparison.append(el('h4','Comparison with saved app marks'),el('p','Checking saved app marks…'));
  comparison.append(appComparison);
@@ -93,13 +98,36 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
     'The saved app totals match the Samagam export for all streams and Class XI overall.':
     'The saved app totals differ from the Samagam export. Compare the counts below.';
    appendTable(appComparison,comparisonHeaders,appRows.map(comparisonCells));
+   const subjectResults=el('details');
+   subjectResults.append(el('summary','Subject-wise results by stream'));
+   for(const [stream] of samagam){
+    const group=el('details');
+    group.append(el('summary',stream));
+    for(const block of xiSamagamAnalysis(report,stream).subjects){
+     const subject=el('details');
+     subject.append(el('summary',block.title),el('p','From saved Half-Yearly app marks.'));
+     appendTable(subject,block.headers,block.rows);
+     group.append(subject);
+    }
+    subjectResults.append(group);
+   }
+   const subjectRanking=el('details');
+   subjectRanking.append(el('summary','Subjects ranked by number of failures'));
+   const ranked=xiSamagamAnalysis(report).subjects.filter(block=>isMain({subject:block.title})).map(block=>{
+    const [, , ,appeared,passed,passRate]=block.rows.at(-1);
+    return [block.title,appeared,passed,appeared-passed,passRate];
+   }).sort((a,b)=>b[3]-a[3]||a[0].localeCompare(b[0]));
+   appendTable(subjectRanking,['Subject','Appeared','Passed','Failed','Pass %'],ranked);
+   overview.append(subjectRanking,subjectResults);
    const students=new Map((report.roster||[]).filter(student=>student.classId==='XI')
     .map(student=>[student.key,{...student,papers:[]}]));
    for(const row of report.rows){
     const paper=report.scopes[row.scope];
     if(paper.classId!=='XI')continue;
     if(!students.has(row.key))students.set(row.key,{...row,papers:[]});
-    students.get(row.key).papers.push({paper,mark:row.current});
+    const mark=row.current;
+    const band=mark?.absent?'':mark?.band||pb1ResultBand(mark?.percentage,mark?.maximum,mark?.importSource);
+    students.get(row.key).papers.push({paper,mark,band});
    }
    search.lastElementChild.textContent='Search current saved marks by student name. These marks are read from the app separately from the Samagam export.';
    if(!students.size){search.append(el('p','No Class XI roster or marks are available in the app.'));return;}
@@ -107,27 +135,67 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    name.placeholder='Type all or part of a name';
    const stream=field(search,'Stream','xi-stream','select');
    options(stream,[['','All streams'],...samagam.map(([label])=>[label,label])]);
-   const results=el('div');
-   search.append(results);
+   const section=field(search,'Section','xi-section','select');
+   const subject=field(search,'Subject','xi-subject','select');
+   const teacher=field(search,'Subject teacher','xi-teacher','select');
+   const filter=field(search,'Show','xi-target','select');
+   options(filter,[['targets','Performance targets'],['failures','All failures'],['single','Exactly one failed subject'],
+    ['critical','Critical Fail'],['borderline','Borderline Pass'],['all','All students']]);
+   const choices=(values,label)=>[['',label],...[...new Set(values.filter(Boolean))].sort().map(value=>[value,value])];
+   const entries=[...students.values()].map(student=>{
+    const main=student.papers.filter(({paper})=>isMain(paper));
+    const targets=main.filter(({band})=>isFailure(band)||band==='yellow');
+    const failures=targets.filter(({band})=>isFailure(band));
+    const complete=main.length===5&&main.every(({mark})=>!mark?.absent&&Number.isFinite(mark?.score));
+    return {...student,targets,failures,complete};
+   }).sort((a,b)=>b.failures.length-a.failures.length||b.targets.length-a.targets.length||
+    a.section.localeCompare(b.section)||a.name.localeCompare(b.name));
+   const subjects=entries.flatMap(student=>student.papers.filter(({paper})=>isMain(paper)).map(({paper})=>paper));
+   options(section,choices(entries.map(student=>student.section),'All sections'));
+   options(subject,choices(subjects.map(paper=>paper.subject),'All subjects'));
+   options(teacher,choices(subjects.map(paper=>paper.teacher),'All teachers'));
+   const status=el('p');
+   status.setAttribute('role','status');
+   const results=el('div',undefined,'task5-target-list');
+   search.append(el('h4','Student performance targets'),el('p','Students are ranked from most to fewest failed subjects. AI is excluded from the ranking.'),status,results);
    function draw(){
     const words=name.value.toLowerCase().trim().split(/\s+/);
-    const matches=[...students.values()].filter(student=>
-     (!stream.value||sectionStream('XI',student.section)===stream.value)&&words.every(word=>student.name.toLowerCase().includes(word)));
+    const matches=entries.filter(student=>{
+     if(!words.every(word=>student.name.toLowerCase().includes(word))||
+      (stream.value&&sectionStream('XI',student.section)!==stream.value)||
+      (section.value&&student.section!==section.value))return false;
+     const selected=({paper})=>(!subject.value||paper.subject===subject.value)&&(!teacher.value||paper.teacher===teacher.value);
+     const targets=student.targets.filter(selected);
+     if(filter.value==='all')return !subject.value&&!teacher.value||student.papers.some(selected);
+     if(filter.value==='failures')return targets.some(({band})=>isFailure(band));
+     if(filter.value==='single')return student.complete&&student.failures.length===1&&student.failures.some(selected);
+     if(filter.value==='critical')return targets.some(({band})=>band==='critical');
+     if(filter.value==='borderline')return targets.some(({band})=>band==='yellow');
+     return targets.length>0;
+    });
     results.replaceChildren();
-    if(!name.value.trim())return;
-    if(!matches.length){results.append(el('p','No matching Class XI students.'));return;}
-    for(const student of matches.sort((a,b)=>a.name.localeCompare(b.name)).slice(0,12)){
-     const details=el('details');
-     details.append(el('summary',student.name+' · XI '+student.section+' · '+sectionStream('XI',student.section)));
+    status.textContent=matches.length?matches.length+' matching students':'No matching Class XI students.';
+    for(const student of matches){
+     const details=el('details',undefined,'task5-target-row');
+     details.append(el('summary',student.name+' · XI '+student.section+' · Roll '+student.roll+
+      ' · '+student.failures.length+' failed · '+student.targets.filter(({band})=>band==='yellow').length+' borderline'));
+     const targetList=el('ul',undefined,'task5-target-subjects');
+     for(const {paper,mark,band} of student.targets){
+      const item=el('li',undefined,'task5-target-mark '+band);
+      item.append(el('strong',paper.subject),el('span',mark.score+'/'+mark.maximum+' · '+bandLabels[band]));
+      targetList.append(item);
+     }
+     if(targetList.children.length)details.append(targetList);
      if(!student.papers.length)details.append(el('p','No papers assigned.'));
-     else appendTable(details,['Subject','Teacher','Marks','Status'],student.papers.map(({paper,mark})=>
+     else appendTable(details,['Subject','Teacher','Marks','Status'],student.papers.map(({paper,mark,band})=>
       [paper.subject,paper.teacher||'Unassigned',
        mark?.absent?'AB':Number.isFinite(mark?.score)?mark.score+' / '+mark.maximum:'—',
-       mark?.absent?'Absent':!Number.isFinite(mark?.score)?'Pending':mark.failed?'Fail':'Pass']));
+       mark?.absent?'Absent':!Number.isFinite(mark?.score)?'Pending':bandLabels[band]||'Pass']));
      results.append(details);
     }
    }
-   name.oninput=stream.onchange=draw;
+   name.oninput=stream.onchange=section.onchange=subject.onchange=teacher.onchange=filter.onchange=draw;
+   draw();
   },
  };
 }
