@@ -44,6 +44,23 @@ export function assignClassIXMathsD(state,staff,identityIds){
  return {...state,papers:{...state.papers,[key]:paper}};
 }
 
+export function assignClassXIIP(state,staff,identityIds){
+ const official=secondaryStaffEntry({name:'Mr. Partha P. Borah'});
+ const matches=Object.entries(staff).filter(([,person])=>person.status==='active'&&secondaryStaffEntry(person)?.serial===official.serial);
+ const isIP=paper=>paper.classId==='XI'&&/^(?:IP|INFORMATICS PRACTICES)(?:\s*\(065\))?$/i.test(paper.subject.trim());
+ const entries=Object.entries(state?.papers||{}).filter(([,paper])=>isIP(paper));
+ const assigned=new Set(entries.map(([,paper])=>paper.teacherId));
+ const established=matches.filter(([candidate])=>assigned.has(candidate));
+ const candidates=established.length?established:matches;
+ const id=candidates[0]?.[0];
+ if(!entries.length||!id||!candidates.every(([candidate])=>identityIds(id).includes(candidate)))return state;
+ const changes=entries.filter(([,paper])=>paper.teacherId!==id||paper.teacher!==staff[id].name);
+ if(!changes.length)return state;
+ const papers={...state.papers};
+ for(const [key,paper] of changes)papers[key]={...paper,teacherId:id,teacher:staff[id].name};
+ return {...state,papers};
+}
+
 function result(value,maximum,exam){
  const absent=value==='AB',percentage=absent?null:value*100/maximum,band=pb1ResultBand(percentage,maximum);
  return {score:absent?null:value,maximum,percentage,absent,band,failed:band==='critical'||band==='red',borderline:band==='yellow',exam};
