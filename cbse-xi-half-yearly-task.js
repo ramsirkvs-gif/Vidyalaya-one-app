@@ -225,7 +225,9 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
   importResult.textContent=await saveAbsences(importedAbsences);
  });
  save.hidden=true;
- retests.append(retestSummary,result,importLabel,apply,save,importResult);
+ const retestSettings=el('details',undefined,'xi-extra-filters');
+ retestSettings.append(el('summary','Principal retest settings'),importLabel,apply,save,importResult);
+ retests.append(retestSummary,result,retestSettings);
  overview.append(retests);
  comparison.append(el('h3','App marks review'),
   el('p','Critical Fail and Borderline Pass are app follow-up categories. The refreshed XI A statement includes Physics by roll number. The updated XI A and XI B statements reconcile with the latest Samagam pass counts.'));
