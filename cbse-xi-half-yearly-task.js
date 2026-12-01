@@ -34,8 +34,46 @@ const comparisonCells=([stream,sections,enrolled,appeared,absent,incomplete,pass
  [stream,sections,enrolled,appeared,absent,incomplete,passed,appeared-passed,appeared?rate(passed,appeared):'—',single];
 
 const bandLabels={critical:'Critical Fail',red:'Fail',yellow:'Borderline Pass',pass:'Pass',green:'Pass'};
-const isMain=paper=>!paper.additional&&!/^(AI|Artificial Intelligence)\b/i.test(paper.subject);
+const isAI=subject=>/^(AI|Artificial Intelligence)\b/i.test(subject);
+const subjectOrder=(a,b)=>Number(isAI(a))-Number(isAI(b))||a.localeCompare(b);
+const isMain=paper=>!paper.additional&&!isAI(paper.subject);
 const isFailure=band=>band==='critical'||band==='red';
+
+function displayMark(mark){
+ return mark?.absent?'AB':Number.isFinite(mark?.score)?mark.score+' / '+mark.maximum:'—';
+}
+
+function openStudentPortfolio(student,button){
+ const dialog=el('dialog',undefined,'task-start-dialog pb1-student-dialog');
+ dialog.setAttribute('aria-label','Half-Yearly portfolio for '+student.name);
+ const content=el('article');
+ const profile=el('header',undefined,'portfolio-profile-heading');
+ const copy=el('div');
+ copy.append(el('h2',student.name),el('p',['XI '+student.section,sectionStream('XI',student.section),
+  student.roll?'Roll '+student.roll:''].filter(Boolean).join(' · ')));
+ profile.append(copy);
+ content.append(profile,el('p',student.failures.length+' failed subjects · '+
+  student.targets.filter(({band})=>band==='yellow').length+' borderline passes'));
+ const performance=el('section',undefined,'task-card');
+ performance.append(el('h3','Subject performance'));
+ if(!student.papers.length)performance.append(el('p','No papers assigned.'));
+ else appendTable(performance,['Subject','Subject teacher','PT-1','Half-Yearly','Half-Yearly status'],
+  student.papers.map(({paper,before,mark,band})=>[paper.subject,paper.teacher||'Unassigned',
+   displayMark(before),displayMark(mark),mark?.absent?'Absent':
+    !Number.isFinite(mark?.score)?'Pending':bandLabels[band]||'Pass']));
+ content.append(performance);
+ const actions=el('div',undefined,'task-actions');
+ actions.append(button('Print portfolio',()=>{
+  const print=content.cloneNode(true);
+  print.classList.add('task-status-print');
+  document.body.append(print);
+  try{window.print();}finally{print.remove();}
+ }),button('Close',()=>dialog.close()));
+ dialog.append(actions,content);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);
+ dialog.showModal();
+}
 
 function appendTable(parent,headers,rows){
  const wrap=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals');
@@ -127,7 +165,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
     if(!students.has(row.key))students.set(row.key,{...row,papers:[]});
     const mark=row.current;
     const band=mark?.absent?'':mark?.band||pb1ResultBand(mark?.percentage,mark?.maximum,mark?.importSource);
-    students.get(row.key).papers.push({paper,mark,band});
+    students.get(row.key).papers.push({paper,before:row.before,mark,band});
    }
    search.lastElementChild.textContent='Search current saved marks by student name. These marks are read from the app separately from the Samagam export.';
    if(!students.size){search.append(el('p','No Class XI roster or marks are available in the app.'));return;}
@@ -141,8 +179,9 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    const filter=field(search,'Show','xi-target','select');
    options(filter,[['targets','Performance targets'],['failures','All failures'],['single','Exactly one failed subject'],
     ['critical','Critical Fail'],['borderline','Borderline Pass'],['all','All students']]);
-   const choices=(values,label)=>[['',label],...[...new Set(values.filter(Boolean))].sort().map(value=>[value,value])];
+   const choices=(values,label)=>[['',label],...[...new Set(values.filter(Boolean))].sort(subjectOrder).map(value=>[value,value])];
    const entries=[...students.values()].map(student=>{
+    student.papers.sort((a,b)=>subjectOrder(a.paper.subject,b.paper.subject));
     const main=student.papers.filter(({paper})=>isMain(paper));
     const targets=main.filter(({band})=>isFailure(band)||band==='yellow');
     const failures=targets.filter(({band})=>isFailure(band));
@@ -150,7 +189,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
     return {...student,targets,failures,complete};
    }).sort((a,b)=>b.failures.length-a.failures.length||b.targets.length-a.targets.length||
     a.section.localeCompare(b.section)||a.name.localeCompare(b.name));
-   const subjects=entries.flatMap(student=>student.papers.filter(({paper})=>isMain(paper)).map(({paper})=>paper));
+   const subjects=entries.flatMap(student=>student.papers.map(({paper})=>paper));
    options(section,choices(entries.map(student=>student.section),'All sections'));
    options(subject,choices(subjects.map(paper=>paper.subject),'All subjects'));
    options(teacher,choices(subjects.map(paper=>paper.teacher),'All teachers'));
@@ -166,6 +205,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
       (section.value&&student.section!==section.value))return false;
      const selected=({paper})=>(!subject.value||paper.subject===subject.value)&&(!teacher.value||paper.teacher===teacher.value);
      const targets=student.targets.filter(selected);
+     if(isAI(subject.value))return student.papers.some(selected);
      if(filter.value==='all')return !subject.value&&!teacher.value||student.papers.some(selected);
      if(filter.value==='failures')return targets.some(({band})=>isFailure(band));
      if(filter.value==='single')return student.complete&&student.failures.length===1&&student.failures.some(selected);
@@ -176,22 +216,26 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
     results.replaceChildren();
     status.textContent=matches.length?matches.length+' matching students':'No matching Class XI students.';
     for(const student of matches){
-     const details=el('details',undefined,'task5-target-row');
-     details.append(el('summary',student.name+' · XI '+student.section+' · Roll '+student.roll+
-      ' · '+student.failures.length+' failed · '+student.targets.filter(({band})=>band==='yellow').length+' borderline'));
+     const card=el('div',undefined,'task5-target-row');
+     const open=button('',()=>openStudentPortfolio(student,button));
+     open.className='portfolio-student-strip';
+     open.setAttribute('aria-label','Open portfolio for '+student.name);
+     const copy=el('span',undefined,'portfolio-student-copy');
+     copy.append(el('strong',student.name),el('small',
+      ['XI '+student.section,student.roll?'Roll '+student.roll:'',student.failures.length+' failed',
+       student.targets.filter(({band})=>band==='yellow').length+' borderline'].filter(Boolean).join(' · ')));
+     const arrow=el('span','›','portfolio-student-arrow');
+     arrow.setAttribute('aria-hidden','true');
+     open.append(copy,arrow);
+     card.append(open);
      const targetList=el('ul',undefined,'task5-target-subjects');
      for(const {paper,mark,band} of student.targets){
       const item=el('li',undefined,'task5-target-mark '+band);
       item.append(el('strong',paper.subject),el('span',mark.score+'/'+mark.maximum+' · '+bandLabels[band]));
       targetList.append(item);
      }
-     if(targetList.children.length)details.append(targetList);
-     if(!student.papers.length)details.append(el('p','No papers assigned.'));
-     else appendTable(details,['Subject','Teacher','Marks','Status'],student.papers.map(({paper,mark,band})=>
-      [paper.subject,paper.teacher||'Unassigned',
-       mark?.absent?'AB':Number.isFinite(mark?.score)?mark.score+' / '+mark.maximum:'—',
-       mark?.absent?'Absent':!Number.isFinite(mark?.score)?'Pending':bandLabels[band]||'Pass']));
-     results.append(details);
+     if(targetList.children.length)card.append(targetList);
+     results.append(card);
     }
    }
    name.oninput=stream.onchange=section.onchange=subject.onchange=teacher.onchange=filter.onchange=draw;
