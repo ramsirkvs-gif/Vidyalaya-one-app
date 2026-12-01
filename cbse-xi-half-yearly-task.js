@@ -37,6 +37,7 @@ const bandLabels={critical:'Critical Fail',red:'Fail',yellow:'Borderline Pass',p
 const isAI=subject=>/^(AI|Artificial Intelligence)\b/i.test(subject);
 const subjectOrder=(a,b)=>Number(isAI(a))-Number(isAI(b))||a.localeCompare(b);
 const isMain=paper=>!paper.additional&&!isAI(paper.subject);
+const targetOrder={critical:0,red:1,yellow:2};
 const isFailure=band=>band==='critical'||band==='red';
 
 function displayMark(mark){
@@ -183,7 +184,8 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    const entries=[...students.values()].map(student=>{
     student.papers.sort((a,b)=>subjectOrder(a.paper.subject,b.paper.subject));
     const main=student.papers.filter(({paper})=>isMain(paper));
-    const targets=main.filter(({band})=>isFailure(band)||band==='yellow');
+    const targets=main.filter(({band})=>isFailure(band)||band==='yellow')
+     .sort((a,b)=>targetOrder[a.band]-targetOrder[b.band]);
     const failures=targets.filter(({band})=>isFailure(band));
     const complete=main.length===5&&main.every(({mark})=>!mark?.absent&&Number.isFinite(mark?.score));
     return {...student,targets,failures,complete};
