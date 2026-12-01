@@ -1,3 +1,4 @@
+import {xiSamagamAnalysis} from './cbse-xi-samagam-analysis.js';
 import {el,options} from './cbse-ui.js';
 import {sectionStream} from './cbse-stream-model.js';
 
@@ -27,6 +28,18 @@ const samagam=[
 const total=samagam.reduce((sums,row)=>sums.map((sum,index)=>sum+row[index+2]),[0,0,0,0]);
 const rate=(passed,appeared)=>(100*passed/appeared).toFixed(2)+'%';
 
+// Five Half-Yearly marks statements and two Principal-confirmed Economics marks.
+const marksReview=[
+ ['Science','XI A–B',77,36,1,40,23,5],
+ ['Commerce','XI C',40,40,0,0,31,5],
+ ['Humanities','XI D–E',76,75,1,0,55,13],
+];
+const comparisonGroups=[...marksReview,['Class XI overall','XI A–E',
+ ...marksReview.reduce((sums,row)=>sums.map((sum,index)=>sum+row[index+2]),[0,0,0,0,0,0])]];
+const comparisonHeaders=['Stream','Sections','Enrolled','Appeared','Absent','Incomplete','Passed','Failed','Pass %','Failed in one subject'];
+const comparisonCells=([stream,sections,enrolled,appeared,absent,incomplete,passed,single])=>
+ [stream,sections,enrolled,appeared,absent,incomplete,passed,appeared-passed,appeared?rate(passed,appeared):'—',single];
+
 function appendTable(parent,headers,rows){
  const wrap=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals');
  const head=table.createTHead().insertRow(),body=table.createTBody();
@@ -45,10 +58,11 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
  const page=el('section',undefined,'task-card');
  const search=el('section',undefined,'task-card');
  const overview=el('section',undefined,'task-card');
+ const comparison=el('section',undefined,'task-card');
  const plan=el('section',undefined,'task-card');
  const actions=el('div',undefined,'task-actions');
  actions.append(button(draftLabel,openDraft),button('Refresh app marks',refresh),button('Open Half-Yearly Wisdom Analyser',openMarks));
- page.append(el('h2',XI_HALF_YEARLY_TASK_TITLE),search,overview,plan,actions);
+ page.append(el('h2',XI_HALF_YEARLY_TASK_TITLE),search,overview,comparison,plan,actions);
  host.replaceChildren(button('Back to task list',back),page);
 
  overview.append(el('h3','Half-Yearly performance overview'),
@@ -57,7 +71,13 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
   [...samagam,['Class XI overall','XI A–E',...total]].map(([stream,sections,enrolled,appeared,passed,single])=>
    [stream,sections,enrolled,appeared,enrolled-appeared,passed,appeared-passed,rate(passed,appeared),single]));
  overview.append(el('p','AI is excluded from overall results. Pass percentage uses students who appeared. Samagam reported zero students awaiting marks entry.'));
- overview.append(el('p','All five section marks statements have entries for every listed paper, with absences recorded separately. The XI A statement has no Physics or Economics column. The consolidated Samagam figures above remain the reference for overall results.'));
+ comparison.append(el('h3','Recalculation from the five marks statements'),
+  el('p','Includes the two Economics marks confirmed by the Principal. AI is excluded. The app’s overall rule requires five assigned non-AI subjects per student.'));
+ appendTable(comparison,comparisonHeaders,comparisonGroups.map(comparisonCells));
+ comparison.append(el('p','The XI A statement has no Physics or Economics column. The two Economics entries complete two five-subject records. The other 40 XI A records have four subjects in the supplied file. Rates in this recalculation apply to the appeared count shown and are provisional.'));
+ const appComparison=el('section');
+ appComparison.append(el('h4','Comparison with saved app marks'),el('p','Checking saved app marks…'));
+ comparison.append(appComparison);
 
  const steps=el('ol');
  for(const step of [
@@ -70,8 +90,21 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
  search.append(el('h3','Student results from the app'),el('p','Loading saved Half-Yearly marks…'));
 
  return {
-  showError(message){search.lastElementChild.textContent='Saved app marks could not be loaded. '+message;},
+  showError(message){
+   search.lastElementChild.textContent='Saved app marks could not be loaded. '+message;
+   appComparison.lastElementChild.textContent='Comparison unavailable. Reload the saved app marks to compare.';
+  },
   showMarks(report){
+   const appRows=comparisonGroups.map(([stream,sections],index)=>{
+    const row=xiSamagamAnalysis(report,index===marksReview.length?'':stream).overall.rows.at(-1);
+    const [, ,enrolled,appeared,absent,incomplete,passed]=row;
+    return [stream,sections,enrolled,appeared,absent,incomplete,passed,row[14]];
+   });
+   const matches=appRows.every((row,index)=>row.slice(2).every((value,column)=>value===comparisonGroups[index][column+2]));
+   appComparison.lastElementChild.textContent=matches?
+    'The saved app totals match the recalculation for all streams and Class XI overall.':
+    'The saved app totals differ from the recalculation. Compare the counts below.';
+   appendTable(appComparison,comparisonHeaders,appRows.map(comparisonCells));
    const students=new Map((report.roster||[]).filter(student=>student.classId==='XI')
     .map(student=>[student.key,{...student,papers:[]}]));
    for(const row of report.rows){
