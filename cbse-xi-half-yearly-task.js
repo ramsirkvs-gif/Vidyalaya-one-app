@@ -109,7 +109,34 @@ function appendTable(parent,headers,rows){
  wrap.append(table);parent.append(wrap);
 }
 
-export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks,openDraft,draftLabel}){
+export async function readXIAbsenceStatements(ExcelJS,files){
+ const sections=new Set(),absences=[];
+ for(const file of files){
+  if(!/\.xlsx$/i.test(file.name)||file.size>2_000_000)throw Error('Choose Half-Yearly .xlsx files under 2 MB each.');
+  const book=new ExcelJS.Workbook();
+  await book.xlsx.load(await file.arrayBuffer());
+  const sheet=book.getWorksheet('Statement');
+  const section=sheet?.getCell('B4').text.match(/^11([A-E])$/)?.[1];
+  if(!section||!/^Half Yearly Exam — XI\b/i.test(sheet.getCell('B3').text))throw Error('Expected a Class XI Half-Yearly marks statement.');
+  if(sections.has(section))throw Error('Choose only one marks statement per section.');
+  sections.add(section);
+  const columns=[];
+  sheet.getRow(8).eachCell((cell,index)=>{
+   const subject=index>4&&!/^Total\b/i.test(cell.text)&&cell.text.match(/^(.+) \(\d+\)$/);
+   if(subject)columns.push([index,subject[1]]);
+  });
+  if(!columns.length||sheet.getCell('C8').text!=='Name of the Student')throw Error('The marks statement has no recognised subject columns.');
+  sheet.eachRow((row,index)=>{
+   if(index<9||typeof row.getCell(1).value!=='number')return;
+   const subjects=columns.filter(([column])=>/^(AB|ABS)$/i.test(row.getCell(column).text.trim())).map(([,subject])=>subject);
+   if(subjects.length)absences.push({student:{name:row.getCell(3).text,section},subjects});
+  });
+ }
+ if(sections.size!==5)throw Error('Choose the five Half-Yearly statements, one for each section XI A–E.');
+ return absences;
+}
+
+export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks,openDraft,draftLabel,loadExcel}){
  const page=el('section',undefined,'task-card');
  const search=el('section',undefined,'task-card');
  const overview=el('section',undefined,'task-card xi-exam-overview');
@@ -135,7 +162,35 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
  overview.append(el('p','AI is excluded from overall results. Pass percentage uses students who appeared.'));
  const retests=el('details');
  const retestSummary=el('summary','Absence retests · Checking saved app marks…');
- retests.append(retestSummary);
+ const importFiles=el('input');
+ importFiles.type='file';
+ importFiles.accept='.xlsx';
+ importFiles.multiple=true;
+ const result=el('div');
+ const showAbsences=(entries,source)=>{
+  const main=entries.map(({student,subjects})=>({student,subjects:subjects.filter(subject=>!isAI(subject))})).filter(entry=>entry.subjects.length);
+  const ai=entries.filter(({subjects})=>subjects.some(isAI));
+  const total=main.reduce((sum,{subjects})=>sum+subjects.length,0);
+  retestSummary.textContent='Absence retests · '+main.length+' students · '+total+' missed non-AI papers';
+  result.replaceChildren(el('p',source));
+  if(main.length)appendTable(result,['Student','Section','Missed papers','Subjects'],
+   main.map(({student,subjects})=>[student.name,'XI '+student.section,subjects.length,subjects.join(', ')]));
+  if(ai.length)result.append(el('p','AI retests ('+ai.length+') · '+ai.map(({student})=>student.name+' (XI '+student.section+')').join(', ')));
+ };
+ let usingStatements=false;
+ const importResult=el('p');
+ importResult.setAttribute('role','status');
+ const importLabel=el('label','Use the five Samagam Half-Yearly statements for this view');
+ importLabel.append(importFiles);
+ const apply=button('Update retest list from files',async()=>{
+  if(importFiles.files.length!==5)throw Error('Select five Samagam Half-Yearly marks statements.');
+  const {ExcelJS}=await loadExcel();
+  const entries=await readXIAbsenceStatements(ExcelJS,importFiles.files);
+  usingStatements=true;
+  showAbsences(entries,'Source · Samagam statements selected for this view.');
+  importResult.textContent='Samagam absences loaded.';
+ });
+ retests.append(retestSummary,result,importLabel,apply,importResult);
  overview.append(retests);
  comparison.append(el('h3','App marks review'),
   el('p','Critical Fail and Borderline Pass are app follow-up categories. The refreshed XI A statement includes Physics by roll number. The updated XI A and XI B statements reconcile with the latest Samagam pass counts.'));
@@ -155,7 +210,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
 
  return {
   showError(message){
-   retestSummary.textContent='Absence retests · Saved app marks unavailable';
+   if(!usingStatements)retestSummary.textContent='Absence retests · Saved app marks unavailable';
    search.lastElementChild.textContent='Saved app marks could not be loaded. '+message;
    appComparison.lastElementChild.textContent='Comparison unavailable. Reload the saved app marks to compare.';
   },
@@ -202,17 +257,14 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
     students.get(row.key).papers.push({paper,before:row.before,mark,band});
    }
    const missedPapers=[...students.values()].flatMap(student=>{
-    const subjects=[...new Set(student.papers.filter(({paper,mark})=>isMain(paper)&&mark?.absent)
+    const subjects=[...new Set(student.papers.filter(({paper,mark})=>mark?.absent&&(isMain(paper)||isAI(paper.subject)))
      .map(({paper})=>paper.subject))].sort(subjectOrder);
     return subjects.length?[{student,subjects}]:[];
    }).sort((a,b)=>b.subjects.length-a.subjects.length||a.student.name.localeCompare(b.student.name));
-   const paperCount=missedPapers.reduce((sum,{subjects})=>sum+subjects.length,0);
-   retestSummary.textContent=report.rows.length?
-    'Absence retests · '+missedPapers.length+' students · '+paperCount+' missed papers':
-    'Absence retests · No saved marks available';
-   retests.append(el('p','Counts use Half-Yearly papers marked AB in the app and exclude AI.'));
-   if(missedPapers.length)appendTable(retests,['Student','Section','Missed papers','Subjects'],
-    missedPapers.map(({student,subjects})=>[student.name,'XI '+student.section,subjects.length,subjects.join(', ')]));
+   if(!usingStatements){
+    if(report.rows.length)showAbsences(missedPapers,'Source · Saved Half-Yearly papers marked AB in the app.');
+    else retestSummary.textContent='Absence retests · No saved marks available';
+   }
    search.lastElementChild.textContent='Search current saved marks by student name. These marks are read from the app separately from the Samagam export.';
    if(!students.size){search.append(el('p','No Class XI roster or marks are available in the app.'));return;}
    const name=field(search,'Find a student by name','xi-student-name','search');

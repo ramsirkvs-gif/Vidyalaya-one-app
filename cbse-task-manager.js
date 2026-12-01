@@ -1775,7 +1775,7 @@ async function openXIHalfYearlyTask(){
   openPrincipalTask(result.taskId,store.tasks[result.taskId]);
   message('Unpublished Half-Yearly draft created.');
  };
- const task=renderXIHalfYearlyTask(host,{button,field,back:drawPrincipal,
+ const task=renderXIHalfYearlyTask(host,{button,field,back:drawPrincipal,loadExcel:taskExcel,
   openDraft,draftLabel:existing?'Open task settings':'Create unpublished task draft',
   refresh:openXIHalfYearlyTask,openMarks:()=>openPB1Analyser(false,'half-yearly',undefined,false,openXIHalfYearlyTask)});
  try{
