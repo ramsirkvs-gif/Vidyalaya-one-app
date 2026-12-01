@@ -211,8 +211,8 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
     'Absence retests · '+missedPapers.length+' students · '+paperCount+' missed papers':
     'Absence retests · No saved marks available';
    retests.append(el('p','Counts use Half-Yearly papers marked AB in the app and exclude AI.'));
-   if(missedPapers.length)appendTable(retests,['Student','Section','Roll','Missed papers','Subjects'],
-    missedPapers.map(({student,subjects})=>[student.name,'XI '+student.section,student.roll??'—',subjects.length,subjects.join(', ')]));
+   if(missedPapers.length)appendTable(retests,['Student','Section','Missed papers','Subjects'],
+    missedPapers.map(({student,subjects})=>[student.name,'XI '+student.section,subjects.length,subjects.join(', ')]));
    search.lastElementChild.textContent='Search current saved marks by student name. These marks are read from the app separately from the Samagam export.';
    if(!students.size){search.append(el('p','No Class XI roster or marks are available in the app.'));return;}
    const name=field(search,'Find a student by name','xi-student-name','search');
