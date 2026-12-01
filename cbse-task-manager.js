@@ -717,6 +717,19 @@ function downloadExcelBytes(bytes,filename){
 async function downloadTaskWorkbook(workbook,filename){
  downloadExcelBytes(await workbook.xlsx.writeBuffer(),filename);
 }
+async function downloadLatestExamMarks(){
+ const [{ExcelJS},{buildExamMarksWorkbook}]=await Promise.all([taskExcel(),import('./cbse-exam-marks-excel.js')]);
+ const [pb1,halfYearly]=await Promise.all([
+  request({action:'task-principal',operation:'pb1-read'},true),
+  request({action:'task-principal',operation:'pb1-read',exam:'half-yearly'},true)
+ ]);
+ const fetchedAt=Date.now();
+ const filenameDate=new Date(fetchedAt+19_800_000).toISOString().slice(0,16).replace('T','-').replace(':','');
+ await downloadTaskWorkbook(buildExamMarksWorkbook(ExcelJS,pb1,halfYearly,rollTimestamp(fetchedAt)),
+  'PB-1-and-Class-XI-Half-Yearly-Marks-'+filenameDate+'-IST.xlsx');
+ message('Excel downloaded with the latest saved marks.');
+}
+
 
 function openSamagamPB1Import(){
  const panel=el('section',undefined,'task-card'),title=el('h2','Import final Samagam PB-1 marks');
@@ -1290,7 +1303,7 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
    if(transfer)panel.append(transfer);
    return panel;
   }:undefined;
-  renderPB1Analyser(host,data,{button,run,exam,setup,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?'Back to PB-1 report':classIX?'Back to Task 3':undefined,
+  renderPB1Analyser(host,data,{button,run,exam,setup,downloadMarks:asPrincipal&&!classIX?downloadLatestExamMarks:undefined,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?'Back to PB-1 report':classIX?'Back to Task 3':undefined,
    back:()=>{if(discard())return returnTo?returnTo():classIX?drawClassIXExam():asPrincipal?drawPrincipal():openExam();},
    unfreeze:asPrincipal?async({classId,sectionId,subjectId},expectedRevision)=>{
     const result=await send('pb1-unfreeze',{classId,sectionId,subjectId,expectedRevision});
@@ -1334,6 +1347,7 @@ function drawAnalyserCards(){
   card.append(el('h3',exam.title),actions);
   cards.append(card);
  }
+ if(principal)host.append(button('Download latest PB-1 & XI Half-Yearly Excel',downloadLatestExamMarks));
  host.append(cards);
 }
 function classIXTable(panel,{headers,columns,rows,editors}){

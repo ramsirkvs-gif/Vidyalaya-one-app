@@ -288,7 +288,7 @@ function renderMarksGraph(parent,grouped,exam){
  if(graph.childElementCount)parent.append(graph);else parent.append(el('p','No records match these filters.'));
 }
 
-export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,back,teacher,publicView,entryOnly,openEntry,openNames,refresh,exam=PB1_ANALYSER,setup,requestedPaper,backLabel,openPrincipalReview,hqVerification,downloadHQVerification}){
+export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,back,teacher,publicView,entryOnly,openEntry,openNames,refresh,exam=PB1_ANALYSER,setup,requestedPaper,backLabel,openPrincipalReview,hqVerification,downloadHQVerification,downloadMarks}){
  const card=el('section',undefined,'task-card pb1-analyser'),toolbar=el('div',undefined,'task-actions'),content=el('div');
  const filters=el('div',undefined,'pb1-filters'),report=el('div');
  let entering=entryOnly,entryAction,classMode=false;
@@ -317,6 +317,7 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
  });
  runAnalysis.classList.add('pb1-primary-action');
  toolbar.append(runAnalysis);
+ if(downloadMarks)toolbar.append(button('Download latest PB-1 & XI Half-Yearly Excel',downloadMarks));
  if(!entryOnly)toolbar.append(button('Class Teacher Analysis',async()=>{
   if(content.querySelector('[data-portal-dirty=true]')&&!confirm('Discard unsaved marks?'))return;
   if(refresh)data=await refresh(!publicView);
