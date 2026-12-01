@@ -8,10 +8,15 @@ export function examMarksSubjects(report,classId){
  return [...names].sort((a,b)=>a[1].localeCompare(b[1]));
 }
 
-export function buildSubjectMarksWorkbook(ExcelJS,report,{classId,exam,key,timestamp}){
- const scopes=new Map(report.scopes.flatMap((paper,index)=>paper.classId===classId&&subjectKey(paper)===key?[[index,paper]]:[]));
+export function examMarksSections(report,classId,key){
+ return [...new Set(report.scopes.filter(paper=>paper.classId===classId&&subjectKey(paper)===key)
+  .map(paper=>paper.section))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+}
+
+export function buildSubjectMarksWorkbook(ExcelJS,report,{classId,exam,key,section,timestamp}){
+ const scopes=new Map(report.scopes.flatMap((paper,index)=>paper.classId===classId&&subjectKey(paper)===key&&paper.section===section?[[index,paper]]:[]));
  const subject=subjectName([...scopes.values()][0]||{});
- if(!subject)throw Error('This subject is no longer available. Reopen the download selector.');
+ if(!subject)throw Error('This subject and section are no longer available. Reopen the download selector.');
  const workbook=new ExcelJS.Workbook();
  workbook.creator='Vidyalaya One';
  const info=workbook.addWorksheet('Export details');
@@ -19,13 +24,14 @@ export function buildSubjectMarksWorkbook(ExcelJS,report,{classId,exam,key,times
  info.addRows([
   ['Class / exam','Class '+classId+' '+exam],
   ['Subject',subject],
+  ['Section',section],
   ['Fetched (IST)',timestamp],
   ['Report revision',report.revision||0],
   ['Status','AB indicates a saved absence. A blank mark with Pending indicates no saved result.']
  ]);
  if(exam==='PB-1')info.addRow(['Source','Current marks in the Wisdom Analyser, including Samagam final figures where available.']);
  info.getColumn(1).font={bold:true};
- const name=(classId+' '+subject).replace(/[\\\/*?:\[\]]/g,' ').slice(0,31).trim().replace(/'+$/,'');
+ const name=(classId+' '+section+' '+subject).replace(/[\\\/*?:\[\]]/g,' ').slice(0,31).trim().replace(/'+$/,'');
  const sheet=workbook.addWorksheet(name,{views:[{state:'frozen',xSplit:3,ySplit:1}]});
  const columns=[
   ['Section',12],['Roll number',14],['Student',32],['Subject',26],['Assigned teacher / evaluator',38],
@@ -36,8 +42,7 @@ export function buildSubjectMarksWorkbook(ExcelJS,report,{classId,exam,key,times
  header.font={bold:true,color:{argb:'FFFFFFFF'}};
  header.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF176554'}};
  const rows=report.rows.filter(row=>scopes.has(row.scope));
- rows.sort((a,b)=>scopes.get(a.scope).section.localeCompare(scopes.get(b.scope).section,undefined,{numeric:true})||
-  String(a.roll??'').localeCompare(String(b.roll??''),undefined,{numeric:true})||a.name.localeCompare(b.name));
+ rows.sort((a,b)=>String(a.roll??'').localeCompare(String(b.roll??''),undefined,{numeric:true})||a.name.localeCompare(b.name));
  for(const row of rows){
   const paper=scopes.get(row.scope),mark=row.current;
   const teacher=(paper.teachers||[]).map(person=>person.name).filter(Boolean).join(' / ')||paper.teacher||'';

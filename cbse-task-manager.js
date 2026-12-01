@@ -718,22 +718,26 @@ async function downloadTaskWorkbook(workbook,filename){
  downloadExcelBytes(await workbook.xlsx.writeBuffer(),filename);
 }
 async function openExamMarksDownload(initialClass='X'){
- const {examMarksSubjects,buildSubjectMarksWorkbook}=await import('./cbse-exam-marks-excel.js');
+ const {examMarksSubjects,examMarksSections,buildSubjectMarksWorkbook}=await import('./cbse-exam-marks-excel.js');
  const dialog=el('dialog',undefined,'task-start-dialog');
  dialog.setAttribute('aria-label','Download subject-wise marks Excel');
  const classField=field(dialog,'Class and exam','export-marks-class','select');
  options(classField,[['X','Class X · PB-1'],['XI','Class XI · Half-Yearly'],['XII','Class XII · PB-1']],initialClass);
  const subjectField=field(dialog,'Subject','export-marks-subject','select');
+ const sectionField=field(dialog,'Section','export-marks-section','select');
+ let report;
  const status=el('p');status.setAttribute('role','status');
- const download=el('button','Download selected subject Excel'),close=el('button','Close');
+ const download=el('button','Download selected section Excel'),close=el('button','Close');
  download.type=close.type='button';
  const read=classId=>request({action:'task-principal',operation:'pb1-read',...(classId==='XI'?{exam:'half-yearly'}:{})},true);
  async function loadSubjects(){
   const classId=classField.value;
-  classField.disabled=subjectField.disabled=download.disabled=true;
+  classField.disabled=subjectField.disabled=sectionField.disabled=download.disabled=true;
+  options(sectionField,[['','Choose a section']],'');
   status.textContent='Loading subjects…';
   try{
-   const subjects=examMarksSubjects(await read(classId),classId);
+   report=await read(classId);
+   const subjects=examMarksSubjects(report,classId);
    options(subjectField,[['','Choose a subject'],...subjects],'');
    status.textContent=subjects.length?'':'No subjects are available for this class.';
   }catch(error){
@@ -742,25 +746,32 @@ async function openExamMarksDownload(initialClass='X'){
   }finally{classField.disabled=subjectField.disabled=false;}
  }
  classField.onchange=loadSubjects;
- subjectField.onchange=()=>{download.disabled=!subjectField.value;status.textContent='';};
+ subjectField.onchange=()=>{
+  const sections=subjectField.value&&report?examMarksSections(report,classField.value,subjectField.value):[];
+  options(sectionField,[['','Choose a section'],...sections.map(section=>[section,'Section '+section])],sections.length===1?sections[0]:'');
+  sectionField.disabled=!sections.length;
+  download.disabled=!sectionField.value;
+  status.textContent='';
+ };
+ sectionField.onchange=()=>{download.disabled=!sectionField.value;status.textContent='';};
  download.onclick=async()=>{
-  const classId=classField.value,key=subjectField.value,subject=subjectField.selectedOptions[0].textContent;
+  const classId=classField.value,key=subjectField.value,subject=subjectField.selectedOptions[0].textContent,section=sectionField.value;
   const exam=classId==='XI'?'Half-Yearly':'PB-1';
-  classField.disabled=subjectField.disabled=download.disabled=true;
+  classField.disabled=subjectField.disabled=sectionField.disabled=download.disabled=true;
   status.textContent='Fetching the latest saved marks…';
   try{
    const {ExcelJS}=await taskExcel();
    const latest=await read(classId),fetchedAt=Date.now();
    if(!dialog.open)return;
-   const workbook=buildSubjectMarksWorkbook(ExcelJS,latest,{classId,exam,key,timestamp:rollTimestamp(fetchedAt)});
+   const workbook=buildSubjectMarksWorkbook(ExcelJS,latest,{classId,exam,key,section,timestamp:rollTimestamp(fetchedAt)});
    const date=new Date(fetchedAt+19_800_000).toISOString().slice(0,16).replace('T','-').replace(':','');
-   const filename=['Class',classId,exam,subject,date,'IST'].join('-').replace(/[^\p{L}\p{N}-]+/gu,'-')+'.xlsx';
+   const filename=['Class',classId,section,exam,subject,date,'IST'].join('-').replace(/[^\p{L}\p{N}-]+/gu,'-')+'.xlsx';
    const bytes=await workbook.xlsx.writeBuffer();
    if(!dialog.open)return;
    downloadExcelBytes(bytes,filename);
-   status.textContent='Downloaded '+subject+'. Choose another subject to continue.';
+   status.textContent='Downloaded '+subject+' · Section '+section+'. Choose another section or subject to continue.';
   }catch(error){status.textContent=error.message;}
-  finally{classField.disabled=subjectField.disabled=download.disabled=false;}
+  finally{classField.disabled=subjectField.disabled=sectionField.disabled=download.disabled=false;}
  };
  close.onclick=()=>dialog.close();
  const actions=el('div',undefined,'task-actions');actions.append(download,close);
