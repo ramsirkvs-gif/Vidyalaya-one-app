@@ -94,13 +94,15 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
  const page=el('section',undefined,'task-card');
  const search=el('section',undefined,'task-card');
  const overview=el('section',undefined,'task-card');
+ const targetsPanel=el('section',undefined,'task-card');
+ targetsPanel.hidden=true;
  const comparison=el('section',undefined,'task-card');
  const plan=el('section',undefined,'task-card');
  const actions=el('div',undefined,'task-actions');
  actions.append(button(draftLabel,openDraft),button('Refresh app marks',refresh),button('Open Half-Yearly Wisdom Analyser',openMarks));
  const header=el('header');
- header.append(el('h2',XI_HALF_YEARLY_TASK_TITLE),overview);
- page.append(header,search,comparison,plan,actions);
+ header.append(el('h2',XI_HALF_YEARLY_TASK_TITLE),search,overview);
+ page.append(header,targetsPanel,comparison,plan,actions);
  host.replaceChildren(button('Back to task list',back),page);
 
  overview.append(el('h3','Half-Yearly performance overview'),
@@ -178,14 +180,16 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    }
    search.lastElementChild.textContent='Search current saved marks by student name. These marks are read from the app separately from the Samagam export.';
    if(!students.size){search.append(el('p','No Class XI roster or marks are available in the app.'));return;}
-   const name=field(search,'Find a student by name','xi-student-name','search');
+   const filters=el('div',undefined,'pb1-filters');
+   search.append(filters);
+   const name=field(filters,'Find a student by name','xi-student-name','search');
    name.placeholder='Type all or part of a name';
-   const stream=field(search,'Stream','xi-stream','select');
+   const stream=field(filters,'Stream','xi-stream','select');
    options(stream,[['','All streams'],...samagam.map(([label])=>[label,label])]);
-   const section=field(search,'Section','xi-section','select');
-   const subject=field(search,'Subject','xi-subject','select');
-   const teacher=field(search,'Subject teacher','xi-teacher','select');
-   const filter=field(search,'Show','xi-target','select');
+   const section=field(filters,'Section','xi-section','select');
+   const subject=field(filters,'Subject','xi-subject','select');
+   const teacher=field(filters,'Subject teacher','xi-teacher','select');
+   const filter=field(filters,'Show','xi-target','select');
    options(filter,[['targets','Performance targets'],['failures','All failures'],['single','Exactly one failed subject'],
     ['critical','Critical Fail'],['borderline','Borderline Pass'],['all','All students']]);
    const choices=(values,label)=>[['',label],...[...new Set(values.filter(Boolean))].sort(subjectOrder).map(value=>[value,value])];
@@ -206,7 +210,8 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
    const status=el('p');
    status.setAttribute('role','status');
    const results=el('div',undefined,'task5-target-list xi-ranked-list');
-   search.append(el('h4','Student performance targets'),el('p','Students are ranked from most to fewest failed subjects. AI is excluded from the ranking.'),status,results);
+   targetsPanel.hidden=false;
+   targetsPanel.append(el('h3','Student performance targets'),el('p','Students are ranked from most to fewest failed subjects. AI is excluded from the ranking.'),status,results);
    function draw(){
     const words=name.value.toLowerCase().trim().split(/\s+/);
     const matches=entries.filter(student=>{
