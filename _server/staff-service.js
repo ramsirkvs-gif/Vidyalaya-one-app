@@ -962,6 +962,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     if(!admin)throw new AccessError('Principal access required.',403);
     return saveClassIXComments(input,'qpAssignments',{uid:adminIdentity.uid});
    }
+   if(input.operation==='half-yearly-unfreeze-all'){
+    if(!admin||!halfYearly)throw new AccessError('Principal access is required to reopen all Class XI Half-Yearly papers.',403);
+    return halfYearlyWorkspace(input,{uid:adminIdentity.uid});
+   }
    if(admin&&(halfYearly||classIX)&&['pb1-read','pb1-save','pb1-approve','pb1-unfreeze','half-yearly-import','half-yearly-transfer'].includes(input.operation))return halfYearlyWorkspace(input,{uid:adminIdentity.uid});
    if(admin&&['pb1-read','pb1-save','pb1-approve','pb1-unfreeze'].includes(input.operation))return pb1Workspace(input,{uid:adminIdentity.uid});
    if(!admin&&['pb1-read','pb1-save','pb1-approve','pb1-unfreeze'].includes(input.operation))throw new AccessError('Use a teacher PIN for marks entry or Principal sign-in for approval.',403);

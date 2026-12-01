@@ -1356,7 +1356,16 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
    if(transfer)panel.append(transfer);
    return panel;
   }:undefined;
-  renderPB1Analyser(host,data,{button,run,exam,setup,downloadMarks:asPrincipal&&!classIX?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?'Back to PB-1 report':classIX?'Back to Task 3':undefined,
+  const unfreezeAll=asPrincipal&&examId==='half-yearly'&&data.scopes.some(paper=>paper.approvedAt)?async()=>{
+   if(!discard())return;
+   const latest=await send('pb1-read');
+   const frozen=latest.scopes.filter(paper=>paper.approvedAt).length;
+   if(!frozen){await open('', '',latest);message('All Class XI Half-Yearly papers are already open.');return;}
+   const updated=await send('half-yearly-unfreeze-all',{expectedRevision:latest.revision});
+   await open('', '',updated);
+   message('Reopened '+frozen+' Class XI Half-Yearly '+(frozen===1?'paper':'papers')+' for teacher marks entry.');
+  }:undefined;
+  renderPB1Analyser(host,data,{button,run,exam,setup,unfreezeAll,downloadMarks:asPrincipal&&!classIX?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?'Back to PB-1 report':classIX?'Back to Task 3':undefined,
    back:()=>{if(discard())return returnTo?returnTo():classIX?drawClassIXExam():asPrincipal?drawPrincipal():openExam();},
    unfreeze:asPrincipal?async({classId,sectionId,subjectId},expectedRevision)=>{
     const result=await send('pb1-unfreeze',{classId,sectionId,subjectId,expectedRevision});

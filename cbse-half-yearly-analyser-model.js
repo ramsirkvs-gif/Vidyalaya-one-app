@@ -122,6 +122,18 @@ export function halfYearlyReport(state,allowedIds,checkers=()=>[]){
 export function updateHalfYearly(state,input,allowedIds,now,checkers=()=>[],exam){
  const classId=exam?.classId||'XI',examName=exam?.name||'Half-Yearly';
  if(input.expectedRevision!==(state?.revision||0))throw Error('Class '+classId+' results changed. Reopen the analyser before saving.');
+ if(input.operation==='half-yearly-unfreeze-all'){
+  if(allowedIds||classId!=='XI')throw Error('Principal access is required to reopen all Class XI Half-Yearly papers.');
+  const papers={...state?.papers};
+  let reopened=false;
+  for(const [id,paper] of Object.entries(papers)){
+   if(paper.classId!=='XI'||!paper.approvedAt)continue;
+   const {approvedAt,...openPaper}=paper;
+   papers[id]={...openPaper,unfrozenAt:now};
+   reopened=true;
+  }
+  return reopened?{...state,papers,revision:(state.revision||0)+1}:state;
+ }
  if(input.operation==='half-yearly-transfer'){
   if(allowedIds)throw Error('Principal access is required to transfer a subject.');
   const {studentKey,fromSubjectId,toSubjectId}=input;
