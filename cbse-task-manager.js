@@ -61,13 +61,14 @@ function navigation(){
 function clearSuppliedFigures(id){if(suppliedFigures?.taskId===id){suppliedFigures=null;document.querySelector('.task-import-ready')?.remove();}}
 function adopt(result){store=result;staff=result.staff||staff;}
 async function admin(input){const result=await request({action:'task-principal',...input},true);adopt(result);return result;}
-async function load(){const portfolioRequested=location.hash==="#portfolio";closeTaskPresentation();document.body.classList.remove('task-form-open');document.querySelectorAll('dialog.task-start-dialog').forEach(d=>d.remove());renderedMode=mode();navigation();host.replaceChildren();if(user){try{await admin({operation:'read'});principal=true;history.replaceState(null,'','#principal');navigation();
+async function load(){const portfolioRequested=location.hash==="#portfolio",attendanceRequested=location.hash==="#attendance";closeTaskPresentation();document.body.classList.remove('task-form-open');document.querySelectorAll('dialog.task-start-dialog').forEach(d=>d.remove());renderedMode=mode();navigation();host.replaceChildren();if(user){try{await admin({operation:'read'});principal=true;history.replaceState(null,'','#principal');navigation();
  const review=pendingHalfYearlyReview;pendingHalfYearlyReview=undefined;
  if(review)await openPB1Analyser(Boolean(review.paper),'half-yearly',review.paper);
  else if(portfolioRequested)await openSupportPortfolio();
+ else if(attendanceRequested)await openTask6();
  else drawPrincipal();
  return;}catch(error){if(![401,403].includes(error.status))throw error;}}
- adopt(await request({action:'task-read'}));if(portfolioRequested)await openSupportPortfolio();else drawStaff();}
+ adopt(await request({action:'task-read'}));if(portfolioRequested)await openSupportPortfolio();else if(attendanceRequested)await openTask6();else drawStaff();}
 
 const PB1_CONFERENCE_TITLE='PB-1 Performance, Action Taken and Action Plan for the Principal’s Conference Review';
 const PB1_CONFERENCE_DATES='4–5 December 2026';
@@ -1790,6 +1791,8 @@ const task5BandLabels={critical:'Critical Fail',red:'Fail',yellow:'Borderline'};
 function task5AttendanceLines(student){
  const months=student.attendanceSnapshot;
  if(!months)return ['Attendance figures awaiting Task 6 import'];
+ if(!months.some(Number.isFinite)&&!student.novemberAttendance)
+  return ['Attendance · No figures for this student in the Task 6 import.'];
  return [
   'Cumulative attendance · '+ATTENDANCE_MONTHS.map((label,index)=>label+' '+(months[index]==null?'—':months[index]+'%')).join(' · '),
   'November only (1–29 Nov) · '+novemberAttendanceText(student.novemberAttendance)
@@ -1905,6 +1908,10 @@ async function openSupportPortfolio(teacherMode=false){
    heading.append(portfolioPortrait(student.name,student.photo),copy);
    detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
    for(const line of task5AttendanceLines(student))detail.append(el('p',line));
+   const attendanceLink=el('a','Open Task 6 attendance');
+   attendanceLink.href='#attendance';
+   const attendanceSource=el('p');attendanceSource.append(attendanceLink);
+   detail.append(attendanceSource);
    if(asPrincipal||student.issues?.length||student.commentTeachers?.length&&!allSubjects){
     const issues=el('section',undefined,'task-card');
     issues.append(el('h4','Class teacher / Co-class teacher comments'));
