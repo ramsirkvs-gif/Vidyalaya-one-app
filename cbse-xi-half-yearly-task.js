@@ -133,6 +133,10 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
  const summaryColumns=['Enrolled','Appeared','Absent','Passed','Failed','Pass %'];
  appendTable(overview,['Class XI results',...summaryColumns],summaryRows([...comparisonGroups.slice(-1),...samagam]));
  overview.append(el('p','AI is excluded from overall results. Pass percentage uses students who appeared.'));
+ const retests=el('details');
+ const retestSummary=el('summary','Absence retests · Checking saved app marks…');
+ retests.append(retestSummary);
+ overview.append(retests);
  comparison.append(el('h3','App marks review'),
   el('p','Critical Fail and Borderline Pass are app follow-up categories. The refreshed XI A statement includes Physics by roll number. The updated XI A and XI B statements reconcile with the latest Samagam pass counts.'));
  const appComparison=el('section');
@@ -151,6 +155,7 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
 
  return {
   showError(message){
+   retestSummary.textContent='Absence retests · Saved app marks unavailable';
    search.lastElementChild.textContent='Saved app marks could not be loaded. '+message;
    appComparison.lastElementChild.textContent='Comparison unavailable. Reload the saved app marks to compare.';
   },
@@ -196,6 +201,18 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
     const band=mark?.absent?'':mark?.band||pb1ResultBand(mark?.percentage,mark?.maximum,mark?.importSource);
     students.get(row.key).papers.push({paper,before:row.before,mark,band});
    }
+   const missedPapers=[...students.values()].flatMap(student=>{
+    const subjects=[...new Set(student.papers.filter(({paper,mark})=>isMain(paper)&&mark?.absent)
+     .map(({paper})=>paper.subject))].sort(subjectOrder);
+    return subjects.length?[{student,subjects}]:[];
+   }).sort((a,b)=>b.subjects.length-a.subjects.length||a.student.name.localeCompare(b.student.name));
+   const paperCount=missedPapers.reduce((sum,{subjects})=>sum+subjects.length,0);
+   retestSummary.textContent=report.rows.length?
+    'Absence retests · '+missedPapers.length+' students · '+paperCount+' missed papers':
+    'Absence retests · No saved marks available';
+   retests.append(el('p','Counts use Half-Yearly papers marked AB in the app and exclude AI.'));
+   if(missedPapers.length)appendTable(retests,['Student','Section','Roll','Missed papers','Subjects'],
+    missedPapers.map(({student,subjects})=>[student.name,'XI '+student.section,student.roll??'—',subjects.length,subjects.join(', ')]));
    search.lastElementChild.textContent='Search current saved marks by student name. These marks are read from the app separately from the Samagam export.';
    if(!students.size){search.append(el('p','No Class XI roster or marks are available in the app.'));return;}
    const name=field(search,'Find a student by name','xi-student-name','search');
