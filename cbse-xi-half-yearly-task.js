@@ -98,12 +98,20 @@ export function renderXIHalfYearlyTask(host,{button,field,back,refresh,openMarks
  const plan=el('section',undefined,'task-card');
  const actions=el('div',undefined,'task-actions');
  actions.append(button(draftLabel,openDraft),button('Refresh app marks',refresh),button('Open Half-Yearly Wisdom Analyser',openMarks));
- page.append(el('h2',XI_HALF_YEARLY_TASK_TITLE),search,overview,comparison,plan,actions);
+ const header=el('header');
+ header.append(el('h2',XI_HALF_YEARLY_TASK_TITLE),overview);
+ page.append(header,search,comparison,plan,actions);
  host.replaceChildren(button('Back to task list',back),page);
 
  overview.append(el('h3','Half-Yearly performance overview'),
   el('p','Samagam consolidated results · Exported 1 December 2026 at 5:48 pm IST'));
- appendTable(overview,comparisonHeaders,comparisonGroups.map(comparisonCells));
+ const summaryRows=(groups)=>groups.map(group=>{
+  const [name,,enrolled,appeared,absent,,passed,failed,passRate]=comparisonCells(group);
+  return [name,enrolled,appeared,absent,passed,failed,passRate];
+ });
+ const summaryColumns=['Enrolled','Appeared','Absent','Passed','Failed','Pass %'];
+ appendTable(overview,['Overall',...summaryColumns],summaryRows(comparisonGroups.slice(-1)));
+ appendTable(overview,['Class XI stream',...summaryColumns],summaryRows(samagam));
  overview.append(el('p','AI is excluded from overall results. Pass percentage uses students who appeared.'));
  comparison.append(el('h3','App marks review'),
   el('p','Critical Fail and Borderline Pass are app follow-up categories. The refreshed XI A statement includes Physics by roll number. The updated XI A and XI B statements reconcile with the latest Samagam pass counts.'));
