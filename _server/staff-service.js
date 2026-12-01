@@ -17,7 +17,7 @@ import {monitoringAssignments,monitoringAdvance,monitoringReopenUpload,monitorin
 import {TASK_MONITORING_SEED} from './task-monitoring-seed.js';
 import {advanceFrozenDiscussions,evaluatorDirectory,publishedMarksCheckers,withPublishedPB1Evaluators} from './pb1-evaluators.js';
 import {pb1Report,pb1Scopes,paperDiscussionComment} from '../cbse-pb1-analyser-model.js';
-import {halfYearlyReport,importHalfYearly,updateHalfYearly,CLASS_IX_EXAM,CLASS_IX_EXAM_IC,CLASS_IX_SEATING,CLASS_IX_SEATING_FIELDS,CLASS_IX_PAPERS,assignClassIXMathsD,assignClassXIIP} from '../cbse-half-yearly-analyser-model.js';
+import {halfYearlyReport,importHalfYearly,updateHalfYearly,CLASS_IX_EXAM,CLASS_IX_EXAM_IC,CLASS_IX_SEATING,CLASS_IX_SEATING_FIELDS,CLASS_IX_PAPERS,assignClassIXMathsD,assignClassXIIP,reopenLegacyXIPapers} from '../cbse-half-yearly-analyser-model.js';
 import {pb1ApprovalKey} from '../cbse-academic-exam-kind.js';
 import {createPINPolicy} from './pin-policy.js';
 import {createMissingStaffPINGenerator} from './staff-pin-allocation.js';
@@ -298,13 +298,23 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   const {faculty,mission}=await context();
   const ids=actor.uid?undefined:new Set(teacherIdentityIds(actor.id,faculty,mission));
   const operation=input.operation==='task-manager'?input.taskOperation:input.operation;
-  if(operation==='pb1-read'){
+  if(operation==='pb1-read'||operation==='half-yearly-reopen-once'){
    const [state,plan,overrides]=await Promise.all([read(statePath),ids&&!exam?read('cbse/taskMonitoring/published'):null,ids&&!exam?read('cbse/taskMonitoring/overrides'):null]);
-   return {...halfYearlyReport(assignments(state,faculty,mission),ids,marksCheckers(plan,faculty,mission,overrides||{})),...(ids?{teacherIds:[...ids]}:{})};
-  }
-  if(operation==='half-yearly-reopen-once'){
-   const state=await read(statePath);
-   if(!state||state.december2026ReopenedAt)return halfYearlyReport(assignments(state,faculty,mission));
+   const checkers=marksCheckers(plan,faculty,mission,overrides||{});
+   let currentState=state;
+   const stamp=now();
+   if(!exam&&reopenLegacyXIPapers(state,stamp)!==state&&
+      (!ids||Object.values(assignments(state,faculty,mission)?.papers||{}).some(paper=>[paper.teacherId,...checkers(paper)].some(id=>ids.has(id))))){
+    const result=await mcqTransaction(db,'cbse',current=>{
+     if(current===null)return null;
+     if(actor.uid?current.adminUid!==actor.uid:!current.staffAccess?.[actor.id]?.enabled||current.staffAccess[actor.id].version!==actor.accessVersion)return;
+     const latest=current[stateKey],reopened=reopenLegacyXIPapers(latest,stamp);
+     return reopened===latest?current:{...current,[stateKey]:reopened};
+    },{restTransaction});
+    if(!result.committed)throw new AccessError('Your access changed before the papers could be reopened. Verify your access and reopen the marks page.',409);
+    currentState=result.snapshot.val()?.[stateKey];
+   }
+   return {...halfYearlyReport(assignments(currentState,faculty,mission),ids,checkers),...(ids?{teacherIds:[...ids]}:{})};
   }
   let imported;
   if(operation==='half-yearly-import'){

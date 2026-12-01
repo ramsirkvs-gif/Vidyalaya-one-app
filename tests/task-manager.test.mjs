@@ -959,8 +959,9 @@ test('Task 4 accepts step comments by either assigned teacher’s PIN and reject
  await assert.rejects(update('X:two','456',{...date,step:'subjectTeacher',expectedRevision:qp.revision}),/published retest step/);
 });
 
-test('one-time Class XI reopening preserves marks and later Principal freezes',async()=>{
+test('teacher PIN entry reopens legacy Class XI papers and preserves marks and later Principal freezes',async()=>{
  const f=taskFixture(),exam='half-yearly';
+ await f.service('set-pin',{staffId:'X:one',pin:'123'},'principal');
  const csv=['Section,RollNo,StudentName,Subject,PreviousMarks,PreviousMM,HalfYearlyMM,Teacher',
   'A,1,Sample A,English,20,40,80,X:one','B,1,Sample B,English,22,40,80,X:one'].join('\n');
  await f.admin({exam,operation:'half-yearly-import',expectedRevision:0,csv});
@@ -974,7 +975,8 @@ test('one-time Class XI reopening preserves marks and later Principal freezes',a
  second.approvedAt=Date.parse('2026-12-02T08:49:47Z');
  const command={exam,operation:'half-yearly-reopen-once'};
  await assert.rejects(f.service('task-read',command),/Principal access/);
- let report=await f.admin(command);
+ const openTeacher=()=>f.teacher({exam,taskOperation:'pb1-read'});
+ let report=await openTeacher();
  assert.equal(report.scopes[0].approvedAt,undefined);
  assert.equal(report.scopes[1].approvedAt,second.approvedAt);
  assert.equal(report.rows[0].current.score,54);
@@ -982,5 +984,6 @@ test('one-time Class XI reopening preserves marks and later Principal freezes',a
  const {classId,sectionId,subjectId}=report.scopes[0];
  report=await f.admin({exam,operation:'pb1-approve',classId,sectionId,subjectId,expectedRevision:report.revision,discussionComment:'Principal reviewed'});
  assert.ok(report.scopes[0].approvedAt);
+ assert.equal((await openTeacher()).scopes[0].approvedAt,report.scopes[0].approvedAt);
  assert.equal((await f.admin(command)).scopes[0].approvedAt,report.scopes[0].approvedAt);
 });
