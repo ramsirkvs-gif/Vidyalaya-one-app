@@ -213,3 +213,6 @@ body.mission-app:is(.mission-home-view,.mission-detail-view) #mission-nav button
 .remedial-today-list{display:grid;gap:8px;margin-top:12px}
 .remedial-today-list article{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #d2e6df;border-radius:9px;background:#fff}
 .remedial-today-list p{margin:4px 0 0}
+
+body.mission-app #mission-nav button[data-master-segment=offline-mcq]{background:#246354;color:#fff;border-color:#246354}
+.mcq-offline-only [hidden]{display:none!important}
