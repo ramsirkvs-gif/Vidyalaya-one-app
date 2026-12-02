@@ -26,7 +26,9 @@ test('Task 6 imports roster-matched targets and restricts student updates to CT 
  const update={taskOperation:'attendance6-save',studentKey:'X:a:one',entryId:'12345678-1234-1234-1234-123456789012',actionTaken:'Called parent',comment:'Review next week'};
  await assert.rejects(f.teacher(update,'X:two','234'),/assigned class teacher/);
  await f.teacher(update);
- await f.teacher(update);
+ assert.equal((await f.teacher(update)).attachmentCount,0);
+ await assert.rejects(f.teacher({...update,evidence:[{name:'Parent notice.pdf',encoded:'AAAA'}]}),/different file count/);
+ await assert.rejects(f.teacher({...update,attachmentChange:{add:true},evidence:[{name:'Parent notice.pdf',encoded:'AAAA'}]}),/valid PDF/);
  assert.equal((await f.admin({operation:'attendance6-read'})).rows[0].updates.length,1);
  assert.equal((await f.teacher(read)).rows[0].updates[0].actionTaken,'Called parent\nReview next week');
  const [caseKey]=Object.keys(f.data.cbse.taskAttendance.updates);

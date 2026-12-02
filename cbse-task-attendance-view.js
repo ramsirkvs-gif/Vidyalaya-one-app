@@ -85,7 +85,10 @@ function evidencePicker(editor,enabled){
  choose.type=camera.type='file';choose.hidden=camera.hidden=true;
  choose.accept='.pdf,.jpg,.jpeg,.png';choose.multiple=true;
  camera.accept='image/*';camera.setAttribute('capture','environment');
- let preparing=false;
+ let preparing=false,rejected=false;
+ const dismiss=el('button','Dismiss file error');dismiss.type='button';dismiss.hidden=true;
+ dismiss.onclick=()=>{rejected=false;dismiss.hidden=true;draw();};
+ function rejectFile(error){rejected=true;dismiss.hidden=false;status.textContent=error.message||'The photo could not be prepared.';}
  function pickerButton(label,input){
   const pick=el('button',label);pick.type='button';pick.disabled=!enabled;
   pick.onclick=()=>input.click();return pick;
@@ -107,12 +110,12 @@ function evidencePicker(editor,enabled){
   const total=[...files,...selection];
   if(total.length>5||total.reduce((sum,file)=>sum+file.size,0)>ATTENDANCE_EVIDENCE_LIMIT)
    throw Error(`Choose up to five evidence files, ${ATTENDANCE_EVIDENCE_MB} MB total.`);
-  files.push(...selection);editor.dataset.portalDirty='true';status.textContent='';draw();
+  files.push(...selection);rejected=false;dismiss.hidden=true;editor.dataset.portalDirty='true';draw();
  }
  choose.onchange=()=>{
   const selection=[...choose.files];choose.value='';
   if(!selection.length)return;
-  try{add(selection);}catch(error){status.textContent=error.message;}
+  try{add(selection);}catch(error){rejectFile(error);}
  };
  camera.onchange=async()=>{
   const shot=camera.files[0];camera.value='';
@@ -124,15 +127,15 @@ function evidencePicker(editor,enabled){
    URL.revokeObjectURL(photo.url);
    const filename=(shot.name.replace(/\.[^.]+$/,'')||'Camera photo').slice(0,110)+'.jpg';
    add([new File([photo.jpeg],filename,{type:'image/jpeg'})]);
-  }catch(error){status.textContent=error.message||'The photo could not be prepared.';}
+  }catch(error){rejectFile(error);}
   finally{preparing=false;}
  };
  controls.append(pickerButton('Attach notice or evidence',choose),pickerButton('Take photo',camera));
  editor.append(el('strong','Upload signed parent acknowledgement'),
   el('p',enabled?`Signed parent acknowledgements, parent letters, meeting records or home-visit photos. PDF, JPEG or PNG. Up to five files and ${ATTENDANCE_EVIDENCE_MB} MB total.`:
    'Evidence upload opens when the Principal sets the Drive folder.'),
-  controls,choose,camera,list,status);
- return {files,isPreparing:()=>preparing};
+  controls,choose,camera,list,status,dismiss);
+ return {files,isPreparing:()=>preparing,hasRejectedFile:()=>rejected};
 }
 
 export function attendanceFigures(months,novemberOnly,threshold=75){
@@ -250,6 +253,10 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      const action=[...new Set([update.actionTaken,update.comment].filter(Boolean))].join('\n');
      if(action)note.append(el('p','Action taken / comment · '+action,'task6-action-note'));
      const attachments=Array.isArray(update.evidence)?update.evidence:update.evidence?[update.evidence]:[];
+     if(!attachments.length){
+      note.append(el('p','No file attached to this comment.'));
+      if(student.commentTeachers?.length&&evidenceEnabled)note.append(attachmentEditor(student,update));
+     }
      if(attachments.length)note.append(el('p',attachments.length===1?'1 file uploaded successfully':attachments.length+' files uploaded successfully','task-save-confirmation'));
      for(const [index,evidence] of attachments.entries()){
       const open=button('View / download '+evidence.name,async()=>{
@@ -277,36 +284,39 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     return record;
   }
  function attachmentEditor(student,update,index,evidence){
+  const adding=!evidence;
   const details=el('details');
   const editor=form();
   const reporter=field(editor,'Your name','attachment-reporter','select');
   options(reporter,[['','Choose your name'],...student.commentTeachers.map(({id,name})=>[id,name])],
    student.commentTeachers.length===1?student.commentTeachers[0].id:'');
   reporter.required=true;
-  const file=field(editor,'Replacement file','attachment-replacement','file');
+  const file=field(editor,adding?'Parent notice or evidence':'Replacement file','attachment-replacement','file');
   file.accept='.pdf,.jpg,.jpeg,.png';
   file.disabled=!evidenceEnabled;
   const pin=field(editor,'Personal PIN','attachment-pin','password');
   pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
-  const replace=el('button','Replace file'),remove=el('button','Remove file'),status=el('p');
+  const replace=el('button',adding?'Upload and attach file':'Replace file'),remove=el('button','Remove file'),status=el('p');
   replace.disabled=!evidenceEnabled;
   status.setAttribute('role','status');
-  editor.append(replace,remove,status);
-  details.append(el('summary','Change or remove '+evidence.name),editor);
+  editor.append(replace);
+  if(!adding)editor.append(remove);
+  editor.append(status);
+  details.append(el('summary',adding?'Attach file to this comment':'Change or remove '+evidence.name),editor);
   editor.onsubmit=event=>{
    event.preventDefault();
    const removing=event.submitter===remove;
    if(removing&&!confirm('Remove '+evidence.name+' from this student’s record?'))return;
-   if(!removing&&!file.files[0]){status.textContent='Choose a replacement file first.';return;}
+   if(!removing&&!file.files[0]){status.textContent='Choose a file first.';return;}
    const secret=pin.value;pin.value='';
    run(async()=>{
-    status.className='';status.textContent=removing?'Removing attachment…':'Uploading replacement…';
+    status.className='';status.textContent=removing?'Removing attachment…':'Uploading file…';
     try{
      const attachments=removing?[]:[await evidenceFile(file.files[0])];
      await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId:update.entryId,
-      attachmentChange:{index,token:evidence.token},evidence:attachments});
+      attachmentChange:adding?{add:true}:{index,token:evidence.token},evidence:attachments});
     }catch(error){status.className='task-error';status.textContent=error.message;return;}
-    const confirmation=removing?'Attachment removed.':'Replacement uploaded successfully.';
+    const confirmation=removing?'Attachment removed.':'File uploaded successfully.';
     editor.dataset.portalDirty='false';
     status.className='task-save-confirmation';status.textContent=confirmation;
     try{
@@ -342,13 +352,19 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   const entryId=crypto.randomUUID();
   editor.onsubmit=event=>{event.preventDefault();
    if(evidence.isPreparing()){message('Wait for the photo to finish preparing.');return;}
+   if(evidence.hasRejectedFile()){
+    receipt.className='task-error';
+    receipt.textContent='A file was rejected. Choose it again in a supported format and size, or dismiss the file error to save without it.';
+    return;
+   }
    const secret=pin.value;pin.value='';run(async()=>{
    receipt.className='';
    receipt.textContent=evidence.files.length?'Uploading files…':'Saving attendance update…';
    let attachments;
    try{
     attachments=await Promise.all(evidence.files.map(evidenceFile));
-    await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId,actionTaken:action.value,evidence:attachments});
+    const saved=await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId,actionTaken:action.value,evidence:attachments});
+   if(attachments.length&&saved.attachmentCount!==attachments.length)throw Error('The server did not confirm the attachment. Open the saved comment before retrying.');
    }catch(error){
     receipt.className='task-error';
     receipt.textContent=error.message+' Your selected files remain attached. Enter your PIN to retry.';

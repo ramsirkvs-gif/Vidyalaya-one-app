@@ -531,7 +531,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const change=input.attachmentChange;
    const existing=state.updates?.[caseKey]?.[entryId];
    const attachments=value=>Array.isArray(value)?value:value?[value]:[];
+   const adding=change?.add===true;
    const matches=entry=>{
+    if(adding)return !!entry&&!attachments(entry.evidence).length;
     const url=attachments(entry?.evidence)[change.index]?.url;
     return typeof url==='string'&&createHash('sha256').update(url).digest('hex')===change.token;
    };
@@ -539,17 +541,21 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const actionTaken=[...new Set(parts)].join('\n');
    const files=Array.isArray(input.evidence)?input.evidence:input.evidence?[input.evidence]:[];
    if(change!==undefined){
-    if(!change||!Number.isInteger(change.index)||change.index<0||change.index>4||typeof change.token!=='string'||
-       files.length>1||!existing||!matches(existing))throw new AccessError('The attachment changed. Reopen the student record before retrying.',409);
+    if(!change||(adding?!files.length:!Number.isInteger(change.index)||change.index<0||change.index>4||typeof change.token!=='string'||files.length>1)||
+       !existing||!matches(existing))throw new AccessError('The attachment changed. Reopen the student record before retrying.',409);
    }else{
     if(attendanceCommentWords(actionTaken)>ATTENDANCE_COMMENT_WORD_LIMIT||(!actionTaken&&!files.length))
      throw new AccessError(`Enter an action or comment of 1–${ATTENDANCE_COMMENT_WORD_LIMIT} words, or attach evidence.`,400);
-    if(existing)return {ok:true};
+    if(existing){
+     if(files.length!==attachments(existing.evidence).length)
+      throw new AccessError('This update was already saved with a different file count. Open the saved comment to attach or manage its files.',409);
+     return {ok:true,attachmentCount:attachments(existing.evidence).length};
+    }
    }
    let evidence;
    if(files.length){
     if(!/^[-\w]{10,150}$/.test(folder))throw new AccessError('The Principal needs to set a valid attendance evidence Drive folder.',409);
-    try{evidence=await uploadAttendanceFiles(files,{folder,key:caseKey+entryId+(change?'|replacement|'+change.index:'')});}
+    try{evidence=await uploadAttendanceFiles(files,{folder,key:caseKey+entryId+(adding?'|add':change?'|replacement|'+change.index:'')});}
     catch(error){throw new AccessError(error.message,error.status||400);}
    }
    const entry={actionTaken,...(evidence?{evidence}:{}),teacher:actor.name,at:now()};
@@ -565,7 +571,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     if(change){
      if(!matches(updates[entryId]))return;
      const files=[...attachments(next.evidence)];
-     files.splice(change.index,1,...(evidence||[]));
+     files.splice(adding?0:change.index,adding?0:1,...(evidence||[]));
      next={...next};
      if(files.length)next.evidence=files;
      else delete next.evidence;
@@ -575,7 +581,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     return {...current,taskAttendance:{...task,updates:{...task.updates,[caseKey]:nextUpdates}}};
    },{restTransaction});
    if(!saved.committed)throw new AccessError('Task 6 access or configuration changed. Reopen your list before retrying.',409);
-   return {ok:true};
+   const persisted=saved.snapshot.val()?.taskAttendance?.updates?.[caseKey]?.[entryId];
+   const attachmentCount=attachments(persisted?.evidence).length;
+   if(!change&&attachmentCount!==files.length)throw new AccessError('This update was saved with a different file count. Review the saved comment.',409);
+   return {ok:true,attachmentCount};
   }
   if(operation!=='attendance6-read')throw new AccessError('Unknown attendance task action.',400);
   const viewerAccess=actor.staffView?await read('cbse/staffAccess')||{}:{};
