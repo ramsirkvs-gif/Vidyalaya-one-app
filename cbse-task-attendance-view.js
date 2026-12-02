@@ -266,7 +266,6 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
       note.append(el('p','No file attached to this comment.'));
       if(student.commentTeachers?.length&&evidenceEnabled){
        const attach=attachmentEditor(student,update);
-       noticeUpload??=attach;
        note.append(attach);
       }
      }
@@ -290,9 +289,14 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     if(student.commentTeachers?.length){
      const editor=el('details');
      editor.setAttribute('name','task6-attendance-editor');
-     editor.append(el('summary','Add attendance update'),entryForm(student));
-     noticeUpload??=editor;
+     editor.append(el('summary','Record action taken'),entryForm(student,false));
      record.append(editor);
+     if(evidenceEnabled){
+      noticeUpload=el('details');
+      noticeUpload.setAttribute('name','task6-attendance-editor');
+      noticeUpload.append(el('summary','Upload signed parent notice'),entryForm(student,true));
+      record.append(noticeUpload);
+     }
     }
     if(principal&&!student.updates.length)record.append(el('p','Action taken / comment · Pending'));
     return record;
@@ -343,49 +347,58 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   };
   return details;
  }
- function entryForm(student){
+ function entryForm(student,upload){
   const editor=form(),reporter=field(editor,'Select your name','attendance6-reporter','select');
   options(reporter,[['','Choose your name'],...student.commentTeachers.map(({id,name})=>[id,name])],
    student.commentTeachers.length===1?student.commentTeachers[0].id:'');
   reporter.required=true;
-  const action=field(editor,'Action taken / comment','attendance6-action','textarea');
-  const wordCount=el('small','0 / '+ATTENDANCE_COMMENT_WORD_LIMIT+' words');
-  wordCount.id='attendance6-words-'+crypto.randomUUID();
-  action.setAttribute('aria-describedby',wordCount.id);
-  editor.append(wordCount);
-  action.oninput=()=>{
-   const count=attendanceCommentWords(action.value);
-   wordCount.textContent=count+' / '+ATTENDANCE_COMMENT_WORD_LIMIT+' words';
-   action.setCustomValidity(count>ATTENDANCE_COMMENT_WORD_LIMIT?'Use up to '+ATTENDANCE_COMMENT_WORD_LIMIT+' words.':'');
-  };
-  const evidence=evidencePicker(editor,evidenceEnabled);
+  let action;
+  if(!upload){
+   action=field(editor,'Action taken / comment','attendance6-action','textarea');
+   action.required=true;
+   const wordCount=el('small','0 / '+ATTENDANCE_COMMENT_WORD_LIMIT+' words');
+   wordCount.id='attendance6-words-'+crypto.randomUUID();
+   action.setAttribute('aria-describedby',wordCount.id);
+   editor.append(wordCount);
+   action.oninput=()=>{
+    const count=attendanceCommentWords(action.value);
+    wordCount.textContent=count+' / '+ATTENDANCE_COMMENT_WORD_LIMIT+' words';
+    action.setCustomValidity(count>ATTENDANCE_COMMENT_WORD_LIMIT?'Use up to '+ATTENDANCE_COMMENT_WORD_LIMIT+' words.':'');
+   };
+  }
+  const evidence=upload?evidencePicker(editor,evidenceEnabled):null;
   const pin=field(editor,'Personal PIN to save','attendance6-save-pin','password');pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
-  const submit=el('button','Upload files and save');
+  const submit=el('button',upload?'Upload files and save':'Save action taken');
   const receipt=el('p');receipt.setAttribute('role','status');
   editor.append(submit,receipt);
   const entryId=crypto.randomUUID();
   editor.onsubmit=event=>{event.preventDefault();
-   if(evidence.isPreparing()){message('Wait for the photo to finish preparing.');return;}
-   if(evidence.hasRejectedFile()){
+   if(evidence?.isPreparing()){message('Wait for the photo to finish preparing.');return;}
+   if(evidence?.hasRejectedFile()){
     receipt.className='task-error';
-    receipt.textContent='A file was rejected. Choose it again in a supported format and size, or dismiss the file error to save without it.';
+    receipt.textContent='A file was rejected. Choose it again in a supported format and size.';
+    return;
+   }
+   if(upload&&!evidence.files.length){
+    receipt.className='task-error';
+    receipt.textContent='Choose at least one file to upload.';
     return;
    }
    const secret=pin.value;pin.value='';run(async()=>{
    receipt.className='';
-   receipt.textContent=evidence.files.length?'Uploading files…':'Saving attendance update…';
+   receipt.textContent=upload?'Uploading files…':'Saving action taken…';
    let attachments;
    try{
-    attachments=await Promise.all(evidence.files.map(evidenceFile));
-    const saved=await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId,actionTaken:action.value,evidence:attachments});
+    attachments=await Promise.all((evidence?.files||[]).map(evidenceFile));
+    const saved=await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId,actionTaken:action?.value||'',evidence:attachments});
    if(attachments.length&&saved.attachmentCount!==attachments.length)throw Error('The server did not confirm the attachment. Open the saved comment before retrying.');
    }catch(error){
     receipt.className='task-error';
-    receipt.textContent=error.message+' Your selected files remain attached. Enter your PIN to retry.';
+    receipt.textContent=error.message+(upload?' Your selected files remain attached.':'')+' Enter your PIN to retry.';
     return;
    }
    editor.dataset.portalDirty='false';
-   const confirmation=attachments.length?attachments.length+' '+(attachments.length===1?'file':'files')+' uploaded and saved successfully.':'Attendance update saved.';
+   const confirmation=attachments.length?attachments.length+' '+(attachments.length===1?'file':'files')+' uploaded and saved successfully.':'Action taken saved successfully.';
    receipt.className='task-save-confirmation';
    receipt.textContent=confirmation;
    try{draw({...await readStaff(),openStudent:student.key});}
