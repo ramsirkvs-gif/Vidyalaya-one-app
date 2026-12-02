@@ -266,7 +266,8 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     record.dataset.studentKey=student.key;
     if(student.commentTeachers?.length){
      const editor=el('details');
-     editor.append(el('summary','Add attendance report or upload signed parent acknowledgement'),entryForm(student));
+     editor.setAttribute('name','task6-attendance-editor');
+     editor.append(el('summary','Add attendance update'),entryForm(student));
      record.append(editor);
     }
     if(principal&&!student.updates.length)record.append(el('p','Action taken / comment · Pending'));
