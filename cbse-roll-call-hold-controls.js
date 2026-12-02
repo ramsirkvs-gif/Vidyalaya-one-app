@@ -29,7 +29,9 @@ async function readClassTeacherList(file){
 }
 
 function sameStaffName(a,b){
- if(rollNameKey(a)===rollNameKey(b))return true;
+ const aliases={RALLORIPA:'RALORIPA',JITENDERPAUL:'JITENDRAPAUL',EJUMTAIPODIAZIRDO:'ETZIRDO'};
+ const normalize=name=>{const key=rollNameKey(name);return aliases[key]||key;};
+ if(normalize(a)===normalize(b))return true;
  const primary=primaryStaffEntry({name:a}),secondary=secondaryStaffEntry({name:a});
  return !!(primary&&primary===primaryStaffEntry({name:b})||secondary&&secondary===secondaryStaffEntry({name:b}));
 }
@@ -40,7 +42,8 @@ export function renderPrincipalHolds(parent,{data,api,run,refresh,showOpen=true}
  const wing=field('Wing','principal-hold-wing','select');options(wing,[['','Both wings'],['primary','Primary wing'],['secondary','Secondary wing']]);
  const mode=field('Hold applies to','principal-hold-mode','select');options(mode,[['selected','Selected employees'],['all','All employees in chosen wing(s)']]);
  const search=field('Search employees','principal-hold-search','search'),picks=el('div',undefined,'roll-employee-picks'),count=el('p');count.setAttribute('role','status');form.append(picks,count);
- const eligible=rollSettingsRoster(data.staff||{}).filter(p=>p.id&&!afternoonLeaveExemption(data.rollCall,p.ids,data.serverDate));
+ const roster=rollSettingsRoster(data.staff||{});
+ const eligible=roster.filter(p=>p.id&&!afternoonLeaveExemption(data.rollCall,p.ids,data.serverDate));
  const checks=new Map();for(const p of eligible){const label=el('label'),check=el('input');check.type='checkbox';check.value=p.id;check.name='principal-hold-target';label.append(check,el('span',p.name+' · '+p.wing));label.dataset.wing=p.wing;label.dataset.name=p.name.toLowerCase();picks.append(label);checks.set(p.id,check);}
  const importPanel=el('details'),report=el('input'),importStatus=el('p');
  report.type='file';report.accept='.pdf,application/pdf';
@@ -57,16 +60,24 @@ export function renderPrincipalHolds(parent,{data,api,run,refresh,showOpen=true}
     const names=await readClassTeacherList(file);
     wing.value='';mode.value='selected';search.value='';
     for(const check of checks.values())check.checked=false;
-    const unresolved=[];
+    const unmatched=[],ambiguous=[],exempt=[],unlinked=[];
     for(const name of names){
-     const matches=eligible.filter(person=>sameStaffName(name,person.name)||person.ids.some(id=>sameStaffName(name,data.staff[id]?.name||'')));
-     if(matches.length!==1){unresolved.push(name);continue;}
-     checks.get(matches[0].id).checked=true;
+     const matches=roster.filter(person=>sameStaffName(name,person.name)||person.ids.some(id=>sameStaffName(name,data.staff[id]?.name||'')));
+     if(!matches.length){unmatched.push(name);continue;}
+     if(matches.length>1){ambiguous.push(name);continue;}
+     const [person]=matches;
+     if(!person.id){unlinked.push(name);continue;}
+     if(!checks.has(person.id)){exempt.push(name);continue;}
+     checks.get(person.id).checked=true;
     }
     form.dataset.portalDirty='true';
     update();
-    importStatus.textContent='Review the selected names before placing the hold.'+(unresolved.length?
-     ' Unmatched, ambiguous or exempt: '+unresolved.join(', ')+'.':'');
+    const notes=[
+     ['No matching staff record',unmatched],['More than one matching record',ambiguous],
+     ['Profile setup needed',unlinked],['Afternoon leave or OD exemption',exempt]
+    ];
+    importStatus.replaceChildren(el('strong',count.textContent+'. Review before placing the hold.'));
+    for(const [label,entries] of notes)if(entries.length)importStatus.append(el('div',label+' · '+entries.join(', ')));
    }catch(error){importStatus.textContent=error.message;}
   });
  };
