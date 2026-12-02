@@ -64,15 +64,21 @@ export function renderRollPrincipalDashboard(host,{data,state,api,run,refresh,cl
   const status=field(pane,'Show NOCs','principal-ic-status','select');
   const pastNotice=state.notification&&nocHoldDate(objections[state.notification.id])!==data.serverDate;
   options(status,[['open','Today’s held NOCs'],['cleared','Today’s released NOCs'],['all','All NOCs today'],['past','Past NOC records']],state.notification?(pastNotice?'past':'all'):state.icStatus||'open');
+  const search=field(pane,'Search NOCs by teacher name','principal-noc-search','search',state.nocSearch||'');
+  search.value=state.notification?'':state.nocSearch||'';
+  search.placeholder='Type all or part of a name';
   const rows=el('div',undefined,'roll-principal-objections');pane.append(rows);
+  const nameKey=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
   const draw=()=>{
    rows.replaceChildren();
    const seen=new Set();
+   const query=nameKey(search.value);
    const items=Object.entries(objections).filter(([id,o])=>(!state.notification||id===state.notification.id)&&
+    (!query||nameKey(o.name||data.staff[o.staffId]?.name).includes(query))&&
     (status.value==='past'?nocHoldDate(o)!==data.serverDate:
      nocHoldDate(o)===data.serverDate&&(status.value==='all'||o.status===status.value)));
    if(status.value==='past'){
-    if(!items.length){rows.append(el('p','No past NOC records.'));return;}
+    if(!items.length){rows.append(el('p',query?'No past NOCs match this name.':'No past NOC records.'));return;}
     const table=el('table',undefined,'roll-staff-table'),head=el('thead'),heading=el('tr'),body=el('tbody');
     const columns=['Hold date','Employee','Held by','Reason','Outcome'];
     for(const label of columns)heading.append(el('th',label));
@@ -87,7 +93,7 @@ export function renderRollPrincipalDashboard(host,{data,state,api,run,refresh,cl
     }
     table.append(head,body);rows.append(table);return;
    }
-   if(!items.length)rows.append(el('p',status.value==='open'?'No open holds.':'No records in this list.'));
+   if(!items.length)rows.append(el('p',query?'No NOCs match this name in the selected list.':status.value==='open'?'No open holds.':'No records in this list.'));
    for(const [id,hold]of items){
     const card=el('article',undefined,'roll-status-card');
     card.append(el('strong',hold.name),el('p',hold.wing+' wing · held by '+(hold.createdName||'IC')),el('p',hold.remark),el('b',hold.status==='cleared'?'NOC released':'NOC held'));
@@ -99,6 +105,7 @@ export function renderRollPrincipalDashboard(host,{data,state,api,run,refresh,cl
     rows.append(card);
    }
   };
+  search.oninput=()=>{state.nocSearch=search.value;draw();};
   status.onchange=()=>{state.icStatus=status.value;draw();};draw();
  }
  async function decide(operation,id){await api({action:'roll-call-principal',rollOperation:operation,reportId:id});await refresh();}
