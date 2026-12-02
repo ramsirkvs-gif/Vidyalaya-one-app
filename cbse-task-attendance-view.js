@@ -92,6 +92,9 @@ function evidencePicker(editor,enabled){
  }
  function draw(){
   list.replaceChildren();
+  const size=files.reduce((sum,file)=>sum+file.size,0);
+  status.textContent=files.length?files.length+' '+(files.length===1?'file':'files')+
+   ' ready to upload ('+(size/1_000_000).toFixed(2)+' MB). Enter your PIN and tap Upload files and save.':'';
   files.forEach((file,index)=>{
    const item=el('li'),remove=el('button','Remove');
    remove.type='button';remove.setAttribute('aria-label','Remove '+file.name);
@@ -100,6 +103,7 @@ function evidencePicker(editor,enabled){
   });
  }
  function add(selection){
+  if(selection.some(file=>!(/\.(pdf|jpe?g|png)$/i.test(file.name))))throw Error('Choose PDF, JPEG or PNG files.');
   const total=[...files,...selection];
   if(total.length>5||total.reduce((sum,file)=>sum+file.size,0)>ATTENDANCE_EVIDENCE_LIMIT)
    throw Error(`Choose up to five evidence files, ${ATTENDANCE_EVIDENCE_MB} MB total.`);
@@ -123,7 +127,7 @@ function evidencePicker(editor,enabled){
   }catch(error){status.textContent=error.message||'The photo could not be prepared.';}
   finally{preparing=false;}
  };
- controls.append(pickerButton('Choose files',choose),pickerButton('Take photo',camera));
+ controls.append(pickerButton('Attach notice or evidence',choose),pickerButton('Take photo',camera));
  editor.append(el('strong','Upload signed parent acknowledgement'),
   el('p',enabled?`Signed parent acknowledgements, parent letters, meeting records or home-visit photos. PDF, JPEG or PNG. Up to five files and ${ATTENDANCE_EVIDENCE_MB} MB total.`:
    'Evidence upload opens when the Principal sets the Drive folder.'),
@@ -246,6 +250,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      const action=[...new Set([update.actionTaken,update.comment].filter(Boolean))].join('\n');
      if(action)note.append(el('p','Action taken / comment · '+action,'task6-action-note'));
      const attachments=Array.isArray(update.evidence)?update.evidence:update.evidence?[update.evidence]:[];
+     if(attachments.length)note.append(el('p',attachments.length===1?'1 file uploaded successfully':attachments.length+' files uploaded successfully','task-save-confirmation'));
      for(const [index,evidence] of attachments.entries()){
       const open=button('View / download '+evidence.name,async()=>{
        const read=()=>send('attendance6-evidence',{studentKey:student.key,entryId:update.entryId,index});
@@ -276,18 +281,33 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   action.maxLength=1500;
   const evidence=evidencePicker(editor,evidenceEnabled);
   const pin=field(editor,'Personal PIN to save','attendance6-save-pin','password');pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
-  editor.append(el('button','Save attendance update'));
+  const submit=el('button','Upload files and save');
+  const receipt=el('p');receipt.setAttribute('role','status');
+  editor.append(submit,receipt);
   const entryId=crypto.randomUUID();
   editor.onsubmit=event=>{event.preventDefault();
    if(evidence.isPreparing()){message('Wait for the photo to finish preparing.');return;}
    const secret=pin.value;pin.value='';run(async()=>{
-   const attachments=await Promise.all(evidence.files.map(evidenceFile));
-   await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId,actionTaken:action.value,evidence:attachments});
+   receipt.className='';
+   receipt.textContent=evidence.files.length?'Uploading files…':'Saving attendance update…';
+   let attachments;
+   try{
+    attachments=await Promise.all(evidence.files.map(evidenceFile));
+    await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId,actionTaken:action.value,evidence:attachments});
+   }catch(error){
+    receipt.className='task-error';
+    receipt.textContent=error.message+' Your selected files remain attached. Enter your PIN to retry.';
+    return;
+   }
    editor.dataset.portalDirty='false';
-   draw({...await readStaff(),openStudent:student.key});
+   const confirmation=attachments.length?attachments.length+' '+(attachments.length===1?'file':'files')+' uploaded successfully.':'Attendance update saved.';
+   receipt.className='task-save-confirmation';
+   receipt.textContent=confirmation;
+   try{draw({...await readStaff(),openStudent:student.key});}
+   catch{message(confirmation+' Refresh Task 6 to see the saved record.');return;}
    const selected=[...content.querySelectorAll('.task6-student')].find(item=>item.dataset.studentKey===student.key);
    if(selected){selected.open=true;selected.scrollIntoView({block:'start'});}
-   message('Attendance update saved.');
+   message(confirmation);
   });};
   return editor;
  }
