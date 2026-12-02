@@ -166,7 +166,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
  const send=(operation,values={})=>request({action:principal?'task-principal':'task-read',operation,...values},principal);
  const pinSend=(taskOperation,staffId,pin,values={})=>request({action:'pin-submit',operation:'task-manager',taskOperation,staffId,pin,...values});
  const readStaff=()=>send('attendance6-staff-read');
- let evidenceEnabled;
+ let evidenceEnabled,evidenceFolderUrl;
  observeStudentPhotos(card,()=>({enabled:card.isConnected,revision:0,
   fetch:studentKeys=>send('attendance6-photos',{studentKeys})}));
  function draw(data){
@@ -175,6 +175,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
    portrait:student=>markStudentPhoto(portrait(student.name),student.key,'avatar'),
    detail:student=>student.classId+'-'+student.section,open:student=>findCase.get(student.key)?.(student.key)});
   evidenceEnabled=data.evidenceEnabled;
+  evidenceFolderUrl=data.evidenceFolderUrl||(principal&&data.folder?'https://drive.google.com/drive/folders/'+data.folder:null);
   content.replaceChildren(el('p','Students below '+data.threshold+'% in either report. A dash means the student was not listed in that month’s low-attendance report.'));
   for(const [title,classes] of [['Part A · Classes X and XII',['X','XII']],['Part B · Classes IX and XI',['IX','XI']]]){
    const group=el('details'),rows=data.rows.filter(row=>classes.includes(row.classId));group.open=rows.length>0;
@@ -248,7 +249,15 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      const notice=principal?await read():await withStaffViewing(read,'Open Task 6 parent notice','View notice');
      if(notice)showDocument(await createParentAttendanceNoticePDF(student,notice.signature));
     }));
+    if(evidenceFolderUrl&&(principal||student.commentTeachers?.length)){
+     const driveUpload=el('a','Upload signed notice in Google Drive','button task6-drive-tile');
+     driveUpload.href=evidenceFolderUrl;
+     driveUpload.target='_blank';driveUpload.rel='noopener noreferrer';
+     noticeActions.append(driveUpload);
+    }
     record.append(strip,attendanceFigures(student.months,student.novemberOnly,threshold),noticeActions);
+    if(evidenceFolderUrl&&!principal&&student.commentTeachers?.length)
+     record.append(el('small','Sign in to Drive with your school account. Files uploaded there stay in the shared folder. Record action taken separately in Task 6.'));
     if(student.commentTeachers?.length&&evidenceEnabled)noticeActions.append(button('Upload signed parent notice',()=>{
      if(!noticeUpload)return;
      noticeUpload.open=true;

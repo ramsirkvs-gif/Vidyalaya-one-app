@@ -463,3 +463,5 @@
 .xi-exam-overview .task-totals tbody tr:first-child td{font-weight:700}
 .xi-extra-filters > summary{cursor:pointer;font-size:.83rem;font-weight:700}
 .xi-extra-filters > .xi-filter-strip{margin-top:.45rem}
+
+.task-app a.task6-drive-tile{display:inline-flex;align-items:center;min-height:44px}

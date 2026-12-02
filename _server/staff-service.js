@@ -609,7 +609,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      ({entryId,actionTaken,comment,teacher,at,evidence:(Array.isArray(evidence)?evidence:evidence?[evidence]:[]).map(({name,url})=>({name,...(typeof url==='string'?{token:createHash('sha256').update(url).digest('hex')}:{})}))})):updates}];
   }).sort((a,b)=>Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null))||a.name.localeCompare(b.name));
   return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,
-   ...(actor.staffView?{evidenceEnabled:!!folder}:{folder,...(actor.uid?{signatureConfigured:!!await read(signaturePath)}:{})})};
+   ...(actor.staffView?{evidenceEnabled:!!folder,evidenceFolderUrl:/^[-\w]{10,150}$/.test(folder)?'https://drive.google.com/drive/folders/'+folder:null}:{folder,...(actor.uid?{signatureConfigured:!!await read(signaturePath)}:{})})};
  }
  async function supportPortfolio(input,actor){
   const publicationPath='cbse/taskPB1PortfolioPublished';
