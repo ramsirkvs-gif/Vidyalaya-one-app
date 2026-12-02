@@ -189,3 +189,39 @@ export function evaluateMCQ(root,input,actor,now,{principalUid=''}={}){check((in
  const key=paperId+'_'+studentKey.replaceAll(':','_'),old=root.mcq?.evaluations?.[key];if(input.requestId!==undefined)check(typeof input.requestId==='string'&&/^[A-Za-z0-9_-]{8,100}$/.test(input.requestId),'Reload the evaluation before saving.');if(old&&input.requestId&&old.requestId===input.requestId){check(old.evaluatorId===actor.id&&JSON.stringify(old.responses||[])===JSON.stringify(responses)&&(!offline||old.method==='offline-score'&&old.score===input.offlineScore)&&!!old.correction===!!input.correction,'This score request was already used with different answers.');if(input.correction)check(principalUid&&root.adminUid===principalUid,'Only the Principal can correct an existing score.');const attendance=root.mission?.marks?.[key];check(attendance&&attendance.score===old.score&&attendance.maximum===old.maximum,'The saved progress needs review.');return {next:structuredClone(root),score:old.score,maximum:old.maximum,evaluationId:key,attendance:{...attendance}};}if(old){check(input.correction===true,'A score already exists for this student and test. Ask the Principal to use correction mode.');check(principalUid&&root.adminUid===principalUid,'Only the Principal can correct an existing score.');}else check(!input.correction,'There is no saved result to correct.');
  const photo=input.photo||'';check(typeof photo==='string'&&(!photo||photo.length<=180000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(photo)),'Use a smaller evaluation photo.');const score=offline?input.offlineScore:responses.reduce((n,a,i)=>n+(a===paper.questions[i].answer?1:0),0),next=structuredClone(root),date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));next.mcq.evaluations||={};next.mcq.evaluations[key]={paperId,studentKey,...(offline?{}:{responses:[...responses]}),score,maximum:paper.count,evaluatorId:actor.id,evaluatorName:actor.name,originalEvaluatorId:old?.originalEvaluatorId||old?.evaluatorId||actor.id,originalEvaluatorName:old?.originalEvaluatorName||old?.evaluatorName||actor.name,evaluatedAt:now,...(input.requestId?{requestId:input.requestId,correction:!!input.correction}:{}),photo,method:offline?'offline-score':input.method==='photo-assisted'?'photo-assisted':'manual'};if(old){next.mcq.audit||={};next.mcq.audit[key+'_'+nextCounter(next.mcq,'auditCounter')]={operation:'correct_result',previous:old,correctedBy:actor.id,correctedAt:now,principalUid};}next.mcq.revision=(next.mcq.revision||0)+1;next.mission||={schemaVersion:1,revision:0,settings:{redBelow:33,greenFrom:75,attendanceRedBelow:75,attendanceGreenFrom:90}};next.mission.exams||={};next.mission.marks||={};const examId='mcq_'+paperId;next.mission.exams[examId]||={name:'MCQ practice · '+paperId,classId,date,type:'test',source:'mcq-mahaabhiyan'};next.mission.marks[key]={studentKey,subjectId:paper.subjectId,examId,score,maximum:paper.count,absent:false,source:'mcq-mahaabhiyan',paperId,evaluatedBy:actor.id,evaluatedByName:actor.name,updatedAt:now};next.mission.revision=(next.mission.revision||0)+1;next.mission.updatedAt=now;return {next,score,maximum:paper.count,evaluationId:key,attendance:{...next.mission.marks[key]}};
 }
+
+export function recordOfflineMCQ(root,input,actor,now,paperId){
+ const {classId,subjectId,sectionId,date,maximum,scores}=input;
+ check(['X','XII'].includes(classId),'Choose Class X or XII.');
+ const section=root.draft?.classes?.[classId]?.sections?.[sectionId];
+ check(section&&Object.hasOwn(section.subjects||{},subjectId),'Choose the class, section and subject.');
+ const parsed=typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T00:00:00Z'):null;
+ check(parsed&&Number.isFinite(+parsed)&&parsed.toISOString().slice(0,10)===date,'Enter a valid test date.');
+ check(Number.isInteger(maximum)&&maximum>0&&maximum<=1000,'Enter maximum marks from 1 to 1000.');
+ check(Array.isArray(scores)&&scores.length>0&&scores.length<=200,'Enter marks for at least one student.');
+ const next=structuredClone(root);
+ next.mission||={revision:0};next.mission.exams||={};next.mission.marks||={};
+ const examId='mcq_'+paperId;
+ const exam=next.mission.exams[examId];
+ check(!exam||exam.maximum===maximum,'Use the maximum marks already saved for this test date and section.');
+ const seen=new Set();
+ let saved=0;
+ for(const {studentId,score} of scores){
+  check(typeof studentId==='string'&&Object.hasOwn(section.students||{},studentId)&&
+   Object.hasOwn(section.students[studentId].subjects||{},subjectId)&&!seen.has(studentId),'Choose unique students enrolled in this subject.');
+  seen.add(studentId);
+  check(Number.isFinite(score)&&score>=0&&score<=maximum,'Marks obtained must be between zero and the maximum.');
+  const studentKey=[classId,sectionId,studentId].join(':'),id=paperId+'_'+studentKey.replaceAll(':','_');
+  const previous=next.mission.marks[id];
+  check(!previous||previous.score===score,'A different score is already saved for this student on this test date.');
+  if(previous)continue;
+  next.mission.marks[id]={studentKey,subjectId,examId,score,maximum,absent:false,source:'offline-mcq',
+   paperId,evaluatedBy:actor.id,evaluatedByName:actor.name,updatedAt:now};
+  saved++;
+ }
+ if(saved){
+  next.mission.exams[examId]||={name:'Offline MCQ · '+date,classId,date,maximum,type:'test',source:'offline-mcq'};
+  next.mission.revision=(next.mission.revision||0)+1;next.mission.updatedAt=now;
+ }
+ return {next,saved};
+}

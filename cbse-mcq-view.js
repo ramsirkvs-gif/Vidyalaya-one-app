@@ -47,7 +47,7 @@ function actorSubjects(id,ctx){const ids=teacherIdentityIds(id,ctx.faculty,ctx.m
 async function guarded(form,error,submit,pin,operation){if(submit.disabled)return;submit.disabled=true;const label=submit.textContent;submit.textContent='Saving…';error.hidden=true;try{await operation();}catch(e){error.textContent=e.message;error.hidden=false;error.scrollIntoView({block:'center'});}finally{if(pin)pin.value='';submit.disabled=false;submit.textContent=label;}}
 function errorNode(form){const error=el('p',undefined,'notice error');error.hidden=true;error.setAttribute('role','alert');form.append(error);return error;}
 export async function renderMCQPage(parent,ctx){if(!ctx.state.subjectId&&['X','XII'].includes(ctx.classId)){let saved=ctx.entryState||{};if(!saved.subjectId)try{saved=JSON.parse(sessionStorage.getItem('mcq-entry-selection:'+!!ctx.principal)||'{}');}catch{}if(saved.classId===ctx.classId&&mcqSubjects(ctx.draft,ctx.classId)[saved.subjectId])Object.assign(ctx.state,{subjectId:saved.subjectId,staffId:saved.staffId==='principal'?'':saved.staffId||''});}const selectedSubject=ctx.state.subjectId;if(selectedSubject&&!['reports','contributors'].includes(ctx.mode)){const read=ctx.read,submit=ctx.submit;ctx={...ctx,read:values=>read({...values,subjectId:selectedSubject,paperSubjectId:selectedSubject}),submit:(operation,values)=>submit(operation,{...values,subjectId:selectedSubject,questionBankEpoch:values.questionBankEpoch??ctx.state.questionBankEpoch??0})};}parent.dataset.mcqWorkspace='true';parent.append(el('h2','MCQs महाअभियान'));if(ctx.mode==='contributors'){parent.append(mcqNavigation(mode=>ctx.navigate(mode)));await renderMCQContributorSummary(parent,ctx);return;}if(ctx.mode==='reports'){parent.append(mcqNavigation(mode=>ctx.navigate(mode)));await renderMCQEvaluationReports(parent,ctx);return;}if(['entry','home','scan'].includes(ctx.mode)||!['X','XII'].includes(ctx.classId)){let saved=ctx.entryState||{};if(!saved.subjectId)try{saved=JSON.parse(sessionStorage.getItem('mcq-entry-selection:'+!!ctx.principal)||'{}');}catch{}renderMCQEntry(parent,{...ctx,directScanOnly:ctx.mode==='scan',offlineOnly:ctx.mode==='offline',entryState:saved,openContributors:()=>ctx.navigate('contributors',''),openReports:()=>ctx.navigate('reports',''),viewStudentKey:async file=>{const capture=await resolveMCQStudentPhoto(file,ctx.read);if(!parent.isConnected)return;pendingPersonalisedScan={...capture,answerKeyOnly:true};ctx.enter('evaluate',{classId:capture.copy.classId,subjectId:capture.copy.subjectId,staffId:ctx.state.staffId||''});},scanStudentPaper:async file=>{const capture=await resolveMCQStudentPhoto(file,ctx.read);if(!parent.isConnected)return;pendingPersonalisedScan=capture;ctx.enter('evaluate',{classId:capture.copy.classId,subjectId:capture.copy.subjectId,staffId:ctx.state.staffId||''});}});return;}
- const header=el('div',undefined,'mcq-simple-heading');header.append(el('strong','Class '+ctx.classId+' · '+(mcqSubjects(ctx.draft,ctx.classId)[ctx.state.subjectId]||'Questions')));if(ctx.mode==='library')header.hidden=true;parent.append(header,mcqNavigation(mode=>ctx.navigate(mode),ctx.mode==='import'?'contribute':ctx.mode));const host=el('section');parent.append(host);try{if(ctx.mode==='contribute'){const data=await ctx.read({subjectId:ctx.state.subjectId});if(parent.isConnected)contribute(host,ctx,data);}else if(ctx.mode==='import'){renderMCQCSV(host,ctx,{button,field,identity,subjectField,errorNode,guarded});}else if(['evaluate','offline'].includes(ctx.mode))evaluate(host,ctx);else if(ctx.mode==='library')await readyPaperLibrary(host,ctx,true);else await bank(host,ctx);}catch(e){if(parent.isConnected)notice(host,e.message,'error');}
+ const header=el('div',undefined,'mcq-simple-heading');header.append(el('strong','Class '+ctx.classId+' · '+(mcqSubjects(ctx.draft,ctx.classId)[ctx.state.subjectId]||'Questions')));if(ctx.mode==='library')header.hidden=true;parent.append(header,mcqNavigation(mode=>ctx.navigate(mode),ctx.mode==='import'?'contribute':ctx.mode));const host=el('section');parent.append(host);try{if(ctx.mode==='contribute'){const data=await ctx.read({subjectId:ctx.state.subjectId});if(parent.isConnected)contribute(host,ctx,data);}else if(ctx.mode==='import'){renderMCQCSV(host,ctx,{button,field,identity,subjectField,errorNode,guarded});}else if(ctx.mode==='offline')offlineMarks(host,ctx);else if(ctx.mode==='evaluate')evaluate(host,ctx);else if(ctx.mode==='library')await readyPaperLibrary(host,ctx,true);else await bank(host,ctx);}catch(e){if(parent.isConnected)notice(host,e.message,'error');}
 }
 function contribute(parent,ctx,data,editing=null,onSaved=null){
  if(!ctx.inline)parent.append(el('h3',editing?'Correct '+editing.id:'Add new question'));
@@ -143,6 +143,78 @@ async function bank(parent,ctx){
  function refresh(){page=0;load().catch(e=>notice(result,e.message,'error'));}subject.onchange=async()=>{ctx.state.subjectId=subject.value;contributorIds=[];ctx.state.contributorIds=[];ctx.state.contributorFilterSubject=subject.value;addReady=false;addHost.replaceChildren();addNew.open=false;const saved={staffId:ctx.state.staffId||'principal',classId:ctx.classId,subjectId:subject.value};Object.assign(ctx.entryState,saved);try{sessionStorage.setItem('mcq-entry-selection:'+!!ctx.principal,JSON.stringify(saved));}catch{}selected=ctx.state.selectedQuestions={};topic.value='__all';await restoreSelection();sectionScope.refresh();targetPicker.refresh();refresh();};topic.onchange=()=>{if(topic.value==='__new'){topic.value=lastTopic;openContribution(true);return;}lastTopic=topic.value;refresh();};let searchTimer;search.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(refresh,180);};const refreshBank=button('↻',async()=>{if(restoreFailed)await restoreSelection();refresh();});refreshBank.setAttribute('aria-label','Refresh bank');refreshBank.title='Refresh bank';controls.append(refreshBank);options(topic,[['__all','All topics']]);await restoreSelection();await load();
  auth.onsubmit=event=>{event.preventDefault();if(requireTargetStudents())return;guarded(auth,error,generate,who.pin,async()=>{const questionIds=Object.keys(selected);sectionScope.requireValid();if(!targetPicker.value().length)throw Error('Select at least one student in step 1 before saving.');if(!questionIds.length)throw Error('Add at least one question.');if(reuseChecks)throw Error('Wait for the previous-use check.');const reviewedSelection=JSON.stringify([questionIds,creatorId(),subject.value]),skipped=await checkReuse(questionIds);if(reviewedSelection!==JSON.stringify([Object.keys(selected),creatorId(),subject.value]))throw Error('Selection changed. Review it and generate again.');if(skipped.length){removeRepeated(skipped);throw Error('Repeated questions removed. Select replacements and generate again.');}const fields=[...parent.querySelectorAll('input,select,button')],disabled=fields.map(n=>n.disabled);fields.forEach(n=>n.disabled=true);let response;try{const pageSettings=await setup.ready();response=await ctx.submit('mcq-paper',{...who.values(),requestId,questionIds,pageSettings,questionBankEpoch:ctx.state.questionBankEpoch||0,targetStudentKeys:targetPicker.value(),paperType:'student-specific',targetSections:targetSections()});}finally{fields.forEach((n,i)=>n.disabled=disabled[i]);}who.remember();auth.dataset.portalDirty='false';ctx.state.paperId=response.paperId;parent.querySelector('.mcq-paper-preview')?.remove();const preview=el('section',undefined,'mcq-paper-preview');preview.setAttribute('aria-label','Saved question paper preview');const workspace=parent.closest('[data-mcq-workspace]');workspace?.querySelector('.mcq-saved-banner')?.remove();const savedBanner=el('section',undefined,'mcq-saved-banner');savedBanner.setAttribute('role','status');savedBanner.append(el('strong','Your QP is saved in QP Store'),el('span',response.paperId),button('Open QP Store',()=>ctx.navigate('library')));if(workspace)workspace.querySelector('.mcq-simple-heading').insertAdjacentElement('afterend',savedBanner);else preview.append(savedBanner);preview.append(el('p','Created '+response.paperId+' · '+questionIds.length+' questions'),button('Open QP Store',()=>ctx.navigate('library')));auth.insertAdjacentElement('afterend',preview);savedBanner.scrollIntoView({block:'center'});try{const value=await ctx.read({paperId:response.paperId});if(!value.paper)throw Error('Paper could not be loaded.');savedPaper=value.paper;setup.changed();preview.append(el('h3','Question paper preview'),el('p','Prepared by '+(value.paper.createdByName||'Not recorded'),'mcq-paper-credit'));const previewActions=el('div',undefined,'actions');previewActions.append(button('Print / Save PDF — choose format',()=>showMCQPrintOptions(value.paper,ctx).catch(e=>notice(preview,e.message,'error'))),button('Evaluate this test',()=>ctx.navigate('evaluate')));preview.append(previewActions);preview.append(el('p','The live A4 preview above shows the saved student identity, QR answer area and selected columns.'),button('View saved A4 preview',()=>setup.button.click()));}catch(e){notice(preview,'Your QP is saved. Preview could not load: '+e.message+' Open QP Store to view it.','error');}});};
 }
+function offlineMarks(parent,ctx){
+ const form=el('form',undefined,'mcq-evaluation-form');
+ form.dataset.portalTrackDirty='true';
+ const choices=el('div',undefined,'mcq-compact-details');
+ const who=identity(choices,ctx);
+ if(!ctx.principal)who.name.closest('label').firstChild.textContent='Teacher name';
+ const section=field(choices,'Section','offline-section','select');
+ const subjectId=ctx.state.subjectId,sections=ctx.draft.classes?.[ctx.classId]?.sections||{};
+ const eligible=Object.entries(sections).filter(([,item])=>Object.hasOwn(item.subjects||{},subjectId));
+ options(section,[['','Select section'],...eligible.map(([id,item])=>[id,item.name])],eligible.length===1?eligible[0][0]:'');
+ section.required=true;
+ const date=field(choices,'Test date','offline-date');
+ date.type='date';date.required=true;
+ date.value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const maximum=field(choices,'Maximum marks','offline-maximum');
+ maximum.type='number';maximum.required=true;maximum.min='1';maximum.max='1000';
+ const roster=el('div',undefined,'task-scroll');
+ const save=el('button','Save offline marks','primary');
+ const error=errorNode(form),status=el('p',undefined,'notice');
+ status.setAttribute('role','status');
+ form.prepend(choices,roster,save,status);
+ parent.append(el('h3','Offline MCQ Marks Entry'),el('p','Enter marks for the students who took the test. Leave the other rows blank.'),form);
+ let scores=new Map();
+ let last=section.value;
+ function draw(){
+  scores=new Map();
+  roster.replaceChildren();
+  if(!section.value)return;
+  const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+  for(const name of ['Roll','Student','Marks obtained'])head.append(el('th',name));
+  const pupils=Object.entries(sections[section.value]?.students||{}).filter(([,item])=>Object.hasOwn(item.subjects||{},subjectId))
+   .sort(([,a],[,b])=>String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true}));
+  for(const [id,pupil] of pupils){
+   const row=body.insertRow();
+   row.insertCell().textContent=pupil.roll??'';
+   row.insertCell().textContent=pupil.name;
+   const input=el('input');
+   input.type='number';input.min='0';input.step='any';input.max=maximum.value;
+   input.setAttribute('aria-label','Marks obtained by '+pupil.name);
+   row.insertCell().append(input);scores.set(id,input);
+  }
+  roster.append(table);
+ }
+ maximum.oninput=()=>{for(const input of scores.values())input.max=maximum.value;};
+ section.onchange=()=>{
+  if([...scores.values()].some(input=>input.value!==''&&!input.readOnly)&&!confirm('Discard unsaved marks for this section?')){
+   section.value=last;return;
+  }
+  last=section.value;status.textContent='';date.readOnly=maximum.readOnly=false;draw();
+ };
+ form.onsubmit=event=>{
+  event.preventDefault();
+  guarded(form,error,save,who.pin,async()=>{
+   const submitted=[...scores].filter(([,input])=>input.value!==''&&!input.readOnly);
+   if(!submitted.length)throw Error('Enter marks for at least one student.');
+   const fields=[section,date,maximum,who.name,...scores.values()];
+   const previous=fields.map(input=>input.disabled);
+   fields.forEach(input=>input.disabled=true);
+   try{
+    const result=await ctx.submit('mcq-evaluate',{...who.values(),offlineBatch:true,sectionId:section.value,
+     date:date.value,maximum:maximum.valueAsNumber,scores:submitted.map(([studentId,input])=>({studentId,score:input.valueAsNumber}))});
+    who.remember();
+    for(const [,input] of submitted)input.readOnly=true;
+    status.textContent=result.saved?result.saved+' student scores saved.':'These scores are already saved.';
+    date.readOnly=maximum.readOnly=true;
+    form.dataset.portalDirty='false';
+   }finally{fields.forEach((input,index)=>input.disabled=previous[index]);}
+  });
+ };
+ draw();
+}
+
 function evaluate(parent,ctx){
  const offlineOnly=ctx.mode==='offline';
  if(offlineOnly)parent.classList.add('mcq-offline-only');

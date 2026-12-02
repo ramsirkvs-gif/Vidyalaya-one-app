@@ -2,7 +2,7 @@ import {studentProgress} from './cbse-mission-model.js';
 const paperCode=(mark,mission)=>mark.paperId||(mission.exams?.[mark.examId]?.source==='mcq-mahaabhiyan'&&String(mark.examId).startsWith('mcq_')?mark.examId.slice(4):'');
 // A saved, non-absent result is participation. Corrections to a paper count once.
 export function mcqAttendanceIndex(mission){
- const index=new Map();for(const mark of Object.values(mission.marks||{})){const id=paperCode(mark,mission);if(!/^QP(?:[A-Z]{1,4}\d{3}|(?:10|12)-\d{6,})$/.test(id)||!mark.studentKey||mark.absent||!Number.isFinite(mark.score)||!(mark.maximum>0))continue;let tests=index.get(mark.studentKey);if(!tests){tests=new Map();index.set(mark.studentKey,tests);}const old=tests.get(id);if(!old||(mark.updatedAt||0)>=(old.updatedAt||0))tests.set(id,{...mark,paperId:id});}return index;
+ const index=new Map();for(const mark of Object.values(mission.marks||{})){const id=paperCode(mark,mission);if(!(/^QP(?:[A-Z]{1,4}\d{3}|(?:10|12)-\d{6,})$/.test(id)||mark.source==='offline-mcq'&&/^OFFLINE-[a-f0-9]{24}$/.test(id))||!mark.studentKey||mark.absent||!Number.isFinite(mark.score)||!(mark.maximum>0))continue;let tests=index.get(mark.studentKey);if(!tests){tests=new Map();index.set(mark.studentKey,tests);}const old=tests.get(id);if(!old||(mark.updatedAt||0)>=(old.updatedAt||0))tests.set(id,{...mark,paperId:id});}return index;
 }
 export function studentMCQParticipation(mission,studentKey){return [...(mcqAttendanceIndex(mission).get(studentKey)?.values()||[])].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));}
 export function mcqPaperUsage(mission,draft,paperId){

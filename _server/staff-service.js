@@ -57,7 +57,7 @@ import {readMCQAnswerKey} from '../cbse-mcq-answer-key.js';
 import {previewResetAllMCQ,resetAllMCQ,previewClearMCQBanks,clearMCQBanks} from '../cbse-mcq-reset.js';
 import {applyTeamNews,readTeamNews} from '../cbse-team-news-model.js';
 import {parseMCQCSV,mcqCSVRowKey} from '../cbse-mcq-csv.js';
-import {mcqContributionHistory,previewMCQContributions,manageMCQContributions,contributeMCQ,importMCQCSV,changeMCQQuestion,deleteMCQPaper,createMCQPaper,evaluateMCQ,publicMCQBank,mcqContributors} from '../cbse-mcq-model.js';
+import {mcqContributionHistory,previewMCQContributions,manageMCQContributions,contributeMCQ,importMCQCSV,changeMCQQuestion,deleteMCQPaper,createMCQPaper,recordOfflineMCQ,evaluateMCQ,publicMCQBank,mcqContributors} from '../cbse-mcq-model.js';
 import {planStudentContactUpdate} from '../cbse-contact-audit.js';
 import {planFacultySave} from '../cbse-faculty-editor-model.js';
 import {applyConversationOperation} from '../cbse-conversation-model.js';
@@ -1575,6 +1575,25 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     catch(error){throw new AccessError(error.message,400);}
    }
    if(action==='mcq-reset-all'){result=await db.ref('cbse').transaction(current=>{reason='';output={};if(current===null)return null;try{if(current.adminUid!==mcqPrincipal.uid){reason='Principal access changed. Sign in again.';return;}const planned=resetAllMCQ(current,input,actor,now());output={cleared:planned.cleared,questionBankEpoch:planned.questionBankEpoch};return planned.next;}catch(e){reason=e.message;return;}});}
+   else if(action==='mcq-evaluate'&&input.offlineBatch===true){
+    const paperId='OFFLINE-'+createHash('sha256').update(JSON.stringify([actor.id,selectedClass,input.sectionId,input.subjectId,input.date])).digest('hex').slice(0,24);
+    result=await mcqEvaluationTransaction(db,current=>{
+     reason='';output={};if(!current)return null;
+     try{
+      if(mcqPrincipal?current.adminUid!==mcqPrincipal.uid:!current.staffAccess?.[id]?.enabled||current.staffAccess[id].version!==pinIdentity.access.version)
+       throw Error('Access changed. Verify your PIN again.');
+      if(pinIdentity){
+       const section=current.draft?.classes?.[selectedClass]?.sections?.[input.sectionId];
+       const effective=resolvedViewingData(current.draft,current.facultyDraft,current.mission||emptyMission());
+       const aliases=teacherIdentityIds(id,effective.faculty,effective.mission);
+       if(!mcqContributors(effective.faculty,effective.mission,selectedClass,input.subjectId,section?.subjects?.[input.subjectId]?.name)
+        .some(teacher=>aliases.includes(teacher.id)))throw Error('Choose a subject you are assigned to teach.');
+      }
+      const planned=recordOfflineMCQ(current,input,actor,now(),paperId);
+      output={saved:planned.saved};return planned.next;
+     }catch(error){reason=error.message;return;}
+    },{restTransaction});
+   }
    else if(action==='mcq-evaluate'){if(input.correction&&!token)throw new AccessError('Only the Principal can correct an existing score.',403);const admin=mcqPrincipal||(input.correction?await principal(token):null);const evaluationInput={...input,requestId:input.requestId||'evaluation_'+randomUUID().replaceAll('-','')};result=await mcqEvaluationTransaction(db,current=>{reason='';output={};if(current===null)return null;try{if(mcqPrincipal?current.adminUid!==mcqPrincipal.uid:!current.staffAccess?.[id]?.enabled||current.staffAccess[id].version!==pinIdentity.access.version){reason='Access changed. Reload and verify your access again.';return;}const planned=evaluateMCQ(current,evaluationInput,actor,now(),{principalUid:admin?.uid||''});output={score:planned.score,maximum:planned.maximum,evaluationId:planned.evaluationId,attendance:planned.attendance};return planned.next;}catch(e){reason=e.message;return;}},{restTransaction});}
    else{result=await mcqTransaction(db,'cbse/mcq',current=>{reason='';output={};if(['mcq-paper','mcq-paper-delete','mcq-question-edit','mcq-question-delete','mcq-contribution-topic','mcq-contribution-credit','mcq-contribution-delete','mcq-clear-banks'].includes(action)&&current===null)return null;try{const planned=action==='mcq-clear-banks'?clearMCQBanks(current||{},input,actor,now(),c.mission):['mcq-contribution-topic','mcq-contribution-credit','mcq-contribution-delete'].includes(action)?manageMCQContributions(current||{},{...input,operation:action},actor,staffIndex(c.faculty,c.mission),now()):action==='mcq-contribute'?contributeMCQ(current||{},input,actor,c.draft,now(),staffIndex(c.faculty,c.mission)):action==='mcq-import-csv'?importMCQCSV(current||{},input,actor,c.draft,now(),staffIndex(c.faculty,c.mission)):['mcq-question-edit','mcq-question-delete'].includes(action)?changeMCQQuestion(current||{},{...input,operation:action},actor,now()):action==='mcq-paper-delete'?deleteMCQPaper(current||{},input,actor,now()):createMCQPaper(current||{},input,actor,now(),c.draft);output=action==='mcq-clear-banks'?{changedCount:planned.changedCount,idsRestarted:planned.idsRestarted}:['mcq-contribution-topic','mcq-contribution-credit','mcq-contribution-delete'].includes(action)?{changedCount:planned.changedCount}:action==='mcq-contribute'?{batchId:planned.batchId,questionIds:planned.questionIds}:action==='mcq-import-csv'?{questionIds:planned.questionIds,addedCount:planned.addedCount,skippedCount:planned.skippedCount}:['mcq-question-edit','mcq-question-delete'].includes(action)?{questionId:planned.questionId}:{paperId:planned.paperId};return planned.next;}catch(e){reason=e.message;return;}},{restTransaction:['mcq-import-csv','mcq-paper','mcq-contribution-credit'].includes(action)?restTransaction:undefined});}
    if(!result.committed||!result.snapshot?.val())throw new AccessError(reason||'The MCQ save could not be confirmed. Reload before trying again.',409);return {ok:true,...output};
