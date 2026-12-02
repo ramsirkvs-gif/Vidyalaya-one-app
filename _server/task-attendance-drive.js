@@ -1,3 +1,4 @@
+import {ATTENDANCE_EVIDENCE_LIMIT,ATTENDANCE_EVIDENCE_MB} from '../cbse-task-attendance-model.js';
 import {createHash,randomUUID} from 'node:crypto';
 import {driveAuthorization} from './task-signed-slip-drive.js';
 
@@ -9,11 +10,11 @@ function evidenceMime(bytes){
 
 function prepareEvidence(value){
  const {name,encoded}=value||{};
- if(typeof name!=='string'||name.length>120||typeof encoded!=='string'||encoded.length>3_333_336)
-  throw Error('Choose a PDF, JPEG or PNG up to 2.5 MB.');
+ if(typeof name!=='string'||name.length>120||typeof encoded!=='string'||encoded.length>Math.ceil(ATTENDANCE_EVIDENCE_LIMIT/3)*4)
+  throw Error(`Choose a PDF, JPEG or PNG up to ${ATTENDANCE_EVIDENCE_MB} MB.`);
  const bytes=Buffer.from(encoded,'base64');
  const mime=evidenceMime(bytes);
- if(!mime||bytes.length>2_500_000||bytes.toString('base64')!==encoded)throw Error('Choose a valid PDF, JPEG or PNG up to 2.5 MB.');
+ if(!mime||bytes.length>ATTENDANCE_EVIDENCE_LIMIT||bytes.toString('base64')!==encoded)throw Error(`Choose a valid PDF, JPEG or PNG up to ${ATTENDANCE_EVIDENCE_MB} MB.`);
  const safeName=name.replace(/[\x00-\x1f\\/:*?"<>|]/g,' ').trim()||'Attendance evidence';
  return {bytes,mime,safeName};
 }
@@ -21,7 +22,7 @@ function prepareEvidence(value){
 export async function uploadAttendanceFiles(values,{folder,key},{env=process.env,fetchImpl=fetch}={}){
  if(!Array.isArray(values)||values.length<1||values.length>5)throw Error('Choose up to five evidence files.');
  const files=values.map(prepareEvidence);
- if(files.reduce((sum,file)=>sum+file.bytes.length,0)>2_500_000)throw Error('Evidence files must total 2.5 MB or less.');
+ if(files.reduce((sum,file)=>sum+file.bytes.length,0)>ATTENDANCE_EVIDENCE_LIMIT)throw Error(`Evidence files must total ${ATTENDANCE_EVIDENCE_MB} MB or less.`);
  const signal=AbortSignal.timeout(25000),headers=await driveAuthorization(env,fetchImpl,signal);
  return Promise.all(files.map((file,index)=>uploadFile(file,folder,values.length===1?key:key+'|'+index,headers,signal,fetchImpl)));
 }
@@ -58,7 +59,7 @@ export async function readAttendanceEvidence(attachment,{env=process.env,fetchIm
   const {done,value}=await reader.read();
   if(done)break;
   size+=value.byteLength;
-  if(size>2_500_000){
+  if(size>ATTENDANCE_EVIDENCE_LIMIT){
    await reader.cancel();
    throw Error('The saved file exceeds the Task 6 evidence size limit.');
   }

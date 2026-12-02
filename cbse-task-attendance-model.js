@@ -1,6 +1,9 @@
 import {parseCSVRows} from './cbse-basic-import.js';
 import {studentIndex} from './cbse-mission-model.js';
 
+export const ATTENDANCE_EVIDENCE_LIMIT=3_200_000;
+export const ATTENDANCE_EVIDENCE_MB=ATTENDANCE_EVIDENCE_LIMIT/1_000_000;
+
 export const ATTENDANCE_TASK_TITLE='Low Attendance Monitoring and Action Taken';
 export const ATTENDANCE_MONTHS=['Through 31 October','Through 29 November'];
 export const novemberAttendanceText=counts=>counts

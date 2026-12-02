@@ -43,7 +43,7 @@ test('Task 6 evidence download resolves only a saved attachment in a permitted c
 test('attendance evidence uploads to the configured Drive folder and returns its file link',async()=>{
  const {readAttendanceEvidence,uploadAttendanceFiles}=await import('../_server/task-attendance-drive.js');
  const env={TASK_DRIVE_CLIENT_ID:'example',TASK_DRIVE_CLIENT_SECRET:'example',TASK_DRIVE_REFRESH_TOKEN:'example'};
- const photo=Buffer.from([0xff,0xd8,0xff,0xd9]).toString('base64');
+ const photo=Buffer.concat([Buffer.from([0xff,0xd8,0xff]),Buffer.alloc(2_800_000),Buffer.from([0xff,0xd9])]).toString('base64');
  const calls=[];
  const fetchImpl=async(url,init)=>{
   calls.push({url,init});

@@ -2,7 +2,7 @@ import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {markStudentPhoto,observeStudentPhotos} from './cbse-student-photo.js';
 import {el,options} from './cbse-ui.js';
 import {rollTimestamp} from './cbse-roll-call-time.js';
-import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts,novemberAttendanceText} from './cbse-task-attendance-model.js';
+import {ATTENDANCE_EVIDENCE_LIMIT,ATTENDANCE_EVIDENCE_MB,ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts,novemberAttendanceText} from './cbse-task-attendance-model.js';
 
 async function showPDFPages(dialog,preview,blob,name){
  const status=el('p','Loading PDF…'),pages=el('div',undefined,'task6-document-toolbar');
@@ -69,7 +69,7 @@ function showDocument({name,blob}){
 
 async function evidenceFile(file){
  if(!file)return undefined;
- if(file.size>2_500_000)throw Error('Choose a PDF, JPEG or PNG up to 2.5 MB.');
+ if(file.size>ATTENDANCE_EVIDENCE_LIMIT)throw Error(`Choose a PDF, JPEG or PNG up to ${ATTENDANCE_EVIDENCE_MB} MB.`);
  const encoded=await new Promise((resolve,reject)=>{
   const reader=new FileReader();
   reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('The file could not be read.'));
@@ -101,8 +101,8 @@ function evidencePicker(editor,enabled){
  }
  function add(selection){
   const total=[...files,...selection];
-  if(total.length>5||total.reduce((sum,file)=>sum+file.size,0)>2_500_000)
-   throw Error('Choose up to five evidence files, 2.5 MB total.');
+  if(total.length>5||total.reduce((sum,file)=>sum+file.size,0)>ATTENDANCE_EVIDENCE_LIMIT)
+   throw Error(`Choose up to five evidence files, ${ATTENDANCE_EVIDENCE_MB} MB total.`);
   files.push(...selection);editor.dataset.portalDirty='true';status.textContent='';draw();
  }
  choose.onchange=()=>{
@@ -125,7 +125,7 @@ function evidencePicker(editor,enabled){
  };
  controls.append(pickerButton('Choose files',choose),pickerButton('Take photo',camera));
  editor.append(el('strong','Upload signed parent acknowledgement'),
-  el('p',enabled?'Signed parent acknowledgements, parent letters, meeting records or home-visit photos. PDF, JPEG or PNG. Up to five files and 2.5 MB total.':
+  el('p',enabled?`Signed parent acknowledgements, parent letters, meeting records or home-visit photos. PDF, JPEG or PNG. Up to five files and ${ATTENDANCE_EVIDENCE_MB} MB total.`:
    'Evidence upload opens when the Principal sets the Drive folder.'),
   controls,choose,camera,list,status);
  return {files,isPreparing:()=>preparing};
