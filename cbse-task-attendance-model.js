@@ -1,6 +1,9 @@
 import {parseCSVRows} from './cbse-basic-import.js';
 import {studentIndex} from './cbse-mission-model.js';
 
+export const ATTENDANCE_COMMENT_WORD_LIMIT=100;
+export const attendanceCommentWords=value=>value.trim().split(/\s+/u).filter(Boolean).length;
+
 export const ATTENDANCE_EVIDENCE_LIMIT=3_200_000;
 export const ATTENDANCE_EVIDENCE_MB=ATTENDANCE_EVIDENCE_LIMIT/1_000_000;
 

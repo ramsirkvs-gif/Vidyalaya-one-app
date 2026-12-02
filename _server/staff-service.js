@@ -1,6 +1,6 @@
 import {verifiedNovemberCounts} from './task-attendance-november-2026.js';
 import {objectionRoster} from '../cbse-roll-objection-targets.js';
-import {attendanceTaskImport,attendanceDriveFolder} from '../cbse-task-attendance-model.js';
+import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,attendanceTaskImport,attendanceDriveFolder} from '../cbse-task-attendance-model.js';
 import {readAttendanceEvidence,uploadAttendanceFiles} from './task-attendance-drive.js';
 import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
@@ -530,7 +530,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const parts=[input.actionTaken,input.comment].filter(value=>typeof value==='string').map(value=>value.trim()).filter(Boolean);
    const actionTaken=[...new Set(parts)].join('\n');
    const files=Array.isArray(input.evidence)?input.evidence:input.evidence?[input.evidence]:[];
-   if(actionTaken.length>1500||(!actionTaken&&!files.length))throw new AccessError('Enter an action or comment up to 1,500 characters, or attach evidence.',400);
+   if(attendanceCommentWords(actionTaken)>ATTENDANCE_COMMENT_WORD_LIMIT||(!actionTaken&&!files.length))
+    throw new AccessError(`Enter an action or comment of 1–${ATTENDANCE_COMMENT_WORD_LIMIT} words, or attach evidence.`,400);
    const caseKey=createHash('sha256').update(studentKey).digest('hex');
    if(state.updates?.[caseKey]?.[entryId])return {ok:true};
    let evidence;

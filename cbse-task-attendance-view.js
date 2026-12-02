@@ -2,7 +2,7 @@ import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {markStudentPhoto,observeStudentPhotos} from './cbse-student-photo.js';
 import {el,options} from './cbse-ui.js';
 import {rollTimestamp} from './cbse-roll-call-time.js';
-import {ATTENDANCE_EVIDENCE_LIMIT,ATTENDANCE_EVIDENCE_MB,ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts,novemberAttendanceText} from './cbse-task-attendance-model.js';
+import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,ATTENDANCE_EVIDENCE_LIMIT,ATTENDANCE_EVIDENCE_MB,ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts,novemberAttendanceText} from './cbse-task-attendance-model.js';
 
 async function showPDFPages(dialog,preview,blob,name){
  const status=el('p','Loading PDF…'),pages=el('div',undefined,'task6-document-toolbar');
@@ -278,7 +278,15 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
    student.commentTeachers.length===1?student.commentTeachers[0].id:'');
   reporter.required=true;
   const action=field(editor,'Action taken / comment','attendance6-action','textarea');
-  action.maxLength=1500;
+  const wordCount=el('small','0 / '+ATTENDANCE_COMMENT_WORD_LIMIT+' words');
+  wordCount.id='attendance6-words-'+crypto.randomUUID();
+  action.setAttribute('aria-describedby',wordCount.id);
+  editor.append(wordCount);
+  action.oninput=()=>{
+   const count=attendanceCommentWords(action.value);
+   wordCount.textContent=count+' / '+ATTENDANCE_COMMENT_WORD_LIMIT+' words';
+   action.setCustomValidity(count>ATTENDANCE_COMMENT_WORD_LIMIT?'Use up to '+ATTENDANCE_COMMENT_WORD_LIMIT+' words.':'');
+  };
   const evidence=evidencePicker(editor,evidenceEnabled);
   const pin=field(editor,'Personal PIN to save','attendance6-save-pin','password');pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
   const submit=el('button','Upload files and save');
