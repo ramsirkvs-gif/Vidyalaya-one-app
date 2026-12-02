@@ -240,11 +240,20 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     copy.append(el('strong',student.name),el('small',student.classId+'-'+student.section+' · Roll '+student.roll),
      el('small','Cumulative · '+student.months.map((value,index)=>ATTENDANCE_MONTHS[index]+' '+(value===null?'—':value+'%')).join(' · ')));
     strip.append(markStudentPhoto(portrait(student.name),student.key,'avatar'),copy,el('span','›','portfolio-student-arrow'));
-    record.append(strip,attendanceFigures(student.months,student.novemberOnly,threshold),button('View / download parent notice PDF',async()=>{
+    const noticeActions=el('div',undefined,'task6-evidence-actions');
+    let noticeUpload;
+    noticeActions.append(button('View / download parent notice PDF',async()=>{
      const {createParentAttendanceNoticePDF}=await import('./cbse-task-report-pdf.js');
      const read=()=>send('attendance6-notice-signature',{studentKey:student.key});
      const notice=principal?await read():await withStaffViewing(read,'Open Task 6 parent notice','View notice');
      if(notice)showDocument(await createParentAttendanceNoticePDF(student,notice.signature));
+    }));
+    record.append(strip,attendanceFigures(student.months,student.novemberOnly,threshold),noticeActions);
+    if(student.commentTeachers?.length&&evidenceEnabled)noticeActions.append(button('Upload signed parent notice',()=>{
+     if(!noticeUpload)return;
+     noticeUpload.open=true;
+     noticeUpload.querySelector('input[type=file]')?.click();
+     noticeUpload.scrollIntoView({block:'nearest'});
     }));
     if(student.updates.length)record.append(el('h4','Recorded actions and comments'));
     for(const update of student.updates){
@@ -255,9 +264,13 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      const attachments=Array.isArray(update.evidence)?update.evidence:update.evidence?[update.evidence]:[];
      if(!attachments.length){
       note.append(el('p','No file attached to this comment.'));
-      if(student.commentTeachers?.length&&evidenceEnabled)note.append(attachmentEditor(student,update));
+      if(student.commentTeachers?.length&&evidenceEnabled){
+       const attach=attachmentEditor(student,update);
+       noticeUpload??=attach;
+       note.append(attach);
+      }
      }
-     if(attachments.length)note.append(el('p',attachments.length===1?'1 file uploaded successfully':attachments.length+' files uploaded successfully','task-save-confirmation'));
+     if(attachments.length)note.append(el('p',attachments.length===1?'1 file uploaded and saved successfully':attachments.length+' files uploaded and saved successfully','task-save-confirmation'));
      for(const [index,evidence] of attachments.entries()){
       const open=button('View / download '+evidence.name,async()=>{
        const read=()=>send('attendance6-evidence',{studentKey:student.key,entryId:update.entryId,index});
@@ -278,6 +291,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      const editor=el('details');
      editor.setAttribute('name','task6-attendance-editor');
      editor.append(el('summary','Add attendance update'),entryForm(student));
+     noticeUpload??=editor;
      record.append(editor);
     }
     if(principal&&!student.updates.length)record.append(el('p','Action taken / comment · Pending'));
@@ -316,7 +330,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId:update.entryId,
       attachmentChange:adding?{add:true}:{index,token:evidence.token},evidence:attachments});
     }catch(error){status.className='task-error';status.textContent=error.message;return;}
-    const confirmation=removing?'Attachment removed.':'File uploaded successfully.';
+    const confirmation=removing?'Attachment removed.':'File uploaded and saved successfully.';
     editor.dataset.portalDirty='false';
     status.className='task-save-confirmation';status.textContent=confirmation;
     try{
@@ -371,7 +385,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     return;
    }
    editor.dataset.portalDirty='false';
-   const confirmation=attachments.length?attachments.length+' '+(attachments.length===1?'file':'files')+' uploaded successfully.':'Attendance update saved.';
+   const confirmation=attachments.length?attachments.length+' '+(attachments.length===1?'file':'files')+' uploaded and saved successfully.':'Attendance update saved.';
    receipt.className='task-save-confirmation';
    receipt.textContent=confirmation;
    try{draw({...await readStaff(),openStudent:student.key});}
