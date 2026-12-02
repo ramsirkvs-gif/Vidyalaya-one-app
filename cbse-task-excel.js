@@ -36,3 +36,30 @@ export function buildTaskWorkbook(ExcelJS,task){
  }
  return workbook;
 }
+
+export function buildPB1FailureWorkbook(ExcelJS,targets){
+ const workbook=new ExcelJS.Workbook();
+ const failureLabels={critical:'Critical Fail',red:'Fail'};
+ for(const classId of ['X','XII']){
+  const students=targets.filter(student=>student.classId===classId).map(student=>({
+   ...student,failures:student.subjects.filter(subject=>Object.hasOwn(failureLabels,subject.band)),
+  })).filter(student=>student.failures.length).sort((a,b)=>b.failures.length-a.failures.length||
+   a.section.localeCompare(b.section)||String(a.roll??'').localeCompare(String(b.roll??''),undefined,{numeric:true})||
+   a.name.localeCompare(b.name));
+  const subjectCount=Math.max(1,...students.map(student=>student.failures.length));
+  const sheet=workbook.addWorksheet('Class '+classId,{views:[{state:'frozen',xSplit:3,ySplit:1}]});
+  sheet.columns=[{header:'Student',width:32},{header:'Section',width:12},{header:'Roll',width:12},
+   {header:'Failed subjects',width:17},...Array.from({length:subjectCount},(_,index)=>({header:'Failed subject '+(index+1),width:38}))];
+  sheet.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};
+  sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF176554'}};
+  for(const student of students){
+   const row=sheet.addRow([student.name,student.section,String(student.roll??''),student.failures.length,
+    ...student.failures.map(({subject,score,maximum,band})=>subject+' · '+score+'/'+maximum+' · '+failureLabels[band])]);
+   row.alignment={vertical:'middle',wrapText:true};
+   row.getCell(4).font={bold:true};
+  }
+  if(!students.length)sheet.addRow(['No recorded failed subjects']);
+  sheet.autoFilter={from:'A1',to:{row:1+students.length,column:4+subjectCount}};
+ }
+ return workbook;
+}

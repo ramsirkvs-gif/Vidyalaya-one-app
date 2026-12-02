@@ -8,7 +8,7 @@ import {rollStaffStatus} from './cbse-roll-call-status.js';
 import {rollDateText,rollTimestamp} from './cbse-roll-call-time.js';
 import {signedSlipScan} from './cbse-task-scan-view.js';
 import {isAvinashGuestProfile} from './cbse-faculty-guest.js';
-import {buildTaskWorkbook} from './cbse-task-excel.js';
+import {buildTaskWorkbook,buildPB1FailureWorkbook} from './cbse-task-excel.js';
 import {openTaskPresentation,closeTaskPresentation} from './cbse-task-presentation.js';
 import {importTaskFiguresCSV,importTaskStrengthWorkbook,taskFiguresTemplate,decodePreparedTaskFigures,loadTaskWorkbook} from './cbse-task-manager-import.js';
 import {TASK_CLASSES,TASK_AVAILABLE_CLASSES,TASK_PRIMARY_CLASSES,taskClasses,TASK_PRIORITIES,TASK_HEADERS,TASK_REPORT_COMMENTS,taskHeader,taskQuestions,taskQuestionLabels,taskCompatibleValues,taskSummary,taskQuestionIsWritten,taskQuestionWording,taskRemarkWordCount} from './cbse-task-manager-model.js';
@@ -1906,7 +1906,12 @@ async function openSupportPortfolio(teacherMode=false){
   renderTaskStudentSearch(studentSearch,data.students,{field,button,portrait:student=>portfolioPortrait(student.name,student.photo),
    detail:student=>student.section,open:openTargetPortfolio});
   const photos=new Map(data.students.filter(student=>student.photo).map(student=>[student.key,student.photo]));
-  content.replaceChildren(task5PerformanceTargets(data.performanceTargets||[],photos,openTargetPortfolio));
+  const targets=task5PerformanceTargets(data.performanceTargets||[],photos,openTargetPortfolio);
+  if(asPrincipal)targets.querySelector('h3').after(button('Download failed subjects Excel · X and XII',async()=>{
+   const [latest,{ExcelJS}]=await Promise.all([read(),taskExcel()]);
+   await downloadTaskWorkbook(buildPB1FailureWorkbook(ExcelJS,latest.performanceTargets||[]),'PB-1-Failed-Subjects-Class-X-and-XII.xlsx');
+  }));
+  content.replaceChildren(targets);
   content.append(el('h3','Teacher and class portfolios'));
   content.append(el('p','Recorded efforts, action taken and action plans · HQ report reference '+data.updated));
   if(!data.students.length){content.append(el('p','No PB-1 target portfolios are available for this view.'));return;}
