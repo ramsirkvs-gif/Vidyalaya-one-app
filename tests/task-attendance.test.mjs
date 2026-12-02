@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {taskFixture} from './task-manager-fixture.mjs';
 import {attendanceTaskImport,attendanceDriveFolder,attendanceChangeCounts} from '../cbse-task-attendance-model.js';
@@ -28,6 +29,17 @@ test('Task 6 imports roster-matched targets and restricts student updates to CT 
  await f.teacher(update);
  assert.equal((await f.admin({operation:'attendance6-read'})).rows[0].updates.length,1);
  assert.equal((await f.teacher(read)).rows[0].updates[0].actionTaken,'Called parent\nReview next week');
+ const [caseKey]=Object.keys(f.data.cbse.taskAttendance.updates);
+ const saved=f.data.cbse.taskAttendance.updates[caseKey][update.entryId];
+ saved.evidence=[{name:'Parent notice.pdf',url:'https://drive.google.com/open?id=notice1'}];
+ const [attachment]=(await f.teacher(read)).rows[0].updates[0].evidence;
+ const token=createHash('sha256').update(attachment.url).digest('hex');
+ const change={...update,attachmentChange:{index:0,token}};
+ await assert.rejects(f.teacher(change,'X:two','234'),/assigned class teacher/);
+ await f.teacher(change);
+ assert.equal((await f.teacher(read)).rows[0].updates[0].actionTaken,'Called parent\nReview next week');
+ assert.equal((await f.teacher(read)).rows[0].updates[0].evidence,undefined);
+ await assert.rejects(f.teacher(change),/attachment changed/);
 });
 
 test('Task 6 evidence download resolves only a saved attachment in a permitted case',async()=>{

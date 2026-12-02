@@ -259,7 +259,10 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
        const bytes=Uint8Array.from(atob(file.encoded),character=>character.charCodeAt(0));
        showDocument({name:file.name,blob:new Blob([bytes],{type:file.mime})});
       });
-      note.append(open);
+      const fileRow=el('div',undefined,'task6-evidence-actions');
+      fileRow.append(open);
+      if(student.commentTeachers?.length&&evidence.token)fileRow.append(attachmentEditor(student,update,index,evidence));
+      note.append(fileRow);
      }
      record.append(note);
     }
@@ -273,6 +276,49 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     if(principal&&!student.updates.length)record.append(el('p','Action taken / comment · Pending'));
     return record;
   }
+ function attachmentEditor(student,update,index,evidence){
+  const details=el('details');
+  const editor=form();
+  const reporter=field(editor,'Your name','attachment-reporter','select');
+  options(reporter,[['','Choose your name'],...student.commentTeachers.map(({id,name})=>[id,name])],
+   student.commentTeachers.length===1?student.commentTeachers[0].id:'');
+  reporter.required=true;
+  const file=field(editor,'Replacement file','attachment-replacement','file');
+  file.accept='.pdf,.jpg,.jpeg,.png';
+  file.disabled=!evidenceEnabled;
+  const pin=field(editor,'Personal PIN','attachment-pin','password');
+  pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
+  const replace=el('button','Replace file'),remove=el('button','Remove file'),status=el('p');
+  replace.disabled=!evidenceEnabled;
+  status.setAttribute('role','status');
+  editor.append(replace,remove,status);
+  details.append(el('summary','Change or remove '+evidence.name),editor);
+  editor.onsubmit=event=>{
+   event.preventDefault();
+   const removing=event.submitter===remove;
+   if(removing&&!confirm('Remove '+evidence.name+' from this student’s record?'))return;
+   if(!removing&&!file.files[0]){status.textContent='Choose a replacement file first.';return;}
+   const secret=pin.value;pin.value='';
+   run(async()=>{
+    status.className='';status.textContent=removing?'Removing attachment…':'Uploading replacement…';
+    try{
+     const attachments=removing?[]:[await evidenceFile(file.files[0])];
+     await pinSend('attendance6-save',reporter.value,secret,{studentKey:student.key,entryId:update.entryId,
+      attachmentChange:{index,token:evidence.token},evidence:attachments});
+    }catch(error){status.className='task-error';status.textContent=error.message;return;}
+    const confirmation=removing?'Attachment removed.':'Replacement uploaded successfully.';
+    editor.dataset.portalDirty='false';
+    status.className='task-save-confirmation';status.textContent=confirmation;
+    try{
+     draw({...await readStaff(),openStudent:student.key});
+     const selected=[...content.querySelectorAll('.task6-student')].find(item=>item.dataset.studentKey===student.key);
+     if(selected){selected.open=true;selected.scrollIntoView({block:'start'});}
+     message(confirmation);
+    }catch{message(confirmation+' Refresh Task 6 to see the saved record.');}
+   });
+  };
+  return details;
+ }
  function entryForm(student){
   const editor=form(),reporter=field(editor,'Select your name','attendance6-reporter','select');
   options(reporter,[['','Choose your name'],...student.commentTeachers.map(({id,name})=>[id,name])],

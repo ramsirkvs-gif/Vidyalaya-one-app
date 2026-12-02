@@ -50,3 +50,16 @@ test('selected subject scopes questions, paper store, code lookup, generation an
  assert.throws(()=>evaluateMCQ(root,{classId:'X',subjectId:'science',paperId:english.paperId,studentKey:'X:a:one',responses:['B'],reviewed:true},actor,now),/different subject/);assert.deepEqual(root,before);
  const result=evaluateMCQ(root,{classId:'X',subjectId:'english',paperId:english.paperId,studentKey:'X:a:one',responses:['B'],reviewed:true},actor,now);assert.equal(result.score,1);assert.equal(result.attendance.subjectId,'english');
 });
+
+test('offline QP scores update Mission marks without inventing responses',()=>{
+ const initial=bank(),paper=createMCQPaper(initial,{requestId:'offline_paper',questionIds:Object.keys(initial.questions)},other,now);
+ const root={draft:draft(),mission:emptyMission(),mcq:paper.next};
+ const input={paperId:paper.paperId,studentKey:'X:d:one',offlineScore:7,reviewed:true,requestId:'offline_submission'};
+ const saved=evaluateMCQ(root,input,other,now);
+ assert.equal(saved.attendance.score,7);
+ assert.equal(saved.next.mcq.evaluations[saved.evaluationId].method,'offline-score');
+ assert.equal(saved.next.mcq.evaluations[saved.evaluationId].responses,undefined);
+ assert.equal(evaluateMCQ(saved.next,input,other,now).score,7);
+ assert.throws(()=>evaluateMCQ(saved.next,{...input,offlineScore:8},other,now),/different answers/);
+ assert.throws(()=>evaluateMCQ(root,{...input,offlineScore:11},other,now),/maximum/);
+});

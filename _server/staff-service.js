@@ -527,17 +527,29 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const {studentKey,entryId}=input,person=people[studentKey];
    if(typeof entryId!=='string'||!/^[-a-f0-9]{36}$/.test(entryId)||!person||!Object.hasOwn(state.targets||{},studentKey)||!canEdit(person))
     throw new AccessError('Only the assigned class teacher or co-class teacher can update this student.',403);
+   const caseKey=createHash('sha256').update(studentKey).digest('hex');
+   const change=input.attachmentChange;
+   const existing=state.updates?.[caseKey]?.[entryId];
+   const attachments=value=>Array.isArray(value)?value:value?[value]:[];
+   const matches=entry=>{
+    const url=attachments(entry?.evidence)[change.index]?.url;
+    return typeof url==='string'&&createHash('sha256').update(url).digest('hex')===change.token;
+   };
    const parts=[input.actionTaken,input.comment].filter(value=>typeof value==='string').map(value=>value.trim()).filter(Boolean);
    const actionTaken=[...new Set(parts)].join('\n');
    const files=Array.isArray(input.evidence)?input.evidence:input.evidence?[input.evidence]:[];
-   if(attendanceCommentWords(actionTaken)>ATTENDANCE_COMMENT_WORD_LIMIT||(!actionTaken&&!files.length))
-    throw new AccessError(`Enter an action or comment of 1–${ATTENDANCE_COMMENT_WORD_LIMIT} words, or attach evidence.`,400);
-   const caseKey=createHash('sha256').update(studentKey).digest('hex');
-   if(state.updates?.[caseKey]?.[entryId])return {ok:true};
+   if(change!==undefined){
+    if(!change||!Number.isInteger(change.index)||change.index<0||change.index>4||typeof change.token!=='string'||
+       files.length>1||!existing||!matches(existing))throw new AccessError('The attachment changed. Reopen the student record before retrying.',409);
+   }else{
+    if(attendanceCommentWords(actionTaken)>ATTENDANCE_COMMENT_WORD_LIMIT||(!actionTaken&&!files.length))
+     throw new AccessError(`Enter an action or comment of 1–${ATTENDANCE_COMMENT_WORD_LIMIT} words, or attach evidence.`,400);
+    if(existing)return {ok:true};
+   }
    let evidence;
    if(files.length){
     if(!/^[-\w]{10,150}$/.test(folder))throw new AccessError('The Principal needs to set a valid attendance evidence Drive folder.',409);
-    try{evidence=await uploadAttendanceFiles(files,{folder,key:caseKey+entryId});}
+    try{evidence=await uploadAttendanceFiles(files,{folder,key:caseKey+entryId+(change?'|replacement|'+change.index:'')});}
     catch(error){throw new AccessError(error.message,error.status||400);}
    }
    const entry={actionTaken,...(evidence?{evidence}:{}),teacher:actor.name,at:now()};
@@ -549,7 +561,18 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     if(!task?.published||!Object.hasOwn(task.targets||{},studentKey)||!actual||!access?.enabled||access.version!==actor.version||
        !canEdit(actual,attendanceAssignments(resolved.faculty,resolved.mission,current.draft,current.rollCall?.objectionAssignments).bySection)||(evidence&&attendanceEvidenceFolder(task)!==folder))return;
     const updates=task.updates?.[caseKey]||{};
-    return {...current,taskAttendance:{...task,updates:{...task.updates,[caseKey]:{...updates,[entryId]:updates[entryId]||entry}}}};
+    let next=updates[entryId]||entry;
+    if(change){
+     if(!matches(updates[entryId]))return;
+     const files=[...attachments(next.evidence)];
+     files.splice(change.index,1,...(evidence||[]));
+     next={...next};
+     if(files.length)next.evidence=files;
+     else delete next.evidence;
+    }
+    const nextUpdates={...updates,[entryId]:next};
+    if(change&&!next.evidence&&!next.actionTaken&&!next.comment)delete nextUpdates[entryId];
+    return {...current,taskAttendance:{...task,updates:{...task.updates,[caseKey]:nextUpdates}}};
    },{restTransaction});
    if(!saved.committed)throw new AccessError('Task 6 access or configuration changed. Reopen your list before retrying.',409);
    return {ok:true};
@@ -569,7 +592,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     classTeachers:[...(sectionRoles?.CT||[])],coClassTeachers:[...(sectionRoles?.['Co-CT']||[])],
     ...(actor.staffView?{commentTeachers:comments}:{}),
     updates:actor.staffView?updates.map(({entryId,actionTaken,comment,teacher,at,evidence})=>
-     ({entryId,actionTaken,comment,teacher,at,evidence:(Array.isArray(evidence)?evidence:evidence?[evidence]:[]).map(({name})=>({name}))})):updates}];
+     ({entryId,actionTaken,comment,teacher,at,evidence:(Array.isArray(evidence)?evidence:evidence?[evidence]:[]).map(({name,url})=>({name,...(typeof url==='string'?{token:createHash('sha256').update(url).digest('hex')}:{})}))})):updates}];
   }).sort((a,b)=>Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null))||a.name.localeCompare(b.name));
   return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,
    ...(actor.staffView?{evidenceEnabled:!!folder}:{folder,...(actor.uid?{signatureConfigured:!!await read(signaturePath)}:{})})};
