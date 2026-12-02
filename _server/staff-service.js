@@ -1,7 +1,7 @@
 import {verifiedNovemberCounts} from './task-attendance-november-2026.js';
 import {objectionRoster} from '../cbse-roll-objection-targets.js';
 import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,attendanceTaskImport,attendanceDriveFolder} from '../cbse-task-attendance-model.js';
-import {readAttendanceEvidence,uploadAttendanceFiles} from './task-attendance-drive.js';
+import {checkAttendanceDrive,readAttendanceEvidence,uploadAttendanceFiles} from './task-attendance-drive.js';
 import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
 import {readFile} from 'node:fs/promises';
@@ -456,6 +456,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     throw new AccessError('Choose a Task 6 student.',404);
    return {signature:await read(signaturePath)||null};
   }
+  if(operation==='attendance6-drive-check'){
+   if(!actor.uid)throw new AccessError('Principal access required.',403);
+   try{return await checkAttendanceDrive(folder);}
+   catch(error){throw new AccessError(error.message,error.status||502);}
+  }
   if(operation==='attendance6-evidence'){
    if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 viewing access required.',403);
    const {studentKey,entryId,index}=input;
@@ -467,7 +472,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const attachment=Array.isArray(evidence)?evidence[index]:index===0?evidence:null;
    if(!attachment)throw new AccessError('The saved attachment could not be found.',404);
    try{return await readAttendanceEvidence(attachment);}
-   catch(error){throw new AccessError(error.message,502);}
+   catch(error){throw new AccessError(actor.uid?error.message:'Task 6 Drive files are temporarily unavailable. Contact the Principal.',502);}
   }
   if(operation==='attendance6-photos'){
    if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 is awaiting publication.',403);
@@ -556,7 +561,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(files.length){
     if(!/^[-\w]{10,150}$/.test(folder))throw new AccessError('The Principal needs to set a valid attendance evidence Drive folder.',409);
     try{evidence=await uploadAttendanceFiles(files,{folder,key:caseKey+entryId+(adding?'|add':change?'|replacement|'+change.index:'')});}
-    catch(error){throw new AccessError(error.message,error.status||400);}
+    catch(error){throw new AccessError(error.status>=500?'Task 6 uploads are unavailable. Contact the Principal to restore the Drive connection.':error.message,error.status||400);}
    }
    const entry={actionTaken,...(evidence?{evidence}:{}),teacher:actor.name,at:now()};
    const saved=await mcqTransaction(db,'cbse',current=>{

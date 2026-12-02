@@ -418,6 +418,19 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   const threshold=field(settings,'Low attendance threshold (%)','attendance6-threshold','number',String(state.threshold));
   threshold.min='0.01';threshold.max='100';threshold.step='0.01';
   const drive=field(settings,'Attendance evidence Google Drive folder link','attendance6-folder','url',state.folder?'https://drive.google.com/drive/folders/'+state.folder:'');
+  const driveStatus=el('p');driveStatus.setAttribute('role','status');
+  settings.append(button('Check evidence Drive connection',async()=>{
+   driveStatus.className='';
+   driveStatus.textContent='Checking the saved Drive connection…';
+   try{
+    await send('attendance6-drive-check');
+    driveStatus.className='task-save-confirmation';
+    driveStatus.textContent='Drive is connected and accepts uploads to the saved evidence folder.';
+   }catch(error){
+    driveStatus.className='task-error';
+    driveStatus.textContent=error.message;
+   }
+  }),driveStatus);
   async function update(operation,values){
    await send(operation,values);settings.dataset.portalDirty='false';await openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait});
   }

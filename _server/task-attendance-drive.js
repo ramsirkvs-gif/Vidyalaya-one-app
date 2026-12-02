@@ -19,6 +19,17 @@ function prepareEvidence(value){
  return {bytes,mime,safeName};
 }
 
+export async function checkAttendanceDrive(folder,{env=process.env,fetchImpl=fetch}={}){
+ const signal=AbortSignal.timeout(15000),headers=await driveAuthorization(env,fetchImpl,signal);
+ const params=new URLSearchParams({supportsAllDrives:'true',fields:'mimeType,capabilities(canAddChildren)'});
+ const response=await fetchImpl('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(folder)+'?'+params,{headers,signal});
+ if(!response.ok)throw Error('Google authorized the connection, but the configured evidence folder could not be opened. Check the folder link and account permissions.');
+ const info=await response.json();
+ if(info.mimeType!=='application/vnd.google-apps.folder'||!info.capabilities?.canAddChildren)
+  throw Error('Grant the connected Google account permission to add files to the Task 6 evidence folder.');
+ return {ready:true};
+}
+
 export async function uploadAttendanceFiles(values,{folder,key},{env=process.env,fetchImpl=fetch}={}){
  if(!Array.isArray(values)||values.length<1||values.length>5)throw Error('Choose up to five evidence files.');
  const files=values.map(prepareEvidence);
@@ -31,7 +42,7 @@ async function uploadFile({bytes,mime,safeName},folder,key,headers,signal,fetchI
  const files='https://www.googleapis.com/drive/v3/files';
  const query=new URLSearchParams({q:"'"+folder+"' in parents and trashed = false and appProperties has { key='attendanceEvidence' and value='"+digest+"' }",fields:'files(id)',supportsAllDrives:'true',includeItemsFromAllDrives:'true'});
  const previous=await fetchImpl(files+'?'+query,{headers,signal});
- if(!previous.ok)throw Error('Could not check the attendance evidence folder. Verify its Drive permissions.');
+ if(!previous.ok)throw Object.assign(Error('Could not check the attendance evidence folder. Verify its Drive permissions.'),{status:502});
  let id=(await previous.json()).files?.[0]?.id;
  if(!id){
   const boundary='attendance-'+randomUUID();
@@ -40,10 +51,10 @@ async function uploadFile({bytes,mime,safeName},folder,key,headers,signal,fetchI
   const saved=await fetchImpl('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id',{
    method:'POST',headers:{...headers,'Content-Type':'multipart/related; boundary='+boundary},signal,body
   });
-  if(!saved.ok)throw Error('Drive rejected the evidence upload. Check folder permissions and retry.');
+  if(!saved.ok)throw Object.assign(Error('Drive rejected the evidence upload. Check folder permissions and retry.'),{status:502});
   id=(await saved.json()).id;
  }
- if(typeof id!=='string'||!/^[-\w]+$/.test(id))throw Error('Drive did not confirm the evidence upload.');
+ if(typeof id!=='string'||!/^[-\w]+$/.test(id))throw Object.assign(Error('Drive did not confirm the evidence upload.'),{status:502});
  return {name:safeName,url:'https://drive.google.com/open?id='+id};
 }
 
