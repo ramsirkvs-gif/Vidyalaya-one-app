@@ -167,3 +167,24 @@ test('Task 6 backfills matching November counts and restricts signature changes 
  assert.deepEqual(state.rows[0].novemberOnly,{attended:13,working:22});
  assert.ok(!JSON.stringify(state).includes(signature));
 });
+
+test('Task 6 accepts subject-teacher remarks only for students taking the assigned subject',async()=>{
+ const f=taskFixture(),{draft,facultyDraft,mission}=f.data.cbse;
+ const section=draft.classes.X.sections.a;
+ section.subjects={english:{name:'English',code:''}};
+ section.students={
+  one:{name:'First Student',roll:'10101',subjects:{english:true}},
+  two:{name:'Second Student',roll:'10102',subjects:{}}
+ };
+ facultyDraft.classes.X.roles={a:{classTeacher:'one'}};
+ mission.allocations={english:{classId:'X',sectionId:'a',subjectId:'english',staffId:'X:two'}};
+ await f.service('set-pin',{staffId:'X:two',pin:'234'},'principal');
+ await f.admin({operation:'attendance6-import',csv:'Class,Section,Roll,October,November\nX,A,10101,70,72\nX,A,10102,70,72',threshold:75});
+ await f.admin({operation:'attendance6-publish'});
+ const read={taskOperation:'attendance6-read'};
+ assert.deepEqual((await f.teacher(read,'X:two','234')).rows.map(row=>row.key),['X:a:one']);
+ const save={taskOperation:'attendance6-save',studentKey:'X:a:one',entryId:'12345678-1234-1234-1234-123456789012',actionTaken:'Called parent'};
+ await f.teacher(save,'X:two','234');
+ await assert.rejects(f.teacher({...save,studentKey:'X:a:two'},'X:two','234'),/assigned class teacher/);
+ assert.equal((await f.admin({operation:'attendance6-read'})).rows.find(row=>row.key==='X:a:one').updates[0].actionTaken,'Called parent');
+});
