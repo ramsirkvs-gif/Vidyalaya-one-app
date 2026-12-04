@@ -47,6 +47,27 @@ export function attendanceChangeCounts(students){
 }
 
 const nameKey=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');
+
+export function taskAttendanceIdentity(person){
+ const {classId,section,roll,name}=person||{};
+ if(!classId||!section||!String(roll??'').trim()||!nameKey(name))return '';
+ return JSON.stringify([classId,String(section).trim().toUpperCase(),String(roll).trim(),nameKey(name)]);
+}
+
+export function taskAttendanceLinks(state,people){
+ const identities=new Map();
+ const keys=new Set([...Object.keys(state.cumulative||{}),...Object.keys(state.targets||{}),...Object.keys(state.novemberOnly||{})]);
+ for(const key of keys){
+  const identity=state.studentIdentities?.[key]||taskAttendanceIdentity(people[key]);
+  if(identity)identities.set(identity,identities.has(identity)?null:key);
+ }
+ return person=>{
+  if(!person)return null;
+  if(keys.has(person.key))return person.key;
+  return identities.get(taskAttendanceIdentity(person))||null;
+ };
+}
+
 export function attendanceTaskImport(csv,draft,threshold,people=studentIndex(draft)){
  if(typeof csv!=='string'||csv.length>150000)throw Error('Choose an attendance CSV up to 150 KB.');
  if(!Number.isFinite(threshold)||threshold<=0||threshold>100)throw Error('Enter a low-attendance threshold from above 0 to 100.');
@@ -58,7 +79,7 @@ export function attendanceTaskImport(csv,draft,threshold,people=studentIndex(dra
  const byName=base==='class,section,name,october,november';
  if((!byName&&base!=='class,section,roll,october,november')||!rows.length||rows.length>2000)
   throw Error('Use Class, Section, Roll (or Name), October and November columns.');
- const roster=Object.values(people),seen=new Set(),targets={},cumulative={},above75={},novemberOnly={};
+ const roster=Object.values(people),seen=new Set(),targets={},cumulative={},above75={},novemberOnly={},studentIdentities={};
  for(const [index,values] of rows.entries()){
   const [classId,section,roll,october,november,attended,working]=values.map(cell=>cell.trim().toUpperCase());
   const matches=roster.filter(person=>person.classId===classId&&String(person.section).toUpperCase()===section&&(byName?nameKey(person.name)===nameKey(roll):String(person.roll)===roll));
@@ -74,10 +95,12 @@ export function attendanceTaskImport(csv,draft,threshold,people=studentIndex(dra
    novemberOnly[person.key]={attended:+attended,working:+working};
   }
   cumulative[person.key]=percentages;
+  const identity=taskAttendanceIdentity(person);
+  if(identity)studentIdentities[person.key]=identity;
   if(percentages.every(value=>value>75))above75[person.key]=true;
   if(percentages.some(value=>value!==null&&value<threshold))targets[person.key]=percentages;
  }
- return {targets,cumulative,above75,novemberOnly,imported:seen.size,threshold};
+ return {targets,cumulative,above75,novemberOnly,studentIdentities,imported:seen.size,threshold};
 }
 
 export function attendanceDriveFolder(value){

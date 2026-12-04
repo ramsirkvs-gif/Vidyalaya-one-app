@@ -764,7 +764,12 @@ test('published Task 5 staff browsing requires staff viewing access and PIN save
  cbse.mission.pb1Approvals={[paperKey]:{approvedAt:1,source:PB1_SAMAGAM_SOURCE,maximum:80,marks:{
   [studentKey]:{score:17,maximum:80,exam:{type:'PB-1',name:'PB-1',date:'2026-11-12'},importSource:PB1_SAMAGAM_SOURCE}
  }}};
- cbse.taskAttendance={cumulative:{[studentKey]:[66.67,65.49]},novemberOnly:{[studentKey]:{attended:13,working:22}}};
+ const {taskAttendanceIdentity}=await import('../cbse-task-attendance-model.js');
+ const pupil=cbse.draft.classes.X.sections.a.students.one;
+ const oldKey='X:a:previous-id';
+ cbse.taskAttendance={cumulative:{[oldKey]:[66.67,null]},targets:{[oldKey]:[null,65.49]},
+  studentIdentities:{[oldKey]:taskAttendanceIdentity({...pupil,classId:'X',section:cbse.draft.classes.X.sections.a.name})},
+  novemberOnly:{[oldKey]:{attended:13,working:22}}};
  cbse.mission.records.restricted.studentKey=studentKey;
  cbse.mission.records.general={kind:'weekly',studentKey,visibility:'general',notes:'GENERAL_NOTE'};
  await service('set-pin',{staffId:'X:one',pin:'123'},'principal');

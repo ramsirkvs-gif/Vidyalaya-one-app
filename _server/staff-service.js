@@ -1,6 +1,6 @@
 import {verifiedNovemberCounts} from './task-attendance-november-2026.js';
 import {objectionRoster} from '../cbse-roll-objection-targets.js';
-import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,attendanceTaskImport,attendanceDriveFolder,taskAttendanceRegisters,taskAttendanceFromSources} from '../cbse-task-attendance-model.js';
+import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,attendanceTaskImport,attendanceDriveFolder,taskAttendanceRegisters,taskAttendanceFromSources,taskAttendanceLinks} from '../cbse-task-attendance-model.js';
 import {checkAttendanceDrive,readAttendanceEvidence,uploadAttendanceFiles} from './task-attendance-drive.js';
 import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
@@ -653,9 +653,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(!actor.uid&&!published)throw new AccessError('Task 5 is awaiting publication.',403);
   if(input.taskOperation!=='portfolio-save'){
-   const [{draft,faculty,mission},actions,advisories,attendance,cumulative,attendanceImported,novemberOnly,viewerAccess]=await Promise.all([
+   const [{draft,faculty,mission},actions,advisories,attendanceState,viewerAccess]=await Promise.all([
     context(),read('cbse/taskPB1Portfolio'),actor.uid?read('cbse/taskPB1Advisories'):null,
-    read('cbse/taskAttendance/targets'),read('cbse/taskAttendance/cumulative'),read('cbse/taskAttendance/imported'),read('cbse/taskAttendance/novemberOnly'),actor.staffView?read('cbse/staffAccess'):null
+    read('cbse/taskAttendance'),actor.staffView?read('cbse/staffAccess'):null
    ]);
    const {cases,ids,directory,performanceTargets}=supportPortfolioData(draft,faculty,mission,actor);
    const byCase=source=>Object.fromEntries(cases.flatMap(({key,row})=>[key,JSON.stringify(['issues',row.key])]).map(key=>[key,source?.[createHash('sha256').update(key).digest('hex')]]));
@@ -672,13 +672,17 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     }
    }
    const attendancePeople=studentIndex(draft),registers=taskAttendanceRegisters(mission);
+   const task=attendanceState||{};
+   const linkedAttendance=taskAttendanceLinks(task,attendancePeople);
    function withAttendance(student){
-    const {months,november:recordedNovember}=taskAttendanceFromSources(cumulative?.[student.key],attendance?.[student.key],
-     registers.get(student.key),novemberOnly?.[student.key]);
-    const november=recordedNovember||verifiedNovemberCounts(attendancePeople[student.key],months);
+    const person=attendancePeople[student.key];
+    const key=linkedAttendance(person);
+    const {months,november:recordedNovember}=taskAttendanceFromSources(task.cumulative?.[key],task.targets?.[key],
+     registers.get(student.key),task.novemberOnly?.[key]);
+    const november=recordedNovember||verifiedNovemberCounts(person,months);
     const source=mission.academicAttendance?.[student.key];
     const savedAttendance=Number.isFinite(source?.percentage)?{percentage:source.percentage,session:source.session}:null;
-    if(!attendanceImported&&!months.some(Number.isFinite)&&!november&&!savedAttendance)return student;
+    if(!task.imported&&!months.some(Number.isFinite)&&!november&&!savedAttendance)return student;
     return {...student,attendanceSnapshot:months,novemberAttendance:november||null,
      ...(savedAttendance?{savedAttendance}:{})};
    }
