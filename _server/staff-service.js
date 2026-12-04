@@ -1,3 +1,4 @@
+import {pb1Under15Rows} from '../cbse-pb1-under-15.js';
 import {verifiedNovemberCounts} from './task-attendance-november-2026.js';
 import {objectionRoster} from '../cbse-roll-objection-targets.js';
 import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,attendanceTaskImport,attendanceDriveFolder,taskAttendanceRegisters,taskAttendanceFromSources,taskAttendanceLinks,fillMissingTaskAttendance} from '../cbse-task-attendance-model.js';
@@ -625,6 +626,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      ({entryId,actionTaken,comment,teacher,at,evidence:(Array.isArray(evidence)?evidence:evidence?[evidence]:[]).map(({name,url})=>({name,...(typeof url==='string'?{token:createHash('sha256').update(url).digest('hex')}:{})}))})):updates}];
   }).sort((a,b)=>Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null))||a.name.localeCompare(b.name));
   return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,
+   ...(actor.uid||actor.staffView?{pb1Under15:pb1Under15Rows(pb1Report(draft,mission,staff,undefined,
+    id=>teacherIdentityIds(id,faculty,mission).sort()[0]||id))}:{}),
    ...(actor.staffView?{evidenceEnabled:!!folder,evidenceFolderUrl:/^[-\w]{10,150}$/.test(folder)?'https://drive.google.com/drive/folders/'+folder:null}:{folder,...(actor.uid?{signatureConfigured:!!await read(signaturePath)}:{})})};
  }
  async function supportPortfolio(input,actor){

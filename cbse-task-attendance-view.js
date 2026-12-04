@@ -1,3 +1,4 @@
+import {renderPB1Under15} from './cbse-pb1-under-15.js';
 import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {markStudentPhoto,observeStudentPhotos} from './cbse-student-photo.js';
 import {el,options} from './cbse-ui.js';
@@ -177,6 +178,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   evidenceEnabled=data.evidenceEnabled;
   evidenceFolderUrl=data.evidenceFolderUrl||(principal&&data.folder?'https://drive.google.com/drive/folders/'+data.folder:null);
   content.replaceChildren(el('p','Students below '+data.threshold+'% in either report. A dash means the student was not listed in that month’s low-attendance report.'));
+  if(data.pb1Under15)renderPB1Under15(content,data.pb1Under15);
   for(const [title,classes] of [['Part A · Classes X and XII',['X','XII']],['Part B · Classes IX and XI',['IX','XI']]]){
    const group=el('details'),rows=data.rows.filter(row=>classes.includes(row.classId));group.open=rows.length>0;
    group.append(el('summary',title+' · '+rows.length+' students'));content.append(group);
