@@ -465,7 +465,7 @@ footer {
 .launch-reference-card .principal-chamber-visual{grid-column:1;grid-row:1 / 5;display:flex;align-items:center;justify-content:center;width:120px;min-height:0;margin:0;padding:0;background:transparent;align-self:center}.launch-reference-card .principal-chamber-visual>.principal-chamber-photo{width:120px;max-width:100%;height:auto;border-radius:12px;box-shadow:0 3px 12px #173b6812}.launch-reference-card .principal-chamber-visual>span{display:none}@media(max-width:600px){.launch-reference-card .principal-chamber-visual{grid-row:1 / 3;width:96px}.launch-reference-card .principal-chamber-visual>.principal-chamber-photo{width:96px}}
 </style>
 <link rel="stylesheet" href="cbse-mobile.css"><link rel="stylesheet" href="cbse-roll-call.css">
-<link rel="stylesheet" href="cbse-amrala-header.css"><script type="module" src="cbse-amrala-header.js"></script></head>
+<link rel="stylesheet" href="cbse-amrala-header.css"><script type="module" src="cbse-amrala-header.js"></script><link rel="stylesheet" href="cbse-inspection-recommendation.css"><script type="module" src="cbse-inspection-recommendation.js"></script></head>
 
 <body>
 <header>
@@ -484,11 +484,13 @@ footer {
 <main class="wrap">
   <section class="hero" aria-labelledby="main-title">
     <h1 id="main-title" class="portal-heading">Vidyalaya One</h1>
+    <inspection-recommendation></inspection-recommendation>
     <amrala-project-header class="amrala-home"></amrala-project-header>
   </section>
 
   <section id="principal-chamber" class="principal-chamber-page" aria-labelledby="chamber-title" hidden>
     <a class="chamber-back" href="#">← All school applications</a>
+    <inspection-recommendation inline></inspection-recommendation>
     <amrala-project-header></amrala-project-header>
     <div class="chamber-intro">
       <img class="principal-chamber-photo" src="portal-tile-principal.png" width="294" height="280" alt="Dr. Ramkumar Singh Sikarwar, Principal">
