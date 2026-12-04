@@ -466,3 +466,23 @@ export async function downloadTeacherSessionPDF({title,sessionLabel,sessionText,
  }
  doc.save(title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.pdf');
 }
+
+export async function downloadPB1Under15PDF(classes){
+ const PDF=await pdfLibrary();
+ const doc=new PDF({unit:'mm',format:'a4',orientation:'landscape'});
+ doc.setProperties({title:'PB-1 Students Below 15 Marks'});
+ const layout={margin:{left:12,right:12},styles:{fontSize:9,cellPadding:2},
+  headStyles:{fillColor:[23,101,84]},rowPageBreak:'avoid'};
+ classes.forEach(({classId,subjects,common},index)=>{
+  if(index)doc.addPage();
+  doc.setFontSize(16).text('PB-1 Students Below 15 Marks - Class '+classId,12,15);
+  doc.setFontSize(10).text(common.length+' students scored below 15 in two or more subjects.',12,23);
+  doc.autoTable({...layout,startY:29,head:[['Subject','Total under 15','Names','Teacher']],
+   body:subjects.length?subjects.flatMap(({subject,total,teachers})=>teachers.map(([teacher,names],row)=>
+    [row?'':subject,row?'':total,names,teacher])):[[{content:'No recorded marks below 15.',colSpan:4}]]});
+  if(common.length)doc.autoTable({...layout,startY:doc.lastAutoTable.finalY+7,
+   head:[['Common student','Subjects below 15']],
+   body:common.map(({name,subjects})=>[name,[...subjects].sort().join(', ')])});
+ });
+ doc.save('PB-1-Below-15-Class-X-and-XII.pdf');
+}
