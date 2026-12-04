@@ -68,3 +68,7 @@ amrala-project-header {
 .amrala-portrait--right {
   background-position: right center;
 }
+
+.hero[hidden] + .amrala-home {
+  display: none;
+}
