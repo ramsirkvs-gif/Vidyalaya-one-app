@@ -451,13 +451,14 @@ export async function downloadTeacherSessionPDF({title,sessionLabel,sessionText,
  doc.text('Mission 100 | Generated '+generatedAt,12,22);
  const scopeLines=doc.splitTextToSize(scope,270);
  doc.text(scopeLines,12,28);
- const style={fontSize:9,cellPadding:2};
- const layout={margin:{left:12,right:12},styles:style,headStyles:{fillColor:[23,101,84]},rowPageBreak:'avoid'};
- doc.autoTable({...layout,startY:30+scopeLines.length*5,
-  head:[['Teacher',sessionLabel,'Unique students reached']],
-  body:groups.map(group=>[group.name,group.sessions.length,group.students.size])});
- doc.autoTable({...layout,startY:doc.lastAutoTable.finalY+6,
-  head:[['Teacher','Class / date (students)','Subject']],
-  body:groups.flatMap(group=>group.sessions.map(row=>[group.name,sessionText(row),row.subject]))});
+ doc.autoTable({
+  startY:30+scopeLines.length*5,margin:{left:12,right:12},
+  styles:{fontSize:9,cellPadding:2,valign:'top',overflow:'linebreak'},
+  headStyles:{fillColor:[23,101,84]},rowPageBreak:'avoid',
+  columnStyles:{0:{cellWidth:48},1:{cellWidth:31},2:{cellWidth:35}},
+  head:[['Teacher',sessionLabel,'Unique students reached','Class / date (students) and subject']],
+  body:groups.map(group=>[group.name,group.sessions.length,group.students.size,
+   group.sessions.map(row=>[sessionText(row),row.subject].filter(Boolean).join(' · ')).join('\n')])
+ });
  doc.save(title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.pdf');
 }
