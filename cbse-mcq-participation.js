@@ -45,6 +45,15 @@ export function teacherMCQParticipation(mission,teacherIds){
 export function mcqResultDetails(mission,draft,mark,staff={}){const [classId,sectionId]=String(mark.studentKey||'').split(':'),section=draft?.classes?.[classId]?.sections?.[sectionId],exam=mission.exams?.[mark.examId]||mission.exams?.['mcq_'+mark.paperId];return {subjectName:section?.subjects?.[mark.subjectId]?.name||mark.subjectId||'Subject not recorded',teacherName:mark.evaluatedByName||staff[mark.evaluatedBy]?.name||(mark.evaluatedBy==='principal'?'Principal':'Teacher not recorded'),testDate:/^\d{4}-\d{2}-\d{2}$/.test(exam?.date||'')&&Number.isFinite(Date.parse(exam.date+'T12:00:00+05:30'))?exam.date:'',evaluatedAt:mark.updatedAt||0};}
 
 
+export function missionWithMCQReportResults(mission,results){
+ const marks={...mission.marks};
+ for(const result of results){
+  const key=result.paperId+'_'+result.studentKey.replaceAll(':','_'),existing=marks[key];
+  if(!existing||(result.updatedAt||0)>=(existing.updatedAt||0))marks[key]={...existing,...result};
+ }
+ return {...mission,marks};
+}
+
 export function mcqTeacherSessionRows(mission,draft,teacherIdentity=id=>id){
  const groups=new Map();
  for(const [studentKey,tests] of mcqAttendanceIndex(mission)){

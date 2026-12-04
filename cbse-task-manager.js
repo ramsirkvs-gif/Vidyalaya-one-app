@@ -1,3 +1,4 @@
+import {renderTeacherSessionReport} from './cbse-remedial-public-view.js';
 import {renderPB1Under15} from './cbse-pb1-under-15.js';
 import {renderXIHalfYearlyTask,planXIAbsenceUpdates,xiHalfYearlyDraft,XI_HALF_YEARLY_TASK_TITLE} from './cbse-xi-half-yearly-task.js';
 import {renderTaskStudentSearch} from './cbse-task-student-search.js';
@@ -1896,8 +1897,26 @@ async function openSupportPortfolio(teacherMode=false){
  const card=el('section',undefined,'task-card'),title=el('h2','Task 5 — '+PB1_CONFERENCE_TITLE);
  card.append(title,el('p',PB1_CONFERENCE_DATES));
  host.replaceChildren(button('Back to task list',back),card);
- const read=()=>request(asPrincipal?{action:'task-principal',operation:'portfolio-read'}:
-  {action:'task-read',operation:'portfolio-staff-read'},asPrincipal);
+ const read=(values={})=>request({action:asPrincipal?'task-principal':'task-read',
+  operation:asPrincipal?'portfolio-read':'portfolio-staff-read',...values},asPrincipal);
+ const participation=el('details',undefined,'task-card');
+ const participationBody=el('div');
+ participation.append(el('summary','Teacher-wise remedial and MCQ reports'),participationBody);
+ const loadParticipation=async()=>{
+  participationBody.replaceChildren(el('p','Loading teacher-wise reports…'));
+  try{
+   const data=await read({participationReports:true});
+   participationBody.replaceChildren();
+   renderTeacherSessionReport(participationBody,data.remedial,id=>id,()=>null,{classes:['X','XII']});
+   renderTeacherSessionReport(participationBody,data.mcq,id=>id,()=>null,{
+    title:'Teacher-wise MCQ participation',sessionLabel:'MCQ tests',classes:['X','XII'],
+    description:'Includes online and offline results. Each student is counted once in the teacher total.'
+   });
+  }catch(error){participationBody.replaceChildren(el('p',error.message,'task-error'),button('Retry',loadParticipation));}
+ };
+ participation.addEventListener('toggle',()=>{
+  if(participation.open&&!participationBody.hasChildNodes())void loadParticipation();
+ });
  function assignedTeacher(update,teachers,name){
   const select=field(update,'Select your name',name,'select');
   options(select,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])],teachers.length===1?teachers[0].id:'');
@@ -2255,12 +2274,12 @@ async function openSupportPortfolio(teacherMode=false){
    ?'Marks source · Samagam final · Applied '+rollTimestamp(data.samagamImportedAt)
    :'Marks source · Local PB-1 records. Final Samagam marks are awaiting import.');
   controls.append(toggle,teacherEntry);
-  card.append(source,state,controls,studentSearch,task5Overview(data.overview),content);
+  card.append(source,state,controls,studentSearch,task5Overview(data.overview),participation,content);
   drawPublication();render(data);return;
  }
  const {published,overview}=await request({action:'task-read',operation:'portfolio-directory'});
  if(!published){card.append(el('p','Task 5 is awaiting publication.'));return;}
- card.append(studentSearch,task5Overview(overview),el('p','Browse the student portfolios below. Assigned teachers use their PIN to save comments and reports.'),content);
+ card.append(studentSearch,task5Overview(overview),el('p','Browse the student portfolios below. Assigned teachers use their PIN to save comments and reports.'),participation,content);
  const data=await withStaffViewing(read,'Open Task 5 staff portfolios','Open portfolios');
  if(data)render(data);
  else content.append(button('Open staff portfolios',async()=>{

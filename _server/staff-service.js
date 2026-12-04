@@ -1,3 +1,5 @@
+import {completedRows} from '../cbse-remedial-public-view.js';
+import {mcqTeacherSessionRows,missionWithMCQReportResults} from '../cbse-mcq-participation.js';
 import {pb1Under15Rows} from '../cbse-pb1-under-15.js';
 import {verifiedNovemberCounts} from './task-attendance-november-2026.js';
 import {objectionRoster} from '../cbse-roll-objection-targets.js';
@@ -665,6 +667,26 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    return {advisory:saved.snapshot.val()};
   }
   if(!actor.uid&&!published)throw new AccessError('Task 5 is awaiting publication.',403);
+  if(input.participationReports===true){
+   if(!actor.uid&&!actor.staffView)throw new AccessError('Principal or Staff View access required.',403);
+   const [{draft,faculty,mission},bank]=await Promise.all([context(),read('cbse/mcq')]);
+   const identity=id=>id?teacherIdentityIds(id,faculty,mission).sort()[0]||id:'';
+   const teachers=staffIndex(faculty,mission,{includeRollOnly:true});
+   const studentCodes=new Map();
+   const summarize=({teacherId,teacher,classId,date,sections,subject,present,presentKeys})=>{
+    const id=identity(teacherId);
+    return {teacherId:id,teacher:teachers[id]?.name||teacher,classId,date,sections,subject,present,
+     presentKeys:presentKeys.map(key=>{
+      if(!studentCodes.has(key))studentCodes.set(key,studentCodes.size+1);
+      return studentCodes.get(key);
+     })};
+   };
+   const {reportResults}=publicMCQBank(bank||{},{reportPublications:true});
+   return {
+    remedial:completedRows(mission.remedialPlans||{}).map(summarize),
+    mcq:mcqTeacherSessionRows(missionWithMCQReportResults(mission,reportResults),draft,identity).map(summarize),
+   };
+  }
   if(input.taskOperation!=='portfolio-save'){
    const [{draft,faculty,mission},actions,advisories,attendanceState,viewerAccess]=await Promise.all([
     context(),read('cbse/taskPB1Portfolio'),actor.uid?read('cbse/taskPB1Advisories'):null,
@@ -1031,7 +1053,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!admin&&['portfolio-staff-read','attendance6-staff-read','attendance6-photos','attendance6-evidence','attendance6-notice-signature'].includes(input.operation)){
     const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
     if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}
-    return input.operation==='portfolio-staff-read'?supportPortfolio({},{staffView:true}):
+    return input.operation==='portfolio-staff-read'?supportPortfolio({participationReports:input.participationReports===true},{staffView:true}):
      attendanceTask({...input,taskOperation:undefined,operation:input.operation==='attendance6-staff-read'?'attendance6-read':input.operation},{staffView:true});
    }
    if(!admin&&input.operation==='portfolio-directory')return supportPortfolio(input,{});

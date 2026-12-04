@@ -780,6 +780,14 @@ test('published Task 5 staff browsing requires staff viewing access and PIN save
  await assert.rejects(service('task-read',read,'','test',session),/awaiting publication/);
  await service('task-principal',{operation:'portfolio-publish'},'principal');
  const staffView=()=>service('task-read',read,'','test',session);
+ data.cbse.mission.remedialPlans={class1:{teacherId:'X:one',teacherName:'Sample Teacher',classId:'X',sections:['A'],
+  subjectName:'English',dates:['2026-11-29'],sessions:{'2026-11-29':{submittedAt:1,presentKeys:[studentKey]}}}};
+ data.cbse.mcq={papers:{QPE001:{subjectId:'english'}},evaluations:{sample:{
+  paperId:'QPE001',studentKey,score:0,maximum:10,evaluatorId:'X:one',evaluatedAt:1}}};
+ const participation=await service('task-read',{...read,participationReports:true},'','test',session);
+ assert.equal(participation.remedial[0].present,1);
+ assert.equal(participation.mcq[0].present,1);
+ assert.doesNotMatch(JSON.stringify(participation),/X:a:one/);
  await service('task-principal',{operation:'portfolio-advisory-save',caseKey:JSON.stringify([studentKey,'english']),instructions:'PRIVATE_ADVISORY',additional:'',revision:0},'principal');
  const view=await staffView(),student=view.students[0],subject=student.subjects[0];
  assert.equal(student.key,studentKey);

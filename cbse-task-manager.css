@@ -465,3 +465,10 @@
 .xi-extra-filters > .xi-filter-strip{margin-top:.45rem}
 
 .task-app a.task6-drive-tile{display:inline-flex;align-items:center;min-height:44px}
+
+.task-app .remedial-report-heading,.task-app .remedial-report-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+.task-app .remedial-report-heading{justify-content:space-between}
+.task-app .remedial-report-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.5rem}
+.task-app .remedial-report-table{overflow-x:auto;margin:.65rem 0}
+.task-app .remedial-report-table table{width:100%;border-collapse:collapse}
+.task-app .remedial-report-table :is(th,td){padding:.4rem .5rem;border:1px solid #dce7e5;text-align:left;vertical-align:top}
