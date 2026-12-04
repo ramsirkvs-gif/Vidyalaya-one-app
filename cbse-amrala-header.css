@@ -69,7 +69,7 @@ amrala-project-header {
 
 .amrala-portrait {
   display: block;
-  width: clamp(40px, 8vw, 58px);
+  width: clamp(50px, 10vw, 70px);
   aspect-ratio: 1;
   margin: 0 auto 5px;
   border: 1px solid #d4e2db;
