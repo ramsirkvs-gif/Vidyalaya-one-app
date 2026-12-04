@@ -456,7 +456,7 @@ export async function downloadTeacherSessionPDF({title,sessionLabel,sessionText,
   styles:{fontSize:9,cellPadding:2,valign:'top',overflow:'linebreak'},
   headStyles:{fillColor:[23,101,84]},rowPageBreak:'avoid',
   columnStyles:{0:{cellWidth:48},1:{cellWidth:31},2:{cellWidth:35}},
-  head:[['Teacher',sessionLabel,'Unique students reached','Class / date (students) and subject']],
+  head:[['Teacher',sessionLabel,'Different students','Class, date, student count and subject']],
   body:groups.map(group=>[group.name,group.sessions.length,group.students.size,
    group.sessions.map(row=>[sessionText(row),row.subject].filter(Boolean).join(' · ')).join('\n')])
  });

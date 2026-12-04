@@ -32,8 +32,8 @@ export function groupRemedialReport(rows,teacherIdentity,teacherName){
 }
 
 export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherName,{
- title='Teacher-wise remedial report',sessionLabel='completed sessions',
- description='Each session shows its student count. Unique students reached counts each student once per teacher.'
+ title='Teacher-wise remedial report',sessionLabel='remedial classes',
+ description='Each student is counted once in the teacher total, even if they attended more than one class.'
 }={}){
  const sessionText=row=>{
   const sections=row.sections.filter(Boolean);
@@ -86,7 +86,7 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
   for(const group of groups){
    const details=el('details',undefined,'remedial-report-teacher');
    const summary=el('summary');
-   summary.append(el('strong',group.name),el('small',group.sessions.length+' '+sessionLabel+' · '+group.students.size+' unique students reached'));
+   summary.append(el('strong',group.name),el('small',group.sessions.length+' '+sessionLabel+' · '+group.students.size+' different students'));
    const sessions=el('ul');
    for(const row of group.sessions){
     const item=el('li');
