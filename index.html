@@ -108,10 +108,9 @@ header {
   font-weight: 700;
 }
 
-/* HERO BANNER: RESPONSIVE SCHOOL-TEAM PHOTO */
+/* Portal introduction */
 .hero {
-  margin-top: 24px;
-  min-height: 328px;
+  margin-top: 12px;
   padding: clamp(25px, 4vw, 46px);
   border-radius: 21px;
   position: relative;
@@ -122,17 +121,7 @@ header {
   justify-content: center;
   color: white;
   background-color: #173b68;
-  background-image:
-    linear-gradient(
-      90deg,
-      rgba(13, 39, 76, .72) 0%,
-      rgba(18, 49, 88, .43) 58%,
-      rgba(18, 49, 88, .20) 100%
-    ),
-    url("School%20Leadership%20Team%20at%20PM%20SHRI%20Vidyalaya.png");
-  background-size: cover;
-  background-position: center 43%;
-  background-repeat: no-repeat;
+  background-image: linear-gradient(110deg, #173b68, #245279);
   box-shadow: var(--shadow);
 }
 
@@ -412,15 +401,6 @@ footer {
     padding: 28px 19px;
     border-radius: 17px;
     justify-content: center;
-    background-size: cover;
-    background-position: center 38%;
-    background-image:
-      linear-gradient(
-        90deg,
-        rgba(13, 39, 76, .72) 0%,
-        rgba(18, 49, 88, .48) 100%
-      ),
-      url("School%20Leadership%20Team%20at%20PM%20SHRI%20Vidyalaya.png");
   }
 
   .hero-content {
@@ -608,6 +588,7 @@ footer {
 </header>
 
 <main class="wrap">
+  <amrala-project-header class="amrala-home"></amrala-project-header>
   <section class="hero" aria-labelledby="main-title">
     <div class="hero-content">
       <div class="eyebrow">
@@ -623,8 +604,6 @@ footer {
       </div>
     </div>
   </section>
-
-  <amrala-project-header class="amrala-home"></amrala-project-header>
 
   <section id="principal-chamber" class="principal-chamber-page" aria-labelledby="chamber-title" hidden>
     <a class="chamber-back" href="#">← All school applications</a>
