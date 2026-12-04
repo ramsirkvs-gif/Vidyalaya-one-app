@@ -459,8 +459,8 @@ export async function downloadTeacherSessionPDF({title,sessionLabel,sessionText,
    headStyles:{fillColor:[23,101,84]},rowPageBreak:'avoid',
    columnStyles:{0:{cellWidth:48},1:{cellWidth:31},2:{cellWidth:35}},
    head:[[{content:'Class '+classId,colSpan:4}],['Teacher',sessionLabel,'Different students','Class, date, student count and subject']],
-   body:teachers.map(group=>[group.name,group.sessions.length,group.students.size,
-    group.sessions.map(row=>[sessionText(row),row.subject].filter(Boolean).join(' · ')).join('\n')])
+   body:teachers.length?teachers.map(group=>[group.name,group.sessions.length,group.students.size,
+    group.sessions.map(row=>[sessionText(row),row.subject].filter(Boolean).join(' · ')).join('\n')]):[[{content:'No saved '+sessionLabel+' match these filters.',colSpan:4}]]
   });
   y=doc.lastAutoTable.finalY+7;
  }

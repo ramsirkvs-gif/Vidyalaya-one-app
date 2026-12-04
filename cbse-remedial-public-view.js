@@ -32,7 +32,7 @@ export function groupRemedialReport(rows,teacherIdentity,teacherName){
 }
 
 export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherName,{
- title='Teacher-wise remedial report',sessionLabel='remedial classes',classes,
+ title='Teacher-wise remedial report',sessionLabel='remedial classes',classes:expectedClasses,
  description='Each student is counted once in the teacher total, even if they attended more than one class.'
 }={}){
  const sessionText=row=>{
@@ -50,7 +50,7 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
  const teacher=control('Teacher','select'),classFilter=control('Class','select');
  const from=control('From date','date'),to=control('To date','date');
  options(teacher,[['','All teachers'],...groupRemedialReport(rows,teacherIdentity,teacherName).map(group=>[group.id,group.name])]);
- options(classFilter,[['','All classes'],...(classes||[...new Set(rows.map(row=>row.classId))].filter(Boolean).sort()).map(id=>[id,'Class '+id])]);
+ options(classFilter,[['','All classes'],...(expectedClasses||[...new Set(rows.map(row=>row.classId))].filter(Boolean).sort()).map(id=>[id,'Class '+id])]);
  const status=el('p'),list=el('div'),pdfStatus=el('p');
  const download=el('button','Download PDF'),view=el('button','View report');
  download.type=view.type='button';
@@ -95,7 +95,7 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
   status.textContent=filtered.length?filtered.length+' '+sessionLabel+' · '+groups.length+' teachers':'No '+sessionLabel+' match these filters.';
   const classes=[...new Set(filtered.map(row=>row.classId))];
   const classOrder=['X','XII',...classes.filter(id=>!['X','XII'].includes(id)).sort()];
-  classGroups=classOrder.filter(id=>classes.includes(id)).map(classId=>({
+  classGroups=classOrder.filter(id=>(classes.includes(id)||expectedClasses?.includes(id))&&(!classFilter.value||classFilter.value===id)).map(classId=>({
    classId,teachers:groupRemedialReport(filtered.filter(row=>row.classId===classId),teacherIdentity,teacherName)
     .sort((a,b)=>b.sessions.length-a.sessions.length||a.name.localeCompare(b.name)),
   }));
@@ -106,6 +106,10 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
     const head=table.createTHead().insertRow(),body=table.createTBody();
     for(const label of ['Teacher',sessionLabel,'Different students','Class, date, student count and subject']){
      const cell=el('th',label);cell.scope='col';head.append(cell);
+    }
+    if(!teachers.length){
+     const cell=body.insertRow().insertCell();cell.colSpan=4;
+     cell.textContent='No saved '+sessionLabel+' match these filters.';
     }
     for(const teacher of teachers){
      const row=body.insertRow(),name=el('th',teacher.name);
