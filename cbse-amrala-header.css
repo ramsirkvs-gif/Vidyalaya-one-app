@@ -1,0 +1,48 @@
+amrala-project-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(8px, 2vw, 24px);
+  margin: 12px 0;
+  padding: 10px clamp(8px, 2vw, 24px);
+  border: 1px solid #d4e2db;
+  border-radius: 12px;
+  background: #f3f8f5;
+  color: #173e36;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.amrala-leader strong,
+.amrala-leader small {
+  display: block;
+}
+
+.amrala-leader strong {
+  font-size: clamp(.7rem, 1.6vw, .875rem);
+}
+
+.amrala-leader small {
+  margin-top: 2px;
+  font-size: clamp(.625rem, 1.4vw, .75rem);
+}
+
+.amrala-message strong {
+  font-size: clamp(.875rem, 2.2vw, 1.2rem);
+}
+
+.amrala-message p {
+  margin: 3px 0 0;
+  font-size: clamp(.75rem, 1.8vw, .95rem);
+}
+
+@media (max-width: 440px) {
+  amrala-project-header {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .amrala-message {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}

@@ -591,7 +591,7 @@ footer {
 .launch-reference-card .principal-chamber-visual{grid-column:1;grid-row:1 / 5;display:flex;align-items:center;justify-content:center;width:120px;min-height:0;margin:0;padding:0;background:transparent;align-self:center}.launch-reference-card .principal-chamber-visual>.principal-chamber-photo{width:120px;max-width:100%;height:auto;border-radius:12px;box-shadow:0 3px 12px #173b6812}.launch-reference-card .principal-chamber-visual>span{display:none}@media(max-width:600px){.launch-reference-card .principal-chamber-visual{grid-row:1 / 3;width:96px}.launch-reference-card .principal-chamber-visual>.principal-chamber-photo{width:96px}}
 </style>
 <link rel="stylesheet" href="cbse-mobile.css"><link rel="stylesheet" href="cbse-roll-call.css">
-</head>
+<link rel="stylesheet" href="cbse-amrala-header.css"><script type="module" src="cbse-amrala-header.js"></script></head>
 
 <body>
 <header>
@@ -628,8 +628,9 @@ footer {
     <a class="chamber-back" href="#">← All school applications</a>
     <div class="chamber-intro">
       <img class="principal-chamber-photo" src="portal-tile-principal.png" width="294" height="280" alt="Dr. Ramkumar Singh Sikarwar, Principal">
-      <div class="chamber-heading"><h1 id="chamber-title" tabindex="-1">Online Principal Chamber</h1><p class="chamber-subtitle">CCLE-TPE Monitoring and Support</p><p class="chamber-motto">Creating a conducive learning environment with teamwork, promptness &amp; enthusiasm.</p><button id="chamber-principal-login" type="button">Principal Sign-in / Dashboard</button><button id="chamber-principal-signout" type="button" hidden>Sign out</button><button id="open-chamber-settings" type="button" hidden>Settings</button><button id="open-principal-staff-meetings" type="button" hidden>Manage staff meetings</button><span id="chamber-session-status" role="status"></span></div>
+      <div class="chamber-heading"><h1 id="chamber-title" tabindex="-1">Online Principal Chamber</h1><p class="chamber-subtitle">CCLE-TPE Monitoring and Support</p><button id="chamber-principal-login" type="button">Principal Sign-in / Dashboard</button><button id="chamber-principal-signout" type="button" hidden>Sign out</button><button id="open-chamber-settings" type="button" hidden>Settings</button><button id="open-principal-staff-meetings" type="button" hidden>Manage staff meetings</button><span id="chamber-session-status" role="status"></span></div>
     </div>
+    <amrala-project-header></amrala-project-header>
     <div class="chamber-actions chamber-mini-tiles" aria-label="Principal Chamber services">
       <a href="#principal-chamber" id="open-roll-call"><strong><img src="portal-roll-call.svg" width="44" height="44" alt="Smiling employee raising a hand with an ID card" style="vertical-align:middle;margin-right:8px"><span data-roll-title>Roll Call</span></strong><span>Morning and afternoon reporting to the Principal · Primary and Secondary wings.</span><b>Open Roll Call <span aria-hidden="true">→</span></b></a>
       <a href="cbse-task-manager.html" id="open-task-manager"><strong>Task manager</strong><span>Published staff tasks and confidential class reports. Principal: create, assign, publish or stop publication.</span><b>Open task manager →</b></a>
