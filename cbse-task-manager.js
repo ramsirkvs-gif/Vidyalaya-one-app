@@ -10,7 +10,7 @@ import {rollStaffStatus} from './cbse-roll-call-status.js';
 import {rollDateText,rollTimestamp} from './cbse-roll-call-time.js';
 import {signedSlipScan} from './cbse-task-scan-view.js';
 import {isAvinashGuestProfile} from './cbse-faculty-guest.js';
-import {buildTaskWorkbook,buildPB1FailureWorkbook} from './cbse-task-excel.js';
+import {buildTaskWorkbook,buildPB1FailureWorkbook,pb1FailureStudents,PB1_FAILURE_LABELS} from './cbse-task-excel.js';
 import {openTaskPresentation,closeTaskPresentation} from './cbse-task-presentation.js';
 import {importTaskFiguresCSV,importTaskStrengthWorkbook,taskFiguresTemplate,decodePreparedTaskFigures,loadTaskWorkbook} from './cbse-task-manager-import.js';
 import {TASK_CLASSES,TASK_AVAILABLE_CLASSES,TASK_PRIMARY_CLASSES,taskClasses,TASK_PRIORITIES,TASK_HEADERS,TASK_REPORT_COMMENTS,taskHeader,taskQuestions,taskQuestionLabels,taskCompatibleValues,taskSummary,taskQuestionIsWritten,taskQuestionWording,taskRemarkWordCount} from './cbse-task-manager-model.js';
@@ -1854,6 +1854,49 @@ function task5AttendanceLines(student){
  return lines;
 }
 
+function task5FailureDisplay(targets){
+ const report=el('details'),content=el('div');
+ report.append(el('summary','Display failed subjects · X and XII'));
+ const classes=['X','XII'].map(classId=>[classId,pb1FailureStudents(targets,classId)]);
+ const controls=el('div',undefined,'task-actions');
+ const count=el('select'),subject=el('select');
+ const countLabel=el('label','Failed subjects'),subjectLabel=el('label','Subject');
+ countLabel.append(count);
+ subjectLabel.append(subject);
+ controls.append(countLabel,subjectLabel);
+ options(count,[['','Any failure count'],['1','Exactly one'],['2','Exactly two'],['3','Three or more']]);
+ const names=[...new Set(classes.flatMap(([,students])=>students.flatMap(student=>student.failures.map(failure=>failure.subject))))].sort();
+ options(subject,[['','All subjects'],...names.map(name=>[name,name])]);
+ function draw(){
+  content.replaceChildren();
+  for(const [classId,students] of classes){
+   const required=Number(count.value),matching=students.filter(student=>
+    (!required||(required===3?student.failures.length>=3:student.failures.length===required))&&
+    (!subject.value||student.failures.some(failure=>failure.subject===subject.value)));
+   content.append(el('h4',`Class ${classId} · ${matching.length} students`));
+   if(!matching.length){content.append(el('p','No matching students.'));continue;}
+   const scroll=el('div',undefined,'task-exam-table-scroll'),table=el('table'),header=el('tr'),thead=el('thead'),body=el('tbody');
+   for(const label of ['Student','Section','Failed subjects','Subject and marks'])header.append(el('th',label));
+   thead.append(header);
+   for(const student of matching){
+    const row=el('tr'),marks=el('td');
+    for(const {subject,score,maximum,band} of student.failures){
+     marks.append(el('div',`${subject} · ${score}/${maximum} · ${PB1_FAILURE_LABELS[band]}`));
+    }
+    row.append(el('td',student.name),el('td',student.section),el('td',String(student.failures.length)),marks);
+    body.append(row);
+   }
+   table.append(thead,body);
+   scroll.append(table);
+   content.append(scroll);
+  }
+ }
+ count.onchange=subject.onchange=draw;
+ report.addEventListener('toggle',()=>{if(report.open&&!content.hasChildNodes())draw();});
+ report.append(el('p','Final Samagam PB-1 results. Counts include Critical Fail and Fail.'),controls,content);
+ return report;
+}
+
 function task5PerformanceTargets(rows,photos,openPortfolio){
  const section=el('section',undefined,'task-card');
  section.append(el('h3','Student performance targets'),
@@ -1931,6 +1974,7 @@ async function openSupportPortfolio(teacherMode=false){
    detail:student=>student.section,open:openTargetPortfolio});
   const photos=new Map(data.students.filter(student=>student.photo).map(student=>[student.key,student.photo]));
   const targets=task5PerformanceTargets(data.performanceTargets||[],photos,openTargetPortfolio);
+  targets.querySelector('h3').after(task5FailureDisplay(data.performanceTargets||[]));
   if(asPrincipal)targets.querySelector('h3').after(button('Download failed subjects Excel · X and XII',async()=>{
    const [latest,{ExcelJS}]=await Promise.all([read(),taskExcel()]);
    await downloadTaskWorkbook(buildPB1FailureWorkbook(ExcelJS,latest.performanceTargets||[]),'PB-1-Failed-Subjects-Class-X-and-XII.xlsx');

@@ -37,15 +37,20 @@ export function buildTaskWorkbook(ExcelJS,task){
  return workbook;
 }
 
+export const PB1_FAILURE_LABELS={critical:'Critical Fail',red:'Fail'};
+
+export function pb1FailureStudents(targets,classId){
+ return targets.filter(student=>student.classId===classId).map(student=>({
+  ...student,failures:student.subjects.filter(subject=>Object.hasOwn(PB1_FAILURE_LABELS,subject.band)),
+ })).filter(student=>student.failures.length).sort((a,b)=>b.failures.length-a.failures.length||
+  a.section.localeCompare(b.section)||String(a.roll??'').localeCompare(String(b.roll??''),undefined,{numeric:true})||
+  a.name.localeCompare(b.name));
+}
+
 export function buildPB1FailureWorkbook(ExcelJS,targets){
  const workbook=new ExcelJS.Workbook();
- const failureLabels={critical:'Critical Fail',red:'Fail'};
  for(const classId of ['X','XII']){
-  const students=targets.filter(student=>student.classId===classId).map(student=>({
-   ...student,failures:student.subjects.filter(subject=>Object.hasOwn(failureLabels,subject.band)),
-  })).filter(student=>student.failures.length).sort((a,b)=>b.failures.length-a.failures.length||
-   a.section.localeCompare(b.section)||String(a.roll??'').localeCompare(String(b.roll??''),undefined,{numeric:true})||
-   a.name.localeCompare(b.name));
+  const students=pb1FailureStudents(targets,classId);
   const subjectCount=Math.max(1,...students.map(student=>student.failures.length));
   const sheet=workbook.addWorksheet('Class '+classId,{views:[{state:'frozen',xSplit:3,ySplit:1}]});
   sheet.columns=[{header:'Student',width:32},{header:'Section',width:12},{header:'Roll',width:12},
@@ -54,7 +59,7 @@ export function buildPB1FailureWorkbook(ExcelJS,targets){
   sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF176554'}};
   for(const student of students){
    const row=sheet.addRow([student.name,student.section,String(student.roll??''),student.failures.length,
-    ...student.failures.map(({subject,score,maximum,band})=>subject+' · '+score+'/'+maximum+' · '+failureLabels[band])]);
+    ...student.failures.map(({subject,score,maximum,band})=>subject+' · '+score+'/'+maximum+' · '+PB1_FAILURE_LABELS[band])]);
    row.alignment={vertical:'middle',wrapText:true};
    row.getCell(4).font={bold:true};
   }
