@@ -27,6 +27,14 @@ amrala-project-header {
   font-size: clamp(.625rem, 1.4vw, .75rem);
 }
 
+.amrala-team {
+  display: block;
+  width: min(100%, 360px);
+  height: auto;
+  margin: 0 auto 6px;
+  border-radius: 6px;
+}
+
 .amrala-message strong {
   font-size: clamp(.875rem, 2.2vw, 1.2rem);
 }
