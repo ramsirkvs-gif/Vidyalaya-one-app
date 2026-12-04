@@ -9,6 +9,25 @@ export const ATTENDANCE_EVIDENCE_MB=ATTENDANCE_EVIDENCE_LIMIT/1_000_000;
 
 export const ATTENDANCE_TASK_TITLE='Low Attendance Monitoring and Action Taken';
 export const ATTENDANCE_MONTHS=['Through 31 October','Through 29 November'];
+export function taskAttendanceRegisters(mission){
+ const byStudent=new Map();
+ for(const register of Object.values(mission.attendanceRegisters||{})){
+  const index=['2026-10-31','2026-11-29'].indexOf(register.asOf);
+  if(index<0||!register.studentKey||!Number.isFinite(register.reportedPercentage))continue;
+  if(!byStudent.has(register.studentKey))byStudent.set(register.studentKey,[null,null]);
+  const records=byStudent.get(register.studentKey),previous=records[index];
+  if(!previous||(register.updatedAt||0)>(previous.updatedAt||0))records[index]=register;
+ }
+ return byStudent;
+}
+
+export function taskAttendanceFromSources(primary,targets,registers,november){
+ const months=ATTENDANCE_MONTHS.map((_,index)=>primary?.[index]??targets?.[index]??registers?.[index]?.reportedPercentage??null);
+ const novemberRegister=registers?.[1],current=novemberRegister?.current;
+ const consistent=Number.isFinite(current?.present)&&current.working>0&&
+  Math.abs(months[1]-novemberRegister.reportedPercentage)<0.011;
+ return {months,november:november||(consistent?{attended:current.present,working:current.working}:null)};
+}
 export function savedAcademicAttendanceText(saved){
  return Number.isFinite(saved?.percentage)?
   'Saved academic attendance · '+saved.percentage+'%'+(saved.session?' · Session '+saved.session:''):'';

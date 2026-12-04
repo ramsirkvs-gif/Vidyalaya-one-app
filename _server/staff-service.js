@@ -1,6 +1,6 @@
 import {verifiedNovemberCounts} from './task-attendance-november-2026.js';
 import {objectionRoster} from '../cbse-roll-objection-targets.js';
-import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,attendanceTaskImport,attendanceDriveFolder} from '../cbse-task-attendance-model.js';
+import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,attendanceTaskImport,attendanceDriveFolder,taskAttendanceRegisters,taskAttendanceFromSources} from '../cbse-task-attendance-model.js';
 import {checkAttendanceDrive,readAttendanceEvidence,uploadAttendanceFiles} from './task-attendance-drive.js';
 import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
@@ -594,7 +594,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(operation!=='attendance6-read')throw new AccessError('Unknown attendance task action.',400);
   const viewerAccess=actor.staffView?await read('cbse/staffAccess')||{}:{};
   const enabled=actor.staffView?Object.fromEntries(entries(staff).filter(([id])=>viewerAccess[id]?.enabled)):{};
-  const rows=Object.entries(state.targets||{}).flatMap(([key,months])=>{
+  const registers=taskAttendanceRegisters(mission);
+  const rows=Object.entries(state.targets||{}).flatMap(([key,targetMonths])=>{
    const person=people[key];
    if(!person||(!actor.uid&&!actor.staffView&&!canEdit(person)))return [];
    const caseKey=createHash('sha256').update(key).digest('hex');
@@ -603,7 +604,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const updates=Object.entries(state.updates?.[caseKey]||{}).map(([entryId,update])=>({...update,entryId})).sort((a,b)=>b.at-a.at);
    const source=mission.academicAttendance?.[key];
    const savedAttendance=Number.isFinite(source?.percentage)?{percentage:source.percentage,session:source.session}:null;
-   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,...(savedAttendance?{savedAttendance}:{}),novemberOnly:state.novemberOnly?.[key]||verifiedNovemberCounts(person,months),
+   const {months,november}=taskAttendanceFromSources(state.cumulative?.[key],targetMonths,registers.get(key),state.novemberOnly?.[key]);
+   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,...(savedAttendance?{savedAttendance}:{}),novemberOnly:november||verifiedNovemberCounts(person,months),
     teachers:assignees.map(id=>staff[id]?.name).filter(Boolean),
     classTeachers:[...(sectionRoles?.CT||[])],coClassTeachers:[...(sectionRoles?.['Co-CT']||[])],
     ...(actor.staffView?{commentTeachers:comments}:{}),
@@ -669,14 +671,15 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      for(const subject of student.subjects)subject.commentTeachers=choices(subject.teacherKeys);
     }
    }
-   const attendancePeople=studentIndex(draft);
+   const attendancePeople=studentIndex(draft),registers=taskAttendanceRegisters(mission);
    function withAttendance(student){
-    const months=cumulative?.[student.key]||attendance?.[student.key];
-    const november=novemberOnly?.[student.key]||verifiedNovemberCounts(attendancePeople[student.key],months);
+    const {months,november:recordedNovember}=taskAttendanceFromSources(cumulative?.[student.key],attendance?.[student.key],
+     registers.get(student.key),novemberOnly?.[student.key]);
+    const november=recordedNovember||verifiedNovemberCounts(attendancePeople[student.key],months);
     const source=mission.academicAttendance?.[student.key];
     const savedAttendance=Number.isFinite(source?.percentage)?{percentage:source.percentage,session:source.session}:null;
-    if(!attendanceImported&&!months&&!november&&!savedAttendance)return student;
-    return {...student,attendanceSnapshot:months||[null,null],novemberAttendance:november||null,
+    if(!attendanceImported&&!months.some(Number.isFinite)&&!november&&!savedAttendance)return student;
+    return {...student,attendanceSnapshot:months,novemberAttendance:november||null,
      ...(savedAttendance?{savedAttendance}:{})};
    }
    return {...view,students:view.students.map(withAttendance),published,performanceTargets:performanceTargets().map(withAttendance),
