@@ -455,6 +455,14 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    targetTeacherKeys:()=>[...new Set(report.rows.filter(row=>isPB1PerformanceTarget(row.current)).map(row=>row.scope))]
     .flatMap(scope=>{const paper=report.scopes[scope];return [...permissions(paper).classTeacherKeys,...paper.teachers.map(({key})=>key)];})};
  }
+ const attendanceRemarksFor=(task,key)=>{
+  if(!key||!Object.hasOwn(task.targets||{},key))return [];
+  const caseKey=createHash('sha256').update(key).digest('hex');
+  return Object.values(task.updates?.[caseKey]||{})
+   .filter(update=>update.actionTaken?.trim()||update.comment?.trim())
+   .map(({teacher,at,actionTaken,comment})=>({teacher,at,actionTaken,comment}))
+   .sort((a,b)=>b.at-a.at);
+ };
  const attendanceEvidenceFolder=task=>task?.folder||'1NhIaSWdNh4iT8EUu-fDERup7W4v7UUAk';
  async function attendanceTask(input,actor={}){
   const operation=input.taskOperation||input.operation;
@@ -496,6 +504,15 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!attachment)throw new AccessError('The saved attachment could not be found.',404);
    try{return await readAttendanceEvidence(attachment);}
    catch(error){throw new AccessError(actor.uid?error.message:'Task 6 Drive files are temporarily unavailable. Contact the Principal.',502);}
+  }
+  if(operation==='attendance6-remarks'){
+   if(!actor.uid&&!actor.staffView)throw new AccessError('Task 6 viewing access required.',403);
+   if(!actor.uid&&!state.published)return {remarks:{}};
+   const people=studentIndex(await read('cbse/draft')),link=taskAttendanceLinks(state,people);
+   return {remarks:Object.fromEntries(Object.values(people).flatMap(person=>{
+    const remarks=attendanceRemarksFor(state,link(person));
+    return remarks.length?[[person.key,remarks]]:[];
+   }))};
   }
   if(operation==='attendance6-photos'){
    if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 is awaiting publication.',403);
@@ -747,8 +764,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const november=recordedNovember||verifiedNovemberCounts(person,months);
     const source=mission.academicAttendance?.[student.key];
     const savedAttendance=Number.isFinite(source?.percentage)?{percentage:source.percentage,session:source.session}:null;
-    if(!task.imported&&!months.some(Number.isFinite)&&!november&&!savedAttendance)return student;
+    const attendanceRemarks=actor.uid||task.published?attendanceRemarksFor(task,key):[];
+    if(!task.imported&&!months.some(Number.isFinite)&&!november&&!savedAttendance&&!attendanceRemarks.length)return student;
     return {...student,attendanceSnapshot:months,novemberAttendance:november||null,
+     ...(attendanceRemarks.length?{attendanceRemarks}:{}),
      attendanceReportStatus:task.lowAttendanceReports?'below75':task.imported?'task6':null,
      ...(savedAttendance?{savedAttendance}:{})};
    }
@@ -1080,7 +1099,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    }
    if((admin&&String(input.operation||'').startsWith('attendance6-'))||(!admin&&input.operation==='attendance6-directory'))
     return attendanceTask(input,adminIdentity||{});
-   if(!admin&&['portfolio-staff-read','attendance6-staff-read','attendance6-photos','attendance6-evidence','attendance6-notice-signature'].includes(input.operation)){
+   if(!admin&&['portfolio-staff-read','attendance6-staff-read','attendance6-remarks','attendance6-photos','attendance6-evidence','attendance6-notice-signature'].includes(input.operation)){
     const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
     if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}
     return input.operation==='portfolio-staff-read'?supportPortfolio({participationReports:input.participationReports===true},{staffView:true}):

@@ -1,3 +1,4 @@
+import {attendanceRemarksBox} from './cbse-attendance-remarks.js';
 import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {markStudentPhoto,observeStudentPhotos} from './cbse-student-photo.js';
 import {el,options} from './cbse-ui.js';
@@ -113,7 +114,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   const findCase=new Map();
   renderTaskStudentSearch(studentSearch,data.rows,{field,button,
    portrait:student=>markStudentPhoto(portrait(student.name),student.key,'avatar'),
-   detail:student=>student.classId+'-'+student.section,open:student=>findCase.get(student.key)?.(student.key)});
+   detail:student=>student.classId+'-'+student.section,afterStrip:student=>attendanceRemarksBox(student.updates),open:student=>findCase.get(student.key)?.(student.key)});
   evidenceFolderUrl=data.evidenceFolderUrl||(principal&&data.folder?'https://drive.google.com/drive/folders/'+data.folder:null);
   content.replaceChildren(el('p','Students below '+data.threshold+'% in either report. A dash means the student was not listed in that month’s low-attendance report.'));
   for(const [title,classes] of [['Part A · Classes X and XII',['X','XII']],['Part B · Classes IX and XI',['IX','XI']]]){
@@ -179,6 +180,8 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     const record=el('details',undefined,'task6-student'),strip=el('summary',undefined,'portfolio-student-strip'),copy=el('span',undefined,'portfolio-student-copy');
     copy.append(el('strong',student.name),el('small',student.classId+'-'+student.section+' · Roll '+student.roll),
      el('small','Cumulative · '+student.months.map((value,index)=>ATTENDANCE_MONTHS[index]+' '+(value===null?'—':value+'%')).join(' · ')));
+    const remarks=attendanceRemarksBox(student.updates);
+    if(remarks)copy.append(remarks);
     strip.append(markStudentPhoto(portrait(student.name),student.key,'avatar'),copy,el('span','›','portfolio-student-arrow'));
     const noticeActions=el('div',undefined,'task6-evidence-actions');
     noticeActions.append(button('View / download parent notice PDF',async()=>{
@@ -197,13 +200,11 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     const savedAttendance=savedAcademicAttendanceText(student.savedAttendance);
     if(savedAttendance)record.append(el('p',savedAttendance));
     record.append(noticeActions);
-    if(student.updates.length)record.append(el('h4','Recorded actions and comments'));
     for(const update of student.updates){
+     const attachments=Array.isArray(update.evidence)?update.evidence:update.evidence?[update.evidence]:[];
+     if(!attachments.length)continue;
      const note=el('section',undefined,'task-card');
      note.append(el('strong',update.teacher+' · '+rollTimestamp(update.at)));
-     const action=[...new Set([update.actionTaken,update.comment].filter(Boolean))].join('\n');
-     if(action)note.append(el('p','Action taken / comment · '+action,'task6-action-note'));
-     const attachments=Array.isArray(update.evidence)?update.evidence:update.evidence?[update.evidence]:[];
      for(const [index,evidence] of attachments.entries()){
       const open=button('View / download '+evidence.name,async()=>{
        const read=()=>send('attendance6-evidence',{studentKey:student.key,entryId:update.entryId,index});
@@ -220,7 +221,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
     }
     record.dataset.studentKey=student.key;
     if(student.commentTeachers?.length){
-     const editor=el('details');
+     const editor=el('details',undefined,'task6-remark-editor');
      editor.setAttribute('name','task6-attendance-editor');
      editor.append(el('summary','Add remark / comment'),entryForm(student));
      record.append(editor);

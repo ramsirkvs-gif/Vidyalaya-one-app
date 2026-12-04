@@ -187,4 +187,10 @@ test('Task 6 accepts subject-teacher remarks only for students taking the assign
  await f.teacher(save,'X:two','234');
  await assert.rejects(f.teacher({...save,studentKey:'X:a:two'},'X:two','234'),/assigned class teacher/);
  assert.equal((await f.admin({operation:'attendance6-read'})).rows.find(row=>row.key==='X:a:one').updates[0].actionTaken,'Called parent');
+ const projection={operation:'attendance6-remarks'};
+ const {remarks}=await f.admin(projection);
+ assert.deepEqual(Object.keys(remarks),['X:a:one']);
+ assert.equal(remarks['X:a:one'][0].actionTaken,'Called parent');
+ assert.equal(Object.hasOwn(remarks['X:a:one'][0],'evidence'),false);
+ await assert.rejects(f.service('task-read',projection),/view|access|password/i);
 });

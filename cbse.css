@@ -36,3 +36,20 @@
 .performance-legend .band.red{background:#f5a3a3;color:#790f16}
 
 .band.pass,.performance-counts .stat.pass{background:#e3f3e9;color:#24563d;border-color:#a7cbb4}
+
+.attendance-remarks-box {
+  display: block;
+  min-width: 0;
+  margin: 6px 0 10px;
+  padding: 8px 12px;
+  border: 1px solid #dce9df;
+  border-radius: 8px;
+  background: #f1f8f3;
+  color: #244c3d;
+  text-align: start;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.attendance-remark { display: block; margin-top: 5px; }
+.attendance-remarks-box small { display: block; color: #466557; }
+.attendance-remark-text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }

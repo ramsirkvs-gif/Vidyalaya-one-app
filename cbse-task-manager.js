@@ -1,3 +1,4 @@
+import {attendanceRemarksBox} from './cbse-attendance-remarks.js';
 import {renderTeacherSessionReport} from './cbse-remedial-public-view.js';
 import {renderPB1Under15} from './cbse-pb1-under-15.js';
 import {renderXIHalfYearlyTask,planXIAbsenceUpdates,xiHalfYearlyDraft,XI_HALF_YEARLY_TASK_TITLE} from './cbse-xi-half-yearly-task.js';
@@ -1956,7 +1957,10 @@ function task5PerformanceTargets(rows,photos,openPortfolio){
     marks.append(el('strong',subject.subject),el('span',subject.score+'/'+subject.maximum+' · '+task5BandLabels[subject.band]));
     subjects.append(marks);
    }
-   row.append(strip,subjects);list.append(row);
+   row.append(strip);
+   const remarks=attendanceRemarksBox(student.attendanceRemarks);
+   if(remarks)row.append(remarks);
+   row.append(subjects);list.append(row);
   }
   group.append(list);
  }
@@ -2000,7 +2004,7 @@ async function openSupportPortfolio(teacherMode=false){
  function render(data,view={}){
   const classOf=student=>student.classId||(/^XII/.test(student.section)?'XII':'X');
   renderTaskStudentSearch(studentSearch,data.students,{field,button,portrait:student=>portfolioPortrait(student.name,student.photo),
-   detail:student=>student.section,open:openTargetPortfolio});
+   detail:student=>student.section,afterStrip:student=>attendanceRemarksBox(student.attendanceRemarks),open:openTargetPortfolio});
   const photos=new Map(data.students.filter(student=>student.photo).map(student=>[student.key,student.photo]));
   const targets=task5PerformanceTargets(data.performanceTargets||[],photos,openTargetPortfolio);
   targets.querySelector('h3').after(task5FailureDisplay(data.performanceTargets||[]));
@@ -2282,6 +2286,8 @@ async function openSupportPortfolio(teacherMode=false){
     const copy=el('span',undefined,'portfolio-student-copy');
     copy.append(el('strong',student.name),el('small',[student.section,student.roll?'Roll '+student.roll:'',student.subjects.filter(subject=>matchesSubject(student,subject)).map(subject=>subject.subject).join(', ')].filter(Boolean).join(' · ')));
     for(const line of task5AttendanceLines(student))copy.append(el('small',line));
+    const remarks=attendanceRemarksBox(student.attendanceRemarks);
+    if(remarks)copy.append(remarks);
     strip.append(avatar,copy,arrow);
     item.append(strip);list.append(item);
    }

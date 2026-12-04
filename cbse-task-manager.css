@@ -472,3 +472,7 @@
 .task-app .remedial-report-table{overflow-x:auto;margin:.65rem 0}
 .task-app .remedial-report-table table{width:100%;border-collapse:collapse}
 .task-app .remedial-report-table :is(th,td){padding:.4rem .5rem;border:1px solid #dce7e5;text-align:left;vertical-align:top}
+.task6-remark-editor > summary {
+  width: fit-content;
+  margin-inline-start: auto;
+}

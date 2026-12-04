@@ -1,6 +1,6 @@
 import {el} from './cbse-ui.js';
 
-export function renderTaskStudentSearch(studentSearch,students,{field,button,portrait,detail,open}){
+export function renderTaskStudentSearch(studentSearch,students,{field,button,portrait,detail,open,afterStrip}){
  studentSearch.hidden=!students.length;
  studentSearch.replaceChildren();
  if(studentSearch.hidden)return;
@@ -32,7 +32,10 @@ export function renderTaskStudentSearch(studentSearch,students,{field,button,por
    const arrow=el('span','›','portfolio-student-arrow');
    arrow.setAttribute('aria-hidden','true');
    strip.append(portrait(student),copy,arrow);
-   row.append(strip);results.append(row);
+   row.append(strip);
+   const extra=afterStrip?.(student);
+   if(extra)row.append(extra);
+   results.append(row);
   }
  };
 }
