@@ -52,7 +52,7 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
  options(teacher,[['','All teachers'],...groupRemedialReport(rows,teacherIdentity,teacherName).map(group=>[group.id,group.name])]);
  options(classFilter,[['','All classes'],...(expectedClasses||[...new Set(rows.map(row=>row.classId))].filter(Boolean).sort()).map(id=>[id,'Class '+id])]);
  const status=el('p'),list=el('div'),pdfStatus=el('p');
- const download=el('button','Download PDF'),view=el('button','View report');
+ const download=el('button','Download PDF · X and XII'),view=el('button','View report');
  download.type=view.type='button';
  view.setAttribute('aria-expanded','false');
  const actions=el('div',undefined,'remedial-report-actions');actions.append(view,download);
@@ -65,20 +65,24 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
   draw();
  };
  pdfStatus.setAttribute('role','status');pdfStatus.hidden=true;
- let groups=[],classGroups=[],exporting=false;
+ const rankClass=(classId,records)=>({
+  classId,teachers:groupRemedialReport(records.filter(row=>row.classId===classId),teacherIdentity,teacherName)
+   .sort((a,b)=>b.sessions.length-a.sessions.length||a.name.localeCompare(b.name)),
+ });
+ let pdfClasses=[],exporting=false;
  download.onclick=async()=>{
-  if(!groups.length||exporting)return;
-  const scope=[teacher.selectedOptions[0]?.textContent,classFilter.selectedOptions[0]?.textContent,
+  if(!pdfClasses.length||exporting)return;
+  const scope=[teacher.selectedOptions[0]?.textContent,'Classes X and XII',
    from.value?'From '+rollDateText(from.value):'From earliest recorded session',
    to.value?'Through '+rollDateText(to.value):'Through export date'].filter(Boolean).join(' | ');
-  const report={title,sessionLabel,sessionText,classGroups,scope,generatedAt:rollTimestamp(Date.now())};
+  const report={title,sessionLabel,sessionText,classGroups:pdfClasses,scope,generatedAt:rollTimestamp(Date.now())};
   exporting=true;download.disabled=true;pdfStatus.hidden=false;pdfStatus.textContent='Preparing PDF…';
   try{
    const {downloadTeacherSessionPDF}=await import('./cbse-task-report-pdf.js');
    await downloadTeacherSessionPDF(report);
    pdfStatus.hidden=true;
   }catch(error){pdfStatus.textContent=error.message;}
-  finally{exporting=false;download.disabled=!groups.length;}
+  finally{exporting=false;download.disabled=!pdfClasses.length;}
  };
  status.setAttribute('role','status');
  report.append(heading,el('p',description),filters,status,pdfStatus,list);
@@ -86,19 +90,19 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
 
  function draw(){
   list.replaceChildren();
-  groups=[];classGroups=[];download.disabled=true;
+  pdfClasses=[];download.disabled=true;
   if(from.value&&to.value&&from.value>to.value){status.textContent='Choose an end date on or after the start date.';return;}
-  const filtered=rows.filter(row=>(!teacher.value||(teacherIdentity(row.teacherId)||row.teacherId)===teacher.value)&&
-   (!classFilter.value||row.classId===classFilter.value)&&(!from.value||row.date>=from.value)&&(!to.value||row.date<=to.value));
-  groups=groupRemedialReport(filtered,teacherIdentity,teacherName);
-  download.disabled=exporting||!groups.length;
+  const matches=rows.filter(row=>(!teacher.value||(teacherIdentity(row.teacherId)||row.teacherId)===teacher.value)&&
+   (!from.value||row.date>=from.value)&&(!to.value||row.date<=to.value));
+  const filtered=matches.filter(row=>!classFilter.value||row.classId===classFilter.value);
+  const groups=groupRemedialReport(filtered,teacherIdentity,teacherName);
+  pdfClasses=['X','XII'].map(classId=>rankClass(classId,matches));
+  download.disabled=exporting;
   status.textContent=filtered.length?filtered.length+' '+sessionLabel+' · '+groups.length+' teachers':'No '+sessionLabel+' match these filters.';
   const classes=[...new Set(filtered.map(row=>row.classId))];
   const classOrder=['X','XII',...classes.filter(id=>!['X','XII'].includes(id)).sort()];
-  classGroups=classOrder.filter(id=>(classes.includes(id)||expectedClasses?.includes(id))&&(!classFilter.value||classFilter.value===id)).map(classId=>({
-   classId,teachers:groupRemedialReport(filtered.filter(row=>row.classId===classId),teacherIdentity,teacherName)
-    .sort((a,b)=>b.sessions.length-a.sessions.length||a.name.localeCompare(b.name)),
-  }));
+  const classGroups=classOrder.filter(id=>(classes.includes(id)||expectedClasses?.includes(id))&&(!classFilter.value||classFilter.value===id))
+   .map(classId=>rankClass(classId,filtered));
   if(directView){
    for(const {classId,teachers} of classGroups){
     const wrap=el('div',undefined,'remedial-report-table'),table=el('table');
