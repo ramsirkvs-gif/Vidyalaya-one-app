@@ -108,39 +108,31 @@ header {
   font-weight: 700;
 }
 
-/* Portal introduction */
+/* Homepage banner */
 .hero {
-  margin-top: 12px;
-  padding: clamp(25px, 4vw, 46px);
-  border-radius: 21px;
-  position: relative;
-  isolation: isolate;
+  margin: 12px 0 18px;
+  border: 1px solid #d4e2db;
+  border-radius: 12px;
+  background: #f3f8f5;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  color: white;
-  background-color: #173b68;
-  background-image: linear-gradient(110deg, #173b68, #245279);
-  box-shadow: var(--shadow);
 }
 
-.hero-content {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  max-width: 660px;
+.hero .portal-heading {
+  margin: 0;
+  padding: 10px 16px;
+  background: #173b68;
+  color: #fff;
+  text-align: center;
+  font-size: clamp(1.2rem, 3vw, 1.65rem);
+  letter-spacing: normal;
+  text-shadow: none;
 }
 
-.eyebrow {
-  color: #ffffff;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 1.2px;
-  font-weight: 800;
-  line-height: 1.6;
-  text-shadow: 0 1px 5px rgba(0,0,0,.7);
+.hero .amrala-home {
+  margin: 0;
+  border: 0;
 }
+
 
 h1 {
   font-size: clamp(36px, 5vw, 56px);
@@ -152,50 +144,12 @@ h1 {
   text-shadow: 0 2px 8px rgba(0,0,0,.5);
 }
 
-.hero p {
-  margin: 0;
-  color: #ffffff;
-  font-size: clamp(15px, 1.8vw, 18px);
-  line-height: 1.65;
-  max-width: 590px;
-  text-shadow: 0 1px 5px rgba(0,0,0,.65);
-}
-
-.hero-note {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 22px;
-  padding: 10px 14px;
-  border: 1px solid rgba(255,255,255,.55);
-  background: rgba(17,45,80,.72);
-  border-radius: 999px;
-  font-size: 12px;
-  line-height: 1.4;
-  color: #ffffff;
-  max-width: 100%;
-}
-
 /* APPLICATION SECTION */
-.section-head {
-  margin: 34px 0 17px;
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 h2 {
   margin: 0;
   font-size: clamp(21px, 2.5vw, 25px);
   letter-spacing: -.5px;
   line-height: 1.3;
-}
-
-.section-head p {
-  margin: 7px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.6;
 }
 
 /* APPLICATION CARDS */
@@ -344,11 +298,6 @@ footer {
     width: calc(100% - 28px);
   }
 
-  .hero {
-    min-height: 300px;
-    background-position: center 42%;
-  }
-
   .grid {
     gap: 13px;
   }
@@ -394,26 +343,6 @@ footer {
     padding: 7px 9px;
   }
 
-  .hero {
-    margin-top: 15px;
-    min-height: 0;
-    height: auto;
-    padding: 28px 19px;
-    border-radius: 17px;
-    justify-content: center;
-  }
-
-  .hero-content {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .eyebrow {
-    font-size: 10px;
-    letter-spacing: .7px;
-    line-height: 1.7;
-  }
-
   h1 {
     font-size: clamp(30px, 8.5vw, 42px);
     letter-spacing: -1px;
@@ -421,31 +350,8 @@ footer {
     line-height: 1.12;
   }
 
-  .hero p {
-    font-size: 14px;
-    line-height: 1.6;
-    max-width: 100%;
-  }
-
-  .hero-note {
-    margin-top: 17px;
-    font-size: 11px;
-    padding: 9px 11px;
-    border-radius: 12px;
-    line-height: 1.5;
-  }
-
-  .section-head {
-    margin: 27px 0 15px;
-    align-items: flex-start;
-  }
-
   h2 {
     font-size: 22px;
-  }
-
-  .section-head p {
-    font-size: 13px;
   }
 
   .grid {
@@ -517,24 +423,12 @@ footer {
     padding: 6px 7px;
   }
 
-  .hero {
-    padding: 23px 15px;
-    background-position: center 36%;
-  }
-
   h1 {
     font-size: 30px;
   }
 
   .app-card {
     padding: 15px;
-  }
-}
-
-@media (max-width: 900px) and (orientation: landscape) {
-  .hero {
-    min-height: 260px;
-    background-position: center 40%;
   }
 }
 
@@ -588,21 +482,9 @@ footer {
 </header>
 
 <main class="wrap">
-  <amrala-project-header class="amrala-home"></amrala-project-header>
   <section class="hero" aria-labelledby="main-title">
-    <div class="hero-content">
-      <div class="eyebrow">
-        PM SHRI Kendriya Vidyalaya No. 1 Itanagar
-      </div>
-      <h1 id="main-title">Vidyalaya One</h1>
-      <p>
-        One connected starting point for school applications,
-        academic work and daily operations.
-      </p>
-      <div class="hero-note">
-        Integrated School Management Portal
-      </div>
-    </div>
+    <h1 id="main-title" class="portal-heading">Vidyalaya One</h1>
+    <amrala-project-header class="amrala-home"></amrala-project-header>
   </section>
 
   <section id="principal-chamber" class="principal-chamber-page" aria-labelledby="chamber-title" hidden>
@@ -624,13 +506,7 @@ footer {
   </section>
 
   <section aria-labelledby="apps-title">
-    <div class="section-head">
-      <div>
-        <h2 id="apps-title">Your School Applications</h2>
-        <p>Choose an application to continue your work.</p>
-      </div>
-    </div>
-
+    <h2 id="apps-title" hidden>School applications</h2>
     <div class="grid">
 
       <a class="app-card launch-reference-card"

@@ -80,7 +80,3 @@ amrala-project-header {
 .amrala-portrait--right {
   background-position: right center;
 }
-
-.amrala-home:has(+ .hero[hidden]) {
-  display: none;
-}
