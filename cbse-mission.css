@@ -231,3 +231,14 @@ body.mission-app.mission-home-view #mission-nav{display:grid;grid-template-colum
 .remedial-student-counts summary{cursor:pointer;font-weight:650}
 .remedial-student-strips{display:grid;gap:6px;margin:5px 0}
 .remedial-public-strip:has(.remedial-student-counts details[open]){grid-template-columns:minmax(0,1fr)}
+
+.remedial-teacher-report{margin:1rem 0;padding:.85rem;border:1px solid var(--line);border-radius:10px;background:#fff}
+.remedial-teacher-report h3{margin:0}
+.remedial-report-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.55rem}
+.remedial-report-filters label{display:grid;gap:.25rem;min-width:0}
+.remedial-report-filters :is(input,select){width:100%;min-width:0}
+.remedial-report-teacher{border-top:1px solid var(--line);padding:.55rem 0}
+.remedial-report-teacher summary{cursor:pointer;overflow-wrap:anywhere}
+.remedial-report-teacher summary small{display:block;margin:.25rem 0 0 1rem}
+.remedial-report-teacher ul{list-style:none;margin:.5rem 0 0;padding:0 0 0 1rem}
+.remedial-report-teacher li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem .75rem;padding:.35rem 0}

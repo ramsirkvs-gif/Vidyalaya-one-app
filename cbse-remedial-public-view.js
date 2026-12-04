@@ -1,15 +1,15 @@
-import {el} from './cbse-ui.js';
+import {el,options} from './cbse-ui.js';
 import {rollDateText} from './cbse-roll-call-time.js';
 import {remedialSessionCompleted} from './cbse-remedial-status.js';
 
-function completedRows(plans){
+export function completedRows(plans){
  const rows=[];
  for(const [planId,plan] of Object.entries(plans)){
   if(plan.status==='cancelled')continue;
-  for(const date of plan.dates||[]){
+  for(const date of new Set(plan.dates||[])){
    const session=plan.sessions?.[date];
    if(!remedialSessionCompleted(session))continue;
-   const presentKeys=session.presentKeys||[],absentKeys=session.absentKeys||[];
+   const presentKeys=[...new Set(session.presentKeys||[])],absentKeys=session.absentKeys||[];
    rows.push({planId,date,start:plan.start,teacher:plan.teacherName,teacherId:plan.teacherId,
     classId:plan.classId,sections:plan.sections||[plan.section],subject:plan.subjectName,
     present:presentKeys.length,absent:absentKeys.length,presentKeys,absentKeys,hasPhoto:!!session.evidence?.ref});
@@ -18,7 +18,64 @@ function completedRows(plans){
  return rows.sort((a,b)=>b.date.localeCompare(a.date)||String(b.start).localeCompare(String(a.start)));
 }
 
-export async function renderCompletedRemedial(parent,request,{plans,teacherPhoto,studentCard}={}){
+export function groupRemedialReport(rows,teacherIdentity,teacherName){
+ const groups=new Map();
+ for(const row of rows){
+  const id=teacherIdentity(row.teacherId)||row.teacherId;
+  if(!groups.has(id))groups.set(id,{id,name:teacherName(id)||row.teacher||'Teacher unavailable',sessions:[],attendances:0,students:new Set()});
+  const group=groups.get(id);
+  group.sessions.push(row);
+  group.attendances+=row.present;
+  for(const key of row.presentKeys)group.students.add(key);
+ }
+ return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name)||String(a.id).localeCompare(String(b.id)));
+}
+
+function renderRemedialReport(parent,rows,teacherIdentity,teacherName){
+ const report=el('section',undefined,'remedial-teacher-report'),filters=el('div',undefined,'remedial-report-filters');
+ const control=(label,type)=>{
+  const wrap=el('label',label),input=el(type==='date'?'input':'select');
+  if(type==='date')input.type='date';
+  wrap.append(input);filters.append(wrap);return input;
+ };
+ const teacher=control('Teacher','select'),classFilter=control('Class','select');
+ const from=control('From date','date'),to=control('To date','date');
+ options(teacher,[['','All teachers'],...groupRemedialReport(rows,teacherIdentity,teacherName).map(group=>[group.id,group.name])]);
+ options(classFilter,[['','All classes'],...[...new Set(rows.map(row=>row.classId))].filter(Boolean).sort().map(id=>[id,'Class '+id])]);
+ const status=el('p'),list=el('div');
+ status.setAttribute('role','status');
+ report.append(el('h3','Teacher-wise remedial report'),
+  el('p','Student attendances count each session attended. Unique students reached counts each student once per teacher.'),filters,status,list);
+ parent.append(report);
+
+ function draw(){
+  list.replaceChildren();
+  if(from.value&&to.value&&from.value>to.value){status.textContent='Choose an end date on or after the start date.';return;}
+  const filtered=rows.filter(row=>(!teacher.value||(teacherIdentity(row.teacherId)||row.teacherId)===teacher.value)&&
+   (!classFilter.value||row.classId===classFilter.value)&&(!from.value||row.date>=from.value)&&(!to.value||row.date<=to.value));
+  const groups=groupRemedialReport(filtered,teacherIdentity,teacherName);
+  status.textContent=filtered.length?filtered.length+' completed sessions · '+groups.length+' teachers':'No completed sessions match these filters.';
+  for(const group of groups){
+   const details=el('details',undefined,'remedial-report-teacher');
+   const summary=el('summary');
+   summary.append(el('strong',group.name),el('small',group.sessions.length+' completed · '+group.attendances+
+    ' student attendances · '+group.students.size+' unique students reached'));
+   const sessions=el('ul');
+   for(const row of group.sessions){
+    const item=el('li');
+    const scope='Class '+row.classId+(row.sections.filter(Boolean).length?' · '+row.sections.filter(Boolean).join(', '):'');
+    item.append(el('span',[rollDateText(row.date),scope,row.subject].filter(Boolean).join(' · ')),
+     el('strong',row.present+' present'));
+    sessions.append(item);
+   }
+   details.append(summary,sessions);list.append(details);
+  }
+ }
+ for(const input of [teacher,classFilter,from,to])input.onchange=draw;
+ draw();
+}
+
+export async function renderCompletedRemedial(parent,request,{plans,teacherPhoto,studentCard,teacherIdentity,teacherName}={}){
  const section=el('section',undefined,'remedial-public'),status=el('p','Loading completed classes…');
  status.setAttribute('role','status');
  section.append(el('h2','Completed remedial classes'),status);
@@ -27,6 +84,7 @@ export async function renderCompletedRemedial(parent,request,{plans,teacherPhoto
   const rows=plans?completedRows(plans):(await request({})).rows;
   if(!section.isConnected)return;
   status.textContent=rows.length?rows.length+' completed classes':'No completed remedial classes yet.';
+  if(plans&&teacherIdentity&&teacherName)renderRemedialReport(section,rows,teacherIdentity,teacherName);
   const list=el('div'),more=el('button','Show more classes');
   more.type='button';
   let offset=0;

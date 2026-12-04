@@ -329,11 +329,13 @@ function renderSummary(){
 function zoneCard(cl,sections,total,fn,section=''){const tile=button('',fn);tile.className=`zone-card ${cl==='X'?'class-x':'class-xii'}`;const top=el('div',undefined,'zone-top');top.append(el('span',section?'SECTION OVERVIEW':'CBSE BOARD ZONE','zone-label'),el('span','→','zone-arrow'));tile.append(top,el('strong',section?`${cl}-${section}`:`Class ${cl}`),el('p',section?`${total} students`:`${sections} sections · ${total} students`),el('span',section?'Open the student list and profiles':'Explore sections & student profiles','zone-description'));return tile;}
 
 function showCompletedRemedial(parent){
- const signedIn=canBrowse(),plans=signedIn?mission?.remedialPlans:null;
+ const signedIn=canBrowse(),plans=signedIn?(mission?.remedialPlans||{}):null;
  const teachers=signedIn?staff():{},students=signedIn?people():{};
  return renderCompletedRemedial(parent,values=>editable()
   ?staffAPI('completed-remedial-public',values):sharedAPI('completed-remedial-public',values),{
    plans,teacherPhoto:id=>teachers[id]?.photoData,
+   teacherIdentity:id=>id?teacherIdentityIds(id,faculty,mission).sort()[0]:null,
+   teacherName:id=>teachers[id]?.name,
    studentCard:key=>students[key]?personCard(key,students[key],true):null
   });
 }
