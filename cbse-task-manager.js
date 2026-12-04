@@ -1837,11 +1837,15 @@ function task5Overview(overview){
 
 const task5BandLabels={critical:'Critical Fail',red:'Fail',yellow:'Borderline'};
 
+function task5SavedAttendance(student){
+ const saved=student.savedAttendance;
+ return saved?'Saved academic attendance · '+saved.percentage+'%'+(saved.session?' · Session '+saved.session:''):'';
+}
 function task5AttendanceLines(student){
  const months=student.attendanceSnapshot;
  if(!months)return ['Attendance figures awaiting Task 6 import'];
  if(!months.some(Number.isFinite)&&!student.novemberAttendance)
-  return ['Attendance · No figures for this student in the Task 6 import.'];
+  return [task5SavedAttendance(student)||'Attendance · No figures for this student in the Task 6 import.'];
  return [
   'Cumulative attendance · '+ATTENDANCE_MONTHS.map((label,index)=>label+' '+(months[index]==null?'—':months[index]+'%')).join(' · '),
   'November only (1–29 Nov) · '+novemberAttendanceText(student.novemberAttendance)
@@ -1963,7 +1967,9 @@ async function openSupportPortfolio(teacherMode=false){
    detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
    const attendance=el('section',undefined,'task-card');
    attendance.append(el('h4','Attendance'),attendanceFigures(student.attendanceSnapshot,student.novemberAttendance));
-   if(!student.attendanceSnapshot?.some(Number.isFinite))
+   if(!student.attendanceSnapshot?.some(Number.isFinite)&&task5SavedAttendance(student))
+    attendance.append(el('p',task5SavedAttendance(student)));
+   else if(!student.attendanceSnapshot?.some(Number.isFinite))
     attendance.append(el('p',student.attendanceSnapshot?
      'The Task 6 source reports contain no cumulative figures for this student.':
      'Cumulative attendance figures are awaiting the Task 6 import.'));

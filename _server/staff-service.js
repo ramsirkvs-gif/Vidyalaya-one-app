@@ -671,8 +671,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    function withAttendance(student){
     const months=cumulative?.[student.key]||attendance?.[student.key];
     const november=novemberOnly?.[student.key]||verifiedNovemberCounts(attendancePeople[student.key],months);
-    if(!attendanceImported&&!months&&!november)return student;
-    return {...student,attendanceSnapshot:months||[null,null],novemberAttendance:november||null};
+    const source=mission.academicAttendance?.[student.key];
+    const savedAttendance=Number.isFinite(source?.percentage)?{percentage:source.percentage,session:source.session}:null;
+    if(!attendanceImported&&!months&&!november&&!savedAttendance)return student;
+    return {...student,attendanceSnapshot:months||[null,null],novemberAttendance:november||null,
+     ...(savedAttendance?{savedAttendance}:{})};
    }
    return {...view,students:view.students.map(withAttendance),published,performanceTargets:performanceTargets().map(withAttendance),
     ...(actor.uid?{overview:pb1ConferenceOverview(),samagamImportedAt:mission.samagamPB1?.importedAt||null}:{})};
