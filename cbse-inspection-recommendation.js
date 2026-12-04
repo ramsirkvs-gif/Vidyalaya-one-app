@@ -1,10 +1,11 @@
 class InspectionRecommendation extends HTMLElement {
   connectedCallback() {
+    const title = 'Motivational Remark by JC, KVS HQ';
     this.innerHTML = `
-      <button class="inspection-tab" type="button" aria-haspopup="dialog"><span aria-hidden="true">‹</span> Inspection by JC, KVS HQ</button>
-      <dialog class="inspection-drawer" aria-label="Inspection by JC, KVS HQ">
+      <button class="inspection-tab" type="button" aria-haspopup="dialog"><span aria-hidden="true">‹</span> ${title}</button>
+      <dialog class="inspection-drawer" aria-label="${title}">
         <form method="dialog"><button type="submit" aria-label="Close inspection recommendation" autofocus>×</button></form>
-        <h2>Inspection by JC, KVS HQ</h2>
+        <h2>${title}</h2>
         <div class="inspection-officer">
           <img src="portal-tile-inspection-goyal.jpg" width="64" height="64" alt="">
           <div><strong>Shri Nagendra Goyal</strong>
