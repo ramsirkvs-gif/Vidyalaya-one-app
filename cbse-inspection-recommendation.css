@@ -1,4 +1,4 @@
-.inspection-card, .inspection-drawer {
+.inspection-drawer {
   color: #173e36;
   background: #f3f8f5;
   border: 1px solid #d4e2db;
@@ -6,12 +6,7 @@
   line-height: 1.45;
 }
 
-.inspection-card {
-  margin: 12px 0;
-  border-radius: 12px;
-}
-
-.inspection-card h2, .inspection-drawer h2 {
+.inspection-drawer h2 {
   margin: 0 0 12px;
   font-size: 1.1rem;
   letter-spacing: normal;
@@ -34,7 +29,7 @@
   display: block;
 }
 
-.inspection-card blockquote, .inspection-drawer blockquote {
+.inspection-drawer blockquote {
   margin: 14px 0 8px;
   padding-inline-start: 12px;
   border-inline-start: 3px solid #558b78;
