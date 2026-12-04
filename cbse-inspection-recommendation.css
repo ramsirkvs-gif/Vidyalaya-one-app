@@ -45,20 +45,14 @@
   font-size: .8rem;
 }
 
-inspection-recommendation:not([inline]) {
-  display: flex;
-  justify-content: flex-end;
-  padding: 6px 0;
-}
-
-.hero inspection-recommendation:not([inline]) {
-  padding-inline: 10px;
-}
-
 button.inspection-tab {
+  position: fixed;
+  z-index: 20;
+  top: 26%;
+  right: 0;
   padding: 7px 10px;
   border: 1px solid #d4e2db;
-  border-radius: 6px;
+  border-radius: 10px 0 0 10px;
   background: #173e36;
   color: #fff;
   font: 700 .78rem/1.3 system-ui, sans-serif;
@@ -106,6 +100,11 @@ button.inspection-tab span {
 }
 
 @media (max-width: 600px) {
+  button.inspection-tab {
+    top: auto;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+
   .inspection-drawer {
     inset: auto 0 0;
     width: 100%;
