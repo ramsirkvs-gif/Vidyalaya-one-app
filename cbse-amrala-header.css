@@ -46,3 +46,17 @@ amrala-project-header {
     grid-row: 1;
   }
 }
+
+.amrala-portrait {
+  display: block;
+  width: clamp(40px, 8vw, 58px);
+  aspect-ratio: 1;
+  margin: 0 auto 5px;
+  border: 1px solid #d4e2db;
+  border-radius: 9px;
+  background: url("cbse-amrala-portraits.png") left center / 200% 100% no-repeat;
+}
+
+.amrala-portrait--right {
+  background-position: right center;
+}
