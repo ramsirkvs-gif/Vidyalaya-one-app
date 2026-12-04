@@ -5,7 +5,7 @@ export function pb1Under15Rows({scopes,rows},canView=()=>true){
   const paper=scopes[row.scope],mark=row.current;
   if(!['X','XII'].includes(paper?.classId)||mark?.absent||!Number.isFinite(mark?.score)||mark.score>=15||!canView(paper))return [];
   return [{classId:paper.classId,section:paper.section,subject:paper.paperName||paper.subject,
-   studentKey:row.key,name:row.name,teacher:paper.teacher||paper.teachers?.map(person=>person.name).filter(Boolean).join(' / ')||'Unassigned',score:mark.score}];
+   studentKey:row.key,name:row.name,teacher:paper.teacher||paper.teachers?.map(person=>person.name).filter(Boolean).join(' / ')||'Unassigned',score:mark.score,maximum:mark.maximum}];
  }).sort((a,b)=>a.score-b.score||a.section.localeCompare(b.section)||a.name.localeCompare(b.name));
 }
 
@@ -24,9 +24,10 @@ export function pb1Under15Summary(rows){
   const subjects=[...bySubject].sort(([a],[b])=>Number(isAI(a))-Number(isAI(b))||a.localeCompare(b))
    .map(([subject,students])=>{
     const teachers=new Map();
-    for(const {name,teacher='Unassigned'} of students.values()){
+    for(const {name,teacher='Unassigned',score,maximum} of students.values()){
      if(!teachers.has(teacher))teachers.set(teacher,[]);
-     teachers.get(teacher).push(name);
+     const marks=Number.isFinite(maximum)&&maximum>0?score+'/'+maximum:score;
+     teachers.get(teacher).push(Number.isFinite(score)?name+' ('+marks+')':name);
     }
     return {subject,total:students.size,teachers:[...teachers].sort(([a],[b])=>a.localeCompare(b))
      .map(([teacher,names])=>[teacher,names.sort((a,b)=>a.localeCompare(b)).join(', ')])};
