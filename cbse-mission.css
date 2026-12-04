@@ -243,3 +243,9 @@ body.mission-app.mission-home-view #mission-nav{display:grid;grid-template-colum
 .remedial-report-teacher ul{list-style:none;margin:.5rem 0 0;padding:0 0 0 1rem}
 .remedial-report-teacher li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem .75rem;padding:.35rem 0}
 .remedial-report-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.remedial-report-actions{display:flex;flex-wrap:wrap;gap:.4rem}
+.remedial-report-table{overflow-x:auto;margin:.65rem 0}
+.remedial-report-table table{width:100%;border-collapse:collapse}
+.remedial-report-table caption{text-align:left;font-weight:700;padding:.3rem}
+.remedial-report-table :is(th,td){padding:.4rem .5rem;border:1px solid var(--line);text-align:left;vertical-align:top}
+.remedial-report-table ul{padding-left:1rem;margin:0}

@@ -441,7 +441,7 @@ export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
  doc.save('Preventive-Advisory-Letter.pdf');
 }
 
-export async function downloadTeacherSessionPDF({title,sessionLabel,sessionText,groups,scope,generatedAt}){
+export async function downloadTeacherSessionPDF({title,sessionLabel,sessionText,classGroups,scope,generatedAt}){
  const PDF=await pdfLibrary();
  const doc=new PDF({unit:'mm',format:'a4',orientation:'landscape'});
  doc.setProperties({title});
@@ -451,20 +451,15 @@ export async function downloadTeacherSessionPDF({title,sessionLabel,sessionText,
  doc.text('Mission 100 | Generated '+generatedAt,12,22);
  const scopeLines=doc.splitTextToSize(scope,270);
  doc.text(scopeLines,12,28);
- const classes=[...new Set(groups.flatMap(group=>group.sessions.map(row=>row.classId)))];
- const classOrder=['X','XII',...classes.filter(classId=>!['X','XII'].includes(classId)).sort()];
  let y=30+scopeLines.length*5;
- for(const classId of classOrder.filter(id=>classes.includes(id))){
-  const teachers=groups.map(group=>({...group,sessions:group.sessions.filter(row=>row.classId===classId)}))
-   .filter(group=>group.sessions.length)
-   .sort((a,b)=>b.sessions.length-a.sessions.length||a.name.localeCompare(b.name));
+ for(const {classId,teachers} of classGroups){
   doc.autoTable({
    startY:y,margin:{left:12,right:12},
    styles:{fontSize:9,cellPadding:2,valign:'top',overflow:'linebreak'},
    headStyles:{fillColor:[23,101,84]},rowPageBreak:'avoid',
    columnStyles:{0:{cellWidth:48},1:{cellWidth:31},2:{cellWidth:35}},
    head:[[{content:'Class '+classId,colSpan:4}],['Teacher',sessionLabel,'Different students','Class, date, student count and subject']],
-   body:teachers.map(group=>[group.name,group.sessions.length,new Set(group.sessions.flatMap(row=>row.presentKeys)).size,
+   body:teachers.map(group=>[group.name,group.sessions.length,group.students.size,
     group.sessions.map(row=>[sessionText(row),row.subject].filter(Boolean).join(' · ')).join('\n')])
   });
   y=doc.lastAutoTable.finalY+7;

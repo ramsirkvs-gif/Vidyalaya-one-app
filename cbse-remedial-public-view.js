@@ -52,16 +52,26 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
  options(teacher,[['','All teachers'],...groupRemedialReport(rows,teacherIdentity,teacherName).map(group=>[group.id,group.name])]);
  options(classFilter,[['','All classes'],...[...new Set(rows.map(row=>row.classId))].filter(Boolean).sort().map(id=>[id,'Class '+id])]);
  const status=el('p'),list=el('div'),pdfStatus=el('p');
- const download=el('button','Download PDF');download.type='button';
- const heading=el('div',undefined,'remedial-report-heading');heading.append(el('h3',title),download);
+ const download=el('button','Download PDF'),view=el('button','View report');
+ download.type=view.type='button';
+ view.setAttribute('aria-expanded','false');
+ const actions=el('div',undefined,'remedial-report-actions');actions.append(view,download);
+ const heading=el('div',undefined,'remedial-report-heading');heading.append(el('h3',title),actions);
+ let directView=false;
+ view.onclick=()=>{
+  directView=!directView;
+  view.textContent=directView?'Close report view':'View report';
+  view.setAttribute('aria-expanded',String(directView));
+  draw();
+ };
  pdfStatus.setAttribute('role','status');pdfStatus.hidden=true;
- let groups=[],exporting=false;
+ let groups=[],classGroups=[],exporting=false;
  download.onclick=async()=>{
   if(!groups.length||exporting)return;
   const scope=[teacher.selectedOptions[0]?.textContent,classFilter.selectedOptions[0]?.textContent,
    from.value?'From '+rollDateText(from.value):'From earliest recorded session',
    to.value?'Through '+rollDateText(to.value):'Through export date'].filter(Boolean).join(' | ');
-  const report={title,sessionLabel,sessionText,groups,scope,generatedAt:rollTimestamp(Date.now())};
+  const report={title,sessionLabel,sessionText,classGroups,scope,generatedAt:rollTimestamp(Date.now())};
   exporting=true;download.disabled=true;pdfStatus.hidden=false;pdfStatus.textContent='Preparing PDF…';
   try{
    const {downloadTeacherSessionPDF}=await import('./cbse-task-report-pdf.js');
@@ -76,13 +86,40 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
 
  function draw(){
   list.replaceChildren();
-  groups=[];download.disabled=true;
+  groups=[];classGroups=[];download.disabled=true;
   if(from.value&&to.value&&from.value>to.value){status.textContent='Choose an end date on or after the start date.';return;}
   const filtered=rows.filter(row=>(!teacher.value||(teacherIdentity(row.teacherId)||row.teacherId)===teacher.value)&&
    (!classFilter.value||row.classId===classFilter.value)&&(!from.value||row.date>=from.value)&&(!to.value||row.date<=to.value));
   groups=groupRemedialReport(filtered,teacherIdentity,teacherName);
   download.disabled=exporting||!groups.length;
   status.textContent=filtered.length?filtered.length+' '+sessionLabel+' · '+groups.length+' teachers':'No '+sessionLabel+' match these filters.';
+  const classes=[...new Set(filtered.map(row=>row.classId))];
+  const classOrder=['X','XII',...classes.filter(id=>!['X','XII'].includes(id)).sort()];
+  classGroups=classOrder.filter(id=>classes.includes(id)).map(classId=>({
+   classId,teachers:groupRemedialReport(filtered.filter(row=>row.classId===classId),teacherIdentity,teacherName)
+    .sort((a,b)=>b.sessions.length-a.sessions.length||a.name.localeCompare(b.name)),
+  }));
+  if(directView){
+   for(const {classId,teachers} of classGroups){
+    const wrap=el('div',undefined,'remedial-report-table'),table=el('table');
+    table.createCaption().textContent='Class '+classId;
+    const head=table.createTHead().insertRow(),body=table.createTBody();
+    for(const label of ['Teacher',sessionLabel,'Different students','Class, date, student count and subject']){
+     const cell=el('th',label);cell.scope='col';head.append(cell);
+    }
+    for(const teacher of teachers){
+     const row=body.insertRow(),name=el('th',teacher.name);
+     name.scope='row';row.append(name);
+     row.insertCell().textContent=teacher.sessions.length;
+     row.insertCell().textContent=teacher.students.size;
+     const sessions=el('ul');
+     for(const session of teacher.sessions)sessions.append(el('li',[sessionText(session),session.subject].filter(Boolean).join(' · ')));
+     row.insertCell().append(sessions);
+    }
+    wrap.append(table);list.append(wrap);
+   }
+   return;
+  }
   for(const group of groups){
    const details=el('details',undefined,'remedial-report-teacher');
    const summary=el('summary');
