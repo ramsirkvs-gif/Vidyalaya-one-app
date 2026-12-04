@@ -2,7 +2,7 @@ class InspectionRecommendation extends HTMLElement {
   connectedCallback() {
     const inline = this.hasAttribute('inline');
     const card = `
-      <h2 id="inspection-${inline ? 'card' : 'drawer'}-title">Inspection Recommendation · Point 6</h2>
+      <h2 id="inspection-${inline ? 'card' : 'drawer'}-title">Inspection by JC, KVS HQ</h2>
       <div class="inspection-officer">
         <img src="portal-tile-inspection-goyal.jpg" width="64" height="64" alt="">
         <div><strong>Shri Nagendra Goyal</strong>
@@ -15,7 +15,7 @@ class InspectionRecommendation extends HTMLElement {
       return;
     }
     this.innerHTML = `
-      <button class="inspection-tab" type="button" aria-haspopup="dialog"><span aria-hidden="true">‹</span> Inspection Recommendation</button>
+      <button class="inspection-tab" type="button" aria-haspopup="dialog"><span aria-hidden="true">‹</span> Inspection by JC, KVS HQ</button>
       <dialog class="inspection-drawer" aria-labelledby="inspection-drawer-title">
         <form method="dialog"><button type="submit" aria-label="Close inspection recommendation" autofocus>×</button></form>
         ${card}
