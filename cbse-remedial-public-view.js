@@ -32,9 +32,15 @@ export function groupRemedialReport(rows,teacherIdentity,teacherName){
 }
 
 export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherName,{
- title='Teacher-wise remedial report',sessionLabel='completed sessions',attendanceLabel='student attendances',presentLabel='present',
- description='Student attendances count each session attended. Unique students reached counts each student once per teacher.'
+ title='Teacher-wise remedial report',sessionLabel='completed sessions',
+ description='Each session shows its student count. Unique students reached counts each student once per teacher.'
 }={}){
+ const sessionText=row=>{
+  const sections=row.sections.filter(Boolean);
+  const scope='Class '+row.classId+(sections.length?'-'+sections.join(', '):'');
+  return scope+' · '+(row.date?rollDateText(row.date):'Date unavailable')+' ('+
+   row.present+' '+(row.present===1?'student':'students')+')';
+ };
  const report=el('section',undefined,'remedial-teacher-report'),filters=el('div',undefined,'remedial-report-filters');
  const control=(label,type)=>{
   const wrap=el('label',label),input=el(type==='date'?'input':'select');
@@ -55,7 +61,7 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
   const scope=[teacher.selectedOptions[0]?.textContent,classFilter.selectedOptions[0]?.textContent,
    from.value?'From '+rollDateText(from.value):'From earliest recorded session',
    to.value?'Through '+rollDateText(to.value):'Through export date'].filter(Boolean).join(' | ');
-  const report={title,sessionLabel,attendanceLabel,presentLabel,groups,scope,generatedAt:rollTimestamp(Date.now())};
+  const report={title,sessionLabel,sessionText,groups,scope,generatedAt:rollTimestamp(Date.now())};
   exporting=true;download.disabled=true;pdfStatus.hidden=false;pdfStatus.textContent='Preparing PDF…';
   try{
    const {downloadTeacherSessionPDF}=await import('./cbse-task-report-pdf.js');
@@ -80,14 +86,12 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
   for(const group of groups){
    const details=el('details',undefined,'remedial-report-teacher');
    const summary=el('summary');
-   summary.append(el('strong',group.name),el('small',group.sessions.length+' '+sessionLabel+' · '+group.attendances+
-    ' '+attendanceLabel+' · '+group.students.size+' unique students reached'));
+   summary.append(el('strong',group.name),el('small',group.sessions.length+' '+sessionLabel+' · '+group.students.size+' unique students reached'));
    const sessions=el('ul');
    for(const row of group.sessions){
     const item=el('li');
-    const scope='Class '+row.classId+(row.sections.filter(Boolean).length?' · '+row.sections.filter(Boolean).join(', '):'');
-    item.append(el('span',[row.date?rollDateText(row.date):'Date unavailable',scope,row.subject].filter(Boolean).join(' · ')),
-     el('strong',row.present+' '+presentLabel));
+    item.append(el('strong',sessionText(row)));
+    if(row.subject)item.append(el('span',row.subject));
     sessions.append(item);
    }
    details.append(summary,sessions);list.append(details);
