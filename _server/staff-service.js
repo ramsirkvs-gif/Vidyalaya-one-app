@@ -1,6 +1,6 @@
 import {verifiedNovemberCounts} from './task-attendance-november-2026.js';
 import {objectionRoster} from '../cbse-roll-objection-targets.js';
-import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,attendanceTaskImport,attendanceDriveFolder,taskAttendanceRegisters,taskAttendanceFromSources,taskAttendanceLinks} from '../cbse-task-attendance-model.js';
+import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,attendanceTaskImport,attendanceDriveFolder,taskAttendanceRegisters,taskAttendanceFromSources,taskAttendanceLinks,fillMissingTaskAttendance} from '../cbse-task-attendance-model.js';
 import {checkAttendanceDrive,readAttendanceEvidence,uploadAttendanceFiles} from './task-attendance-drive.js';
 import {remedialSessionCompleted} from '../cbse-remedial-status.js';
 import {planSamagamPB1} from './samagam-pb1-import.js';
@@ -488,6 +488,18 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   const {directory:staff,bySection}=attendanceAssignments(faculty,mission,draft,overrides);
   const assigned=(person,sections=bySection)=>[...(sections.get(person.classId+' '+person.section)?.ids||[])];
   const canEdit=(person,sections=bySection)=>assigned(person,sections).includes(actor.id);
+  if(actor.uid&&operation==='attendance6-fill-missing'){
+   let incoming,filled=0;
+   try{incoming=attendanceTaskImport(input.csv,draft,state.threshold||75,people);}
+   catch(error){throw new AccessError(error.message,400);}
+   const saved=await mcqTransaction(db,'cbse/taskAttendance',current=>{
+    const result=fillMissingTaskAttendance(current||{},incoming);
+    filled=result.filled;
+    return result.next;
+   },{restTransaction});
+   if(!saved.committed)throw new AccessError('Attendance figures could not be saved. Retry.',409);
+   return {ok:true,filled};
+  }
   if(actor.uid&&operation==='attendance6-november-counts'){
    let incoming;
    try{incoming=attendanceTaskImport(input.csv,draft,state.threshold||75,people);}

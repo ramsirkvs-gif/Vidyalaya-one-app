@@ -11,7 +11,16 @@ export const ATTENDANCE_TASK_TITLE='Low Attendance Monitoring and Action Taken';
 export const ATTENDANCE_MONTHS=['Through 31 October','Through 29 November'];
 export function taskAttendanceRegisters(mission){
  const byStudent=new Map();
- for(const register of Object.values(mission.attendanceRegisters||{})){
+ for(const saved of Object.values(mission.attendanceRegisters||{})){
+  let register=saved;
+  // A complete November register can supply the 29 November cutoff by removing day 30.
+  if(saved.asOf==='2026-11-30'&&saved.days?.length===30&&saved.current&&saved.total){
+   const last=saved.days[29],present=Number(['P','ML','O/D'].includes(last)),working=Number(!['H','S'].includes(last));
+   const total={present:saved.total.present-present,working:saved.total.working-working};
+   if(total.working>0)register={...saved,asOf:'2026-11-29',
+    current:{present:saved.current.present-present,working:saved.current.working-working},
+    reportedPercentage:Number((100*total.present/total.working).toFixed(2))};
+  }
   const index=['2026-10-31','2026-11-29'].indexOf(register.asOf);
   if(index<0||!register.studentKey||!Number.isFinite(register.reportedPercentage))continue;
   if(!byStudent.has(register.studentKey))byStudent.set(register.studentKey,[null,null]);
@@ -101,6 +110,28 @@ export function attendanceTaskImport(csv,draft,threshold,people=studentIndex(dra
   if(percentages.some(value=>value!==null&&value<threshold))targets[person.key]=percentages;
  }
  return {targets,cumulative,above75,novemberOnly,studentIdentities,imported:seen.size,threshold};
+}
+
+export function fillMissingTaskAttendance(current,incoming){
+ const cumulative={...current.cumulative},novemberOnly={...current.novemberOnly},studentIdentities={...current.studentIdentities};
+ let filled=0;
+ for(const [key,values] of Object.entries(incoming.cumulative)){
+  const previous=values.map((_,index)=>cumulative[key]?.[index]??current.targets?.[key]?.[index]??null);
+  const next=previous.map((value,index)=>value??values[index]);
+  const added=next.filter((value,index)=>value!==null&&previous[index]===null).length;
+  const counts=incoming.novemberOnly[key];
+  if(added){
+   cumulative[key]=next;
+   if(incoming.studentIdentities[key])studentIdentities[key]=incoming.studentIdentities[key];
+   filled+=added;
+  }
+  if(counts&&!novemberOnly[key]&&next.every((value,index)=>value===values[index])){
+   novemberOnly[key]=counts;
+   if(incoming.studentIdentities[key])studentIdentities[key]=incoming.studentIdentities[key];
+   filled++;
+  }
+ }
+ return {next:{...current,cumulative,novemberOnly,studentIdentities},filled};
 }
 
 export function attendanceDriveFolder(value){

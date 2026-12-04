@@ -458,7 +458,14 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
    const csv=await readLowAttendanceReports(pdfs.files);
    await update('attendance6-import',{csv,threshold:Number(threshold.value)});
   }));
-  settings.append(button('Import attendance CSV',async()=>{
+  settings.append(button('Fill missing attendance from CSV',async()=>{
+   if(!file.files[0])throw Error('Choose the dated attendance CSV.');
+   if(file.files[0].size>150000)throw Error('Choose an attendance CSV up to 150 KB.');
+   const {filled}=await send('attendance6-fill-missing',{csv:await file.files[0].text()});
+   settings.dataset.portalDirty='false';
+   await openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait});
+   message(filled?filled+' missing attendance figures added.':'The CSV matched no blank attendance figures.');
+  }),button('Import attendance CSV',async()=>{
    if(!file.files[0])throw Error('Choose the attendance CSV.');
    if(file.files[0].size>150000)throw Error('Choose an attendance CSV up to 150 KB.');
    await update('attendance6-import',{csv:await file.files[0].text(),threshold:Number(threshold.value)});
