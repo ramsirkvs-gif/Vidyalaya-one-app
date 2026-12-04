@@ -47,26 +47,50 @@ export function renderStudentAcademics(parent,person,mission,ctx={}){
  const latestTable=table(parent,['Subject','Subject teacher','Latest examination','Marks','Percentage','Change since first result']);
  for(const subject of latest.subjects){const row=el('tr'),m=subject.mark,history=entries(mission.marks).map(([id,m])=>({...m,id,exam:mission.exams?.[m.examId]})).filter(m=>m.studentKey===person.key&&m.subjectId===subject.id&&isMonthlyResult(m.exam,m)&&!m.absent).sort((a,b)=>a.exam.date.localeCompare(b.exam.date)||(a.updatedAt||0)-(b.updatedAt||0)),delta=m&&!m.absent&&(history.length>1||m.approvedPB1&&history.length)?m.score/m.maximum*100-history[0].score/history[0].maximum*100:null;cell(row,subject.name);teacherCell(cell(row,''),person,subject.id,mission,ctx);cell(row,m?.approvedPB1?m.exam.name+(m.importSource===PB1_SAMAGAM_SOURCE?'':' · Approved'):m?.exam?.name||'Not recorded');const markCell=cell(row,'');markCell.append(tag(subject.band,m?m.absent?'AB':`${m.score}/${m.maximum}`:'—'));if(m&&!m.approvedPB1&&ctx.onEditMark)markCell.append(action('Edit',()=>ctx.onEditMark(person.key,m.id)));cell(row,markPercentage(m));cell(row,delta===null?'No comparison':`${delta>=0?'+':''}${delta.toFixed(1)} pp`);latestTable.append(row);}
  latestTable.closest('.table-scroll').classList.add('student-current-results');
- function selectSummary(filter){selected=filter;summaryButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.summary===filter)));const matching=latest.subjects.filter(s=>matchesSummary(s,filter));Array.from(latestTable.children).forEach((row,i)=>row.hidden=!matchesSummary(latest.subjects[i],filter));selection.textContent=filter==='all'?'All subjects':`${filter==='critical'?'Critical subjects':filter==='failing'?'Failing subjects':'Appeared subjects'}: ${matching.map(s=>s.name).join(', ')||'None'}`;if(filter!=='all')selection.scrollIntoView({block:'nearest',behavior:'smooth'});}
- selectSummary('all');
- const history=el('details',undefined,'academic-history-details');history.append(el('summary','Full examination history · optional'));
+ const history=el('details',undefined,'academic-history-details'),historyTitle=el('summary','Full examination history · optional');history.append(historyTitle);
  const body=table(history,['Subject','Subject teacher',...periods.flatMap(p=>[monthLabel(p)+' · Marks',monthLabel(p)+' · %']),'Latest change']);
  for(const subject of latest.subjects){const row=el('tr');cell(row,subject.name);teacherCell(cell(row,''),person,subject.id,mission,ctx);const numeric=[];
   for(const period of periods){const s=snapshots.get(period).subjects.find(s=>s.id===subject.id),m=s?.mark,c=cell(row,'');const text=m?(m.absent?m.inferredAbsent?'AB*':'AB':`${m.score}/${m.maximum}`):'—';const value=tag(s?.band||'grey',text);if(m?.inferredAbsent)value.title='Source missing mark interpreted as AB under Principal instruction.';c.append(value);if(m&&!m.absent)numeric.push(m);if(m&&ctx.onEditMark)c.append(action('Edit',()=>ctx.onEditMark(person.key,m.id)));cell(row,markPercentage(m));}
   const delta=numeric.length>1?numeric.at(-1).score/numeric.at(-1).maximum*100-numeric.at(-2).score/numeric.at(-2).maximum*100:null;cell(row,delta===null?'No comparison':`${delta>=0?'+':''}${delta.toFixed(1)} pp · last two appeared results`);body.append(row);
  }
  history.append(el('p','AB* = a missing source mark displayed as absent. — = no result for that subject/month; a month with no examination is not an absence.','muted'));
+ const progressWindow=el('section',undefined,'academic-progress-window'),consolidated=el('div');
+ let updateGraphSubjects=()=>{};
  if(graphPeriods.length){
- const progressWindow=el('section',undefined,'academic-progress-window');
- const filters=el('div',undefined,'result-filters'),subject=choose(filters,'Graph subject',latest.subjects.map(s=>[s.id,s.name]),latest.subjects[0]?.id||''),graph=el('div');progressWindow.append(el('h3','Subject progress'),el('p','One selected subject across monthly tests and frozen PB-1. Use this line to see whether practice and support are improving that subject; every point is marks ÷ maximum × 100. A gap means no appeared result, not zero.','graph-explanation'),filters,graph);
- const draw=()=>{const teacher=teacherFor(person,subject.value,mission,ctx.staff||{}),teacherLine=el('p',`Subject teacher: ${teacher?.name||'Not assigned'}`,'scope-notice');if(teacher&&ctx.onTeacher)teacherLine.append(action('Open teacher profile',()=>ctx.onTeacher(teacher.id)));const values=graphPeriods.map(p=>{const m=snapshots.get(p).subjects.find(s=>s.id===subject.value)?.mark;return m&&!m.absent?m.score/m.maximum*100:null;});graph.replaceChildren(teacherLine,academicGraph(graphPeriods,values,'Subject progress percentage'));};subject.onchange=draw;draw();
- if(latest.subjects.length>1)progressWindow.append(el('h3','Consolidated progress'),el('p','Overall result for the appeared subjects at each assessment point: total marks ÷ their total maximum × 100. Use it for overall direction, then check individual subjects for weaknesses. Compare appeared/expected counts too: AB and missing results are excluded, so coverage may change.','graph-explanation'),academicGraph(graphPeriods,graphPeriods.map(p=>snapshots.get(p).percentage),'Consolidated progress percentage'));else progressWindow.append(el('p','Only one subject is being reviewed, so the consolidated percentage is identical to the subject progress above. One graph is shown; monthly marks and paper coverage remain below.','graph-explanation'));
+ const filters=el('div',undefined,'result-filters'),subject=choose(filters,'Graph subject',[],''),graph=el('div');progressWindow.append(el('h3','Subject progress'),el('p','One selected subject across monthly tests and frozen PB-1. Use this line to see whether practice and support are improving that subject; every point is marks ÷ maximum × 100. A gap means no appeared result, not zero.','graph-explanation'),filters,graph);
+ const draw=()=>{const teacher=teacherFor(person,subject.value,mission,ctx.staff||{}),teacherLine=el('p',`Subject teacher: ${teacher?.name||'Not assigned'}`,'scope-notice');if(teacher&&ctx.onTeacher)teacherLine.append(action('Open teacher profile',()=>ctx.onTeacher(teacher.id)));const values=graphPeriods.map(p=>{const m=snapshots.get(p).subjects.find(s=>s.id===subject.value)?.mark;return m&&!m.absent?m.score/m.maximum*100:null;});graph.replaceChildren(teacherLine,academicGraph(graphPeriods,values,'Subject progress percentage'));};subject.onchange=draw;
+ updateGraphSubjects=matching=>{
+  const isAI=s=>/^(?:AI|ARTIFICIAL INTELLIGENCE)(?:\s*\([^)]*\))?$/i.test(s.name.trim());
+  const ordered=[...matching].sort((a,b)=>Number(isAI(a))-Number(isAI(b)));
+  options(subject,ordered.map(s=>[s.id,s.name]),subject.value);
+  progressWindow.hidden=!ordered.length;
+  if(ordered.length)draw();
+ };
+ if(latest.subjects.length>1)consolidated.append(el('h3','Consolidated progress'),el('p','Overall result for the appeared subjects at each assessment point: total marks ÷ their total maximum × 100. Use it for overall direction, then check individual subjects for weaknesses. Compare appeared/expected counts too: AB and missing results are excluded, so coverage may change.','graph-explanation'),academicGraph(graphPeriods,graphPeriods.map(p=>snapshots.get(p).percentage),'Consolidated progress percentage'));else consolidated.append(el('p','Only one subject is being reviewed, so the consolidated percentage is identical to the subject progress above. One graph is shown; monthly marks and paper coverage remain below.','graph-explanation'));
+ progressWindow.append(consolidated);
  for(const note of progressWindow.querySelectorAll('.graph-explanation')){const detail=el('details',undefined,'graph-help');detail.append(el('summary','About this graph'));note.replaceWith(detail);detail.append(note);}
  parent.append(progressWindow);
  }
  const monthly=table(history,['Month','Marks / appeared maximum','Percentage','Appeared / expected','AB','Not recorded','Status']);for(const p of periods){const s=snapshots.get(p),row=el('tr');cell(row,monthLabel(p));cell(row,s.maximum?`${s.total}/${s.maximum}`:'—');cell(row,s.percentage===null?'—':s.percentage.toFixed(1)+'%');cell(row,`${s.appeared}/${s.expected}`);cell(row,outOf(s.absent,s.expected,'subjects'));cell(row,outOf(s.unrecorded,s.expected,'subjects'));cell(row,'').append(tag(s.academic));monthly.append(row);}
  history.append(el('h3','All examinations · complete subject record'),el('p','The monthly grid uses monthly examinations. Other academic examinations are listed below.','muted'));
- const all=table(history,['Examination','Period / date','Subject','Marks','Percentage','Status']);for(const mark of academicHistoryMarks(person,mission).filter(m=>person.subjects?.[m.subjectId])){const exam=mark.exam;if(!exam)continue;const row=el('tr');cell(row,exam.name+(mark.approvedPB1&&mark.importSource!==PB1_SAMAGAM_SOURCE?' · Frozen':''));cell(row,exam.date+(exam.datePrecision==='month'?' · month only':''));cell(row,person.subjectCatalog?.[mark.subjectId]?.name||mark.subjectId);cell(row,mark.absent?'AB':`${mark.score}/${mark.maximum}`);cell(row,markPercentage(mark));cell(row,'').append(tag(academicMarkBand(mark,mission.settings.redBelow,mission.settings.greenFrom)));all.append(row);}
+ const allTitle=history.querySelector('h3');
+ const all=table(history,['Examination','Period / date','Subject','Marks','Percentage','Status']);for(const mark of academicHistoryMarks(person,mission).filter(m=>person.subjects?.[m.subjectId])){const exam=mark.exam;if(!exam)continue;const row=el('tr');row.dataset.subjectId=mark.subjectId;cell(row,exam.name+(mark.approvedPB1&&mark.importSource!==PB1_SAMAGAM_SOURCE?' · Frozen':''));cell(row,exam.date+(exam.datePrecision==='month'?' · month only':''));cell(row,person.subjectCatalog?.[mark.subjectId]?.name||mark.subjectId);cell(row,mark.absent?'AB':`${mark.score}/${mark.maximum}`);cell(row,markPercentage(mark));cell(row,'').append(tag(academicMarkBand(mark,mission.settings.redBelow,mission.settings.greenFrom)));all.append(row);}
+ const hideOtherSubjects=(rows,ids)=>Array.from(rows).forEach((row,i)=>{row.hidden=!ids.has(row.dataset.subjectId||latest.subjects[i]?.id);});
+ function selectSummary(filter){
+  selected=filter;
+  summaryButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.summary===filter)));
+  const matching=latest.subjects.filter(s=>matchesSummary(s,filter)),ids=new Set(matching.map(s=>s.id)),unfiltered=filter==='all';
+  for(const tableBody of [latestTable,body,all])hideOtherSubjects(tableBody.children,ids);
+  consolidated.hidden=!unfiltered;
+  monthly.closest('.table-scroll').hidden=!unfiltered;
+  history.hidden=!matching.length;
+  historyTitle.textContent=unfiltered?'Full examination history · optional':'Examination history for selected subjects · optional';
+  allTitle.textContent=unfiltered?'All examinations · complete subject record':'All examinations · selected subjects';
+  updateGraphSubjects(matching);
+  selection.textContent=unfiltered?'All subjects':`${filter==='critical'?'Critical subjects':filter==='failing'?'Failing subjects':'Appeared subjects'}: ${matching.map(s=>s.name).join(', ')||'None'}`;
+  if(!unfiltered)selection.scrollIntoView({block:'nearest',behavior:'smooth'});
+ }
+ selectSummary('all');
  parent.append(history);if(ctx.showCriteria!==false){const reference=el('details',undefined,'academic-criteria-details');reference.append(el('summary','Colour criteria & result rules'));renderPerformanceCriteria(reference,academicHistoryMarks(person,mission).filter(m=>person.subjects?.[m.subjectId]),mission,{classId:person.classId});parent.append(reference);}
 }
 export function renderAcademicDashboard(parent,people,mission,ctx={}){
