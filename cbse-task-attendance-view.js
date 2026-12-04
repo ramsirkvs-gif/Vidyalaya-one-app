@@ -138,13 +138,13 @@ function evidencePicker(editor,enabled){
  return {files,isPreparing:()=>preparing,hasRejectedFile:()=>rejected};
 }
 
-export function attendanceFigures(months,novemberOnly,threshold=75){
+export function attendanceFigures(months,novemberOnly,threshold=75,missingLabel='—'){
  const panel=el('div'),graph=el('ul',undefined,'portfolio-progress-graph');
  graph.setAttribute('aria-label','Cumulative attendance');
  ATTENDANCE_MONTHS.forEach((label,index)=>{
   const value=months?.[index],available=Number.isFinite(value);
   const line=el('li');
-  line.append(el('span',label),el('strong',available?value+'%':'—'));
+  line.append(el('span',label),el('strong',available?value+'%':missingLabel));
   if(available){
    const track=el('span',undefined,'portfolio-progress-track'),bar=el('span');
    track.setAttribute('aria-hidden','true');
@@ -456,7 +456,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   settings.append(button('Import KVS PDFs',async()=>{
    const {readLowAttendanceReports}=await import('./cbse-task-attendance-pdf.js');
    const csv=await readLowAttendanceReports(pdfs.files);
-   await update('attendance6-import',{csv,threshold:Number(threshold.value)});
+   await update('attendance6-import',{csv,threshold:Number(threshold.value),source:'kvs-below-75-pdfs'});
   }));
   settings.append(button('Fill missing attendance from CSV',async()=>{
    if(!file.files[0])throw Error('Choose the dated attendance CSV.');

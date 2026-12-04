@@ -37,6 +37,11 @@ export function taskAttendanceFromSources(primary,targets,registers,november){
   Math.abs(months[1]-novemberRegister.reportedPercentage)<0.011;
  return {months,november:november||(consistent?{attended:current.present,working:current.working}:null)};
 }
+export function missingTaskAttendanceText(reportStatus){
+ if(reportStatus==='below75')return 'Not listed in the below-75% report';
+ if(reportStatus==='task6')return 'No figure in Task 6 low-attendance data';
+ return 'Attendance data unavailable';
+}
 export function savedAcademicAttendanceText(saved){
  return Number.isFinite(saved?.percentage)?
   'Saved academic attendance · '+saved.percentage+'%'+(saved.session?' · Session '+saved.session:''):'';

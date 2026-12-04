@@ -522,7 +522,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(actor.uid&&['attendance6-import','attendance6-folder','attendance6-publish','attendance6-unpublish'].includes(operation)){
    let change;
    try{
-    if(operation==='attendance6-import')change=attendanceTaskImport(input.csv,draft,input.threshold,people);
+    if(operation==='attendance6-import')change={...attendanceTaskImport(input.csv,draft,input.threshold,people),lowAttendanceReports:input.source==='kvs-below-75-pdfs'};
     if(operation==='attendance6-folder')change={folder:attendanceDriveFolder(input.folder)};
     if(operation==='attendance6-publish'||operation==='attendance6-unpublish'){
      if(operation==='attendance6-publish'&&!state.imported)throw Error('Import the October and November attendance figures first.');
@@ -696,6 +696,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const savedAttendance=Number.isFinite(source?.percentage)?{percentage:source.percentage,session:source.session}:null;
     if(!task.imported&&!months.some(Number.isFinite)&&!november&&!savedAttendance)return student;
     return {...student,attendanceSnapshot:months,novemberAttendance:november||null,
+     attendanceReportStatus:task.lowAttendanceReports?'below75':task.imported?'task6':null,
      ...(savedAttendance?{savedAttendance}:{})};
    }
    return {...view,students:view.students.map(withAttendance),published,performanceTargets:performanceTargets().map(withAttendance),

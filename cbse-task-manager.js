@@ -1,6 +1,6 @@
 import {renderXIHalfYearlyTask,planXIAbsenceUpdates,xiHalfYearlyDraft,XI_HALF_YEARLY_TASK_TITLE} from './cbse-xi-half-yearly-task.js';
 import {renderTaskStudentSearch} from './cbse-task-student-search.js';
-import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,novemberAttendanceText,savedAcademicAttendanceText} from './cbse-task-attendance-model.js';
+import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,novemberAttendanceText,savedAcademicAttendanceText,missingTaskAttendanceText} from './cbse-task-attendance-model.js';
 import {attendanceFigures,openAttendanceTask} from './cbse-task-attendance-view.js';
 import {RETEST_TITLE,RETEST_HEADERS,RETEST_CSV_HEADERS,RETEST_FIELDS,RETEST_STEPS} from './cbse-task-retest-model.js';
 import {openTaskStatusReport} from './cbse-task-status-report.js';
@@ -1840,12 +1840,13 @@ const task5BandLabels={critical:'Critical Fail',red:'Fail',yellow:'Borderline'};
 function task5AttendanceLines(student){
  const months=student.attendanceSnapshot;
  const saved=savedAcademicAttendanceText(student.savedAttendance);
+ const missing=missingTaskAttendanceText(student.attendanceReportStatus);
  const lines=months?.some(Number.isFinite)||student.novemberAttendance?[
-  'Cumulative attendance · '+ATTENDANCE_MONTHS.map((label,index)=>label+' '+(months?.[index]==null?'—':months[index]+'%')).join(' · '),
+  'Cumulative attendance · '+ATTENDANCE_MONTHS.map((label,index)=>label+' '+(months?.[index]==null?missing:months[index]+'%')).join(' · '),
   'November only (1–29 Nov) · '+novemberAttendanceText(student.novemberAttendance)
  ]:[];
  if(saved)lines.push(saved);
- if(!lines.length)lines.push(months?'Attendance · No figures for this student in the Task 6 import.':'Attendance figures awaiting Task 6 import');
+ if(!lines.length)lines.push(missing);
  return lines;
 }
 
@@ -1963,13 +1964,9 @@ async function openSupportPortfolio(teacherMode=false){
    heading.append(portfolioPortrait(student.name,student.photo),copy);
    detail.append(heading,el('p','Mission Perfect 100 · '+(student.remedialCount??0)+' remedial classes attended · '+(student.mcq?.length??0)+' evaluated MCQ papers'));
    const attendance=el('section',undefined,'task-card');
-   attendance.append(el('h4','Attendance'),attendanceFigures(student.attendanceSnapshot,student.novemberAttendance));
+   attendance.append(el('h4','Attendance'),attendanceFigures(student.attendanceSnapshot,student.novemberAttendance,75,missingTaskAttendanceText(student.attendanceReportStatus)));
    const savedAttendance=savedAcademicAttendanceText(student.savedAttendance);
    if(savedAttendance)attendance.append(el('p',savedAttendance));
-   if(!savedAttendance&&!student.attendanceSnapshot?.some(Number.isFinite)&&!student.novemberAttendance)
-    attendance.append(el('p',student.attendanceSnapshot?
-     'The Task 6 source reports contain no cumulative figures for this student.':
-     'Cumulative attendance figures are awaiting the Task 6 import.'));
    detail.append(attendance);
    if(asPrincipal||student.issues?.length||student.commentTeachers?.length&&!allSubjects){
     const issues=el('section',undefined,'task-card');
