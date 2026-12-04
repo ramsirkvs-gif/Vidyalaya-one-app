@@ -43,3 +43,25 @@ export function teacherMCQParticipation(mission,teacherIds){
 }
 
 export function mcqResultDetails(mission,draft,mark,staff={}){const [classId,sectionId]=String(mark.studentKey||'').split(':'),section=draft?.classes?.[classId]?.sections?.[sectionId],exam=mission.exams?.[mark.examId]||mission.exams?.['mcq_'+mark.paperId];return {subjectName:section?.subjects?.[mark.subjectId]?.name||mark.subjectId||'Subject not recorded',teacherName:mark.evaluatedByName||staff[mark.evaluatedBy]?.name||(mark.evaluatedBy==='principal'?'Principal':'Teacher not recorded'),testDate:/^\d{4}-\d{2}-\d{2}$/.test(exam?.date||'')&&Number.isFinite(Date.parse(exam.date+'T12:00:00+05:30'))?exam.date:'',evaluatedAt:mark.updatedAt||0};}
+
+
+export function mcqTeacherSessionRows(mission,draft,teacherIdentity=id=>id){
+ const groups=new Map();
+ for(const [studentKey,tests] of mcqAttendanceIndex(mission)){
+  const [classId,sectionId]=studentKey.split(':');
+  if(!['X','XII'].includes(classId))continue;
+  const section=draft?.classes?.[classId]?.sections?.[sectionId]?.name||sectionId;
+  for(const mark of tests.values()){
+   const teacherId=teacherIdentity(mark.evaluatedBy)||mark.evaluatedBy||'';
+   const key=JSON.stringify([teacherId,classId,mark.paperId]);
+   const {testDate,subjectName,teacherName}=mcqResultDetails(mission,draft,mark);
+   if(!groups.has(key))groups.set(key,{teacherId,teacher:teacherName,classId,date:testDate,
+    subject:subjectName+' · '+(mark.source==='offline-mcq'?'Offline MCQ':mark.paperId),sections:new Set(),presentKeys:[]});
+   const group=groups.get(key);
+   if(section)group.sections.add(section);
+   group.presentKeys.push(studentKey);
+  }
+ }
+ return [...groups.values()].map(row=>({...row,sections:[...row.sections].sort(),present:row.presentKeys.length}))
+  .sort((a,b)=>b.date.localeCompare(a.date)||a.subject.localeCompare(b.subject));
+}

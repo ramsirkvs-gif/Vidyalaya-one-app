@@ -31,7 +31,10 @@ export function groupRemedialReport(rows,teacherIdentity,teacherName){
  return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name)||String(a.id).localeCompare(String(b.id)));
 }
 
-function renderRemedialReport(parent,rows,teacherIdentity,teacherName){
+export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherName,{
+ title='Teacher-wise remedial report',sessionLabel='completed sessions',attendanceLabel='student attendances',presentLabel='present',
+ description='Student attendances count each session attended. Unique students reached counts each student once per teacher.'
+}={}){
  const report=el('section',undefined,'remedial-teacher-report'),filters=el('div',undefined,'remedial-report-filters');
  const control=(label,type)=>{
   const wrap=el('label',label),input=el(type==='date'?'input':'select');
@@ -44,8 +47,7 @@ function renderRemedialReport(parent,rows,teacherIdentity,teacherName){
  options(classFilter,[['','All classes'],...[...new Set(rows.map(row=>row.classId))].filter(Boolean).sort().map(id=>[id,'Class '+id])]);
  const status=el('p'),list=el('div');
  status.setAttribute('role','status');
- report.append(el('h3','Teacher-wise remedial report'),
-  el('p','Student attendances count each session attended. Unique students reached counts each student once per teacher.'),filters,status,list);
+ report.append(el('h3',title),el('p',description),filters,status,list);
  parent.append(report);
 
  function draw(){
@@ -54,18 +56,18 @@ function renderRemedialReport(parent,rows,teacherIdentity,teacherName){
   const filtered=rows.filter(row=>(!teacher.value||(teacherIdentity(row.teacherId)||row.teacherId)===teacher.value)&&
    (!classFilter.value||row.classId===classFilter.value)&&(!from.value||row.date>=from.value)&&(!to.value||row.date<=to.value));
   const groups=groupRemedialReport(filtered,teacherIdentity,teacherName);
-  status.textContent=filtered.length?filtered.length+' completed sessions · '+groups.length+' teachers':'No completed sessions match these filters.';
+  status.textContent=filtered.length?filtered.length+' '+sessionLabel+' · '+groups.length+' teachers':'No '+sessionLabel+' match these filters.';
   for(const group of groups){
    const details=el('details',undefined,'remedial-report-teacher');
    const summary=el('summary');
-   summary.append(el('strong',group.name),el('small',group.sessions.length+' completed · '+group.attendances+
-    ' student attendances · '+group.students.size+' unique students reached'));
+   summary.append(el('strong',group.name),el('small',group.sessions.length+' '+sessionLabel+' · '+group.attendances+
+    ' '+attendanceLabel+' · '+group.students.size+' unique students reached'));
    const sessions=el('ul');
    for(const row of group.sessions){
     const item=el('li');
     const scope='Class '+row.classId+(row.sections.filter(Boolean).length?' · '+row.sections.filter(Boolean).join(', '):'');
-    item.append(el('span',[rollDateText(row.date),scope,row.subject].filter(Boolean).join(' · ')),
-     el('strong',row.present+' present'));
+    item.append(el('span',[row.date?rollDateText(row.date):'Date unavailable',scope,row.subject].filter(Boolean).join(' · ')),
+     el('strong',row.present+' '+presentLabel));
     sessions.append(item);
    }
    details.append(summary,sessions);list.append(details);
@@ -84,7 +86,7 @@ export async function renderCompletedRemedial(parent,request,{plans,teacherPhoto
   const rows=plans?completedRows(plans):(await request({})).rows;
   if(!section.isConnected)return;
   status.textContent=rows.length?rows.length+' completed classes':'No completed remedial classes yet.';
-  if(plans&&teacherIdentity&&teacherName)renderRemedialReport(section,rows,teacherIdentity,teacherName);
+  if(plans&&teacherIdentity&&teacherName)renderTeacherSessionReport(section,rows,teacherIdentity,teacherName);
   const list=el('div'),more=el('button','Show more classes');
   more.type='button';
   let offset=0;
