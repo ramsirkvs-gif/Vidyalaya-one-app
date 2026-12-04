@@ -1809,15 +1809,17 @@ async function openXIHalfYearlyTask(){
 function task5Overview(overview){
  const section=el('section',undefined,'task-card');
  section.append(el('h3','PB-1 performance overview'),el('p','Final Samagam results · '+overview.updated));
- function results(parent,heading,rows,label){
+ function results(parent,heading,rows,label,{rateFirst=false}={}){
   const wrap=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals');
   const headers=table.createTHead().insertRow(),body=table.createTBody();
-  for(const text of [heading,'Enrolled','Appeared','Absent','Passed','Failed','Pass %'])headers.append(el('th',text));
+  const columns=['Enrolled','Appeared','Absent','Passed','Failed'];
+  for(const text of [heading,...(rateFirst?['Pass %',...columns]:[...columns,'Pass %'])])headers.append(el('th',text));
   for(const row of rows){
    const tr=body.insertRow();
    const name=el('th',label(row));name.scope='row';tr.append(name);
    const rate=row.appeared?(row.passed/row.appeared*100).toFixed(2)+'%':'—';
-   for(const value of [row.roster,row.appeared,row.absent,row.passed,row.failed,rate])tr.insertCell().textContent=value;
+   const counts=[row.roster,row.appeared,row.absent,row.passed,row.failed];
+   for(const value of rateFirst?[rate,...counts]:[...counts,rate])tr.insertCell().textContent=value;
   }
   wrap.append(table);parent.append(wrap);
  }
@@ -1829,7 +1831,7 @@ function task5Overview(overview){
   breakdown.append(el('summary','Subject results · Class '+classId+(stream?' '+stream:'')));
   const subjects=overview.subjects.filter(row=>row.classId===classId&&row.stream===stream);
   subjects.sort((a,b)=>Number(a.subject==='AI')-Number(b.subject==='AI'));
-  results(breakdown,'Subject',subjects,row=>row.subject);
+  results(breakdown,'Subject',subjects,row=>row.subject,{rateFirst:true});
   section.append(breakdown);
  }
  return section;
