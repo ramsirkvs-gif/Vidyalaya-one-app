@@ -32,7 +32,7 @@ export function groupRemedialReport(rows,teacherIdentity,teacherName){
 }
 
 export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherName,{
- title='Teacher-wise remedial report',sessionLabel='remedial classes',
+ title='Teacher-wise remedial report',sessionLabel='remedial classes',classes,
  description='Each student is counted once in the teacher total, even if they attended more than one class.'
 }={}){
  const sessionText=row=>{
@@ -50,7 +50,7 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
  const teacher=control('Teacher','select'),classFilter=control('Class','select');
  const from=control('From date','date'),to=control('To date','date');
  options(teacher,[['','All teachers'],...groupRemedialReport(rows,teacherIdentity,teacherName).map(group=>[group.id,group.name])]);
- options(classFilter,[['','All classes'],...[...new Set(rows.map(row=>row.classId))].filter(Boolean).sort().map(id=>[id,'Class '+id])]);
+ options(classFilter,[['','All classes'],...(classes||[...new Set(rows.map(row=>row.classId))].filter(Boolean).sort()).map(id=>[id,'Class '+id])]);
  const status=el('p'),list=el('div'),pdfStatus=el('p');
  const download=el('button','Download PDF'),view=el('button','View report');
  download.type=view.type='button';
