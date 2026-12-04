@@ -440,3 +440,25 @@ export async function downloadTeacherAdvisoryPDF({date,instructions,cases}){
  }
  doc.save('Preventive-Advisory-Letter.pdf');
 }
+
+export async function downloadTeacherSessionPDF({title,sessionLabel,attendanceLabel,presentLabel,groups,scope,generatedAt}){
+ const PDF=await pdfLibrary();
+ const doc=new PDF({unit:'mm',format:'a4',orientation:'landscape'});
+ doc.setProperties({title});
+ doc.setFontSize(16);
+ doc.text(title,12,15);
+ doc.setFontSize(10);
+ doc.text('Mission 100 | Generated '+generatedAt,12,22);
+ const scopeLines=doc.splitTextToSize(scope,270);
+ doc.text(scopeLines,12,28);
+ const style={fontSize:9,cellPadding:2};
+ const layout={margin:{left:12,right:12},styles:style,headStyles:{fillColor:[23,101,84]},rowPageBreak:'avoid'};
+ doc.autoTable({...layout,startY:30+scopeLines.length*5,
+  head:[['Teacher',sessionLabel,attendanceLabel,'Unique students reached']],
+  body:groups.map(group=>[group.name,group.sessions.length,group.attendances,group.students.size])});
+ doc.autoTable({...layout,startY:doc.lastAutoTable.finalY+6,
+  head:[['Teacher','Date','Class','Sections','Subject','Students '+presentLabel]],
+  body:groups.flatMap(group=>group.sessions.map(row=>[group.name,row.date?rollDateText(row.date):'Unavailable',
+   row.classId,row.sections.filter(Boolean).join(', '),row.subject,row.present]))});
+ doc.save(title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.pdf');
+}

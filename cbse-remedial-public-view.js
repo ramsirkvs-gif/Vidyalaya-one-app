@@ -1,5 +1,5 @@
 import {el,options} from './cbse-ui.js';
-import {rollDateText} from './cbse-roll-call-time.js';
+import {rollDateText,rollTimestamp} from './cbse-roll-call-time.js';
 import {remedialSessionCompleted} from './cbse-remedial-status.js';
 
 export function completedRows(plans){
@@ -45,17 +45,37 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
  const from=control('From date','date'),to=control('To date','date');
  options(teacher,[['','All teachers'],...groupRemedialReport(rows,teacherIdentity,teacherName).map(group=>[group.id,group.name])]);
  options(classFilter,[['','All classes'],...[...new Set(rows.map(row=>row.classId))].filter(Boolean).sort().map(id=>[id,'Class '+id])]);
- const status=el('p'),list=el('div');
+ const status=el('p'),list=el('div'),pdfStatus=el('p');
+ const download=el('button','Download PDF');download.type='button';
+ const heading=el('div',undefined,'remedial-report-heading');heading.append(el('h3',title),download);
+ pdfStatus.setAttribute('role','status');pdfStatus.hidden=true;
+ let groups=[],exporting=false;
+ download.onclick=async()=>{
+  if(!groups.length||exporting)return;
+  const scope=[teacher.selectedOptions[0]?.textContent,classFilter.selectedOptions[0]?.textContent,
+   from.value?'From '+rollDateText(from.value):'From earliest recorded session',
+   to.value?'Through '+rollDateText(to.value):'Through export date'].filter(Boolean).join(' | ');
+  const report={title,sessionLabel,attendanceLabel,presentLabel,groups,scope,generatedAt:rollTimestamp(Date.now())};
+  exporting=true;download.disabled=true;pdfStatus.hidden=false;pdfStatus.textContent='Preparing PDF…';
+  try{
+   const {downloadTeacherSessionPDF}=await import('./cbse-task-report-pdf.js');
+   await downloadTeacherSessionPDF(report);
+   pdfStatus.hidden=true;
+  }catch(error){pdfStatus.textContent=error.message;}
+  finally{exporting=false;download.disabled=!groups.length;}
+ };
  status.setAttribute('role','status');
- report.append(el('h3',title),el('p',description),filters,status,list);
+ report.append(heading,el('p',description),filters,status,pdfStatus,list);
  parent.append(report);
 
  function draw(){
   list.replaceChildren();
+  groups=[];download.disabled=true;
   if(from.value&&to.value&&from.value>to.value){status.textContent='Choose an end date on or after the start date.';return;}
   const filtered=rows.filter(row=>(!teacher.value||(teacherIdentity(row.teacherId)||row.teacherId)===teacher.value)&&
    (!classFilter.value||row.classId===classFilter.value)&&(!from.value||row.date>=from.value)&&(!to.value||row.date<=to.value));
-  const groups=groupRemedialReport(filtered,teacherIdentity,teacherName);
+  groups=groupRemedialReport(filtered,teacherIdentity,teacherName);
+  download.disabled=exporting||!groups.length;
   status.textContent=filtered.length?filtered.length+' '+sessionLabel+' · '+groups.length+' teachers':'No '+sessionLabel+' match these filters.';
   for(const group of groups){
    const details=el('details',undefined,'remedial-report-teacher');
