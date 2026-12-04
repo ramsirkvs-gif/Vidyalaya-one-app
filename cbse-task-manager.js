@@ -14,7 +14,7 @@ import {buildTaskWorkbook,buildPB1FailureWorkbook,pb1FailureStudents,PB1_FAILURE
 import {openTaskPresentation,closeTaskPresentation} from './cbse-task-presentation.js';
 import {importTaskFiguresCSV,importTaskStrengthWorkbook,taskFiguresTemplate,decodePreparedTaskFigures,loadTaskWorkbook} from './cbse-task-manager-import.js';
 import {TASK_CLASSES,TASK_AVAILABLE_CLASSES,TASK_PRIMARY_CLASSES,taskClasses,TASK_PRIORITIES,TASK_HEADERS,TASK_REPORT_COMMENTS,taskHeader,taskQuestions,taskQuestionLabels,taskCompatibleValues,taskSummary,taskQuestionIsWritten,taskQuestionWording,taskRemarkWordCount} from './cbse-task-manager-model.js';
-import {el,options} from './cbse-ui.js';
+import {el,options,cell,head} from './cbse-ui.js';
 import {renderPrincipalLogin} from './cbse-principal-login.js';
 import {HALF_YEARLY_COLUMNS,HALF_YEARLY_CSV_LIMIT,CLASS_IX_EXAM,CLASS_IX_SEATING,CLASS_IX_SEATING_FIELDS,CLASS_IX_PAPERS} from './cbse-half-yearly-analyser-model.js';
 import {renderPB1Analyser,PB1_ANALYSER,HALF_YEARLY_ANALYSER,defaultRemedialInstructions} from './cbse-pb1-analyser-view.js';
@@ -1858,6 +1858,35 @@ function task5FailureDisplay(targets){
  const report=el('details'),content=el('div');
  report.append(el('summary','Display failed subjects · X and XII'));
  const classes=['X','XII'].map(classId=>[classId,pb1FailureStudents(targets,classId)]);
+ const totals=el('div');
+ for(const [classId,students] of classes){
+  const bySubject=new Map();
+  let one=0;
+  for(const student of students){
+   const single=student.failures.length===1;
+   if(single)one++;
+   const subjects=new Set(student.failures.map(failure=>failure.subject));
+   for(const name of subjects){
+    const counts=bySubject.get(name)||{one:0,multiple:0};
+    if(single)counts.one++;
+    else counts.multiple++;
+    bySubject.set(name,counts);
+   }
+  }
+  const scroll=el('div',undefined,'task-exam-table-scroll'),table=el('table'),thead=el('thead'),tbody=el('tbody');
+  head(thead,['Subject','One subject failed','Two or more failed','Total students']);
+  const rows=[['Class total',{one,multiple:students.length-one}],...[...bySubject].sort(([a],[b])=>a.localeCompare(b))];
+  for(const [name,counts] of rows){
+   const row=el('tr'),label=el('th',name);
+   label.scope='row';
+   row.append(label);
+   for(const value of [counts.one,counts.multiple,counts.one+counts.multiple])cell(row,value);
+   tbody.append(row);
+  }
+  table.append(thead,tbody);
+  scroll.append(table);
+  totals.append(el('h4','Class '+classId+' · Failure totals'),scroll);
+ }
  const controls=el('div',undefined,'task-actions');
  const count=el('select'),subject=el('select');
  const countLabel=el('label','Failed subjects'),subjectLabel=el('label','Subject');
@@ -1893,7 +1922,7 @@ function task5FailureDisplay(targets){
  }
  count.onchange=subject.onchange=draw;
  report.addEventListener('toggle',()=>{if(report.open&&!content.hasChildNodes())draw();});
- report.append(el('p','Final Samagam PB-1 results. Counts include Critical Fail and Fail.'),controls,content);
+ report.append(el('p','Final Samagam PB-1 results. Counts include Critical Fail and Fail. Students who failed multiple subjects appear in each of those subject rows and once in the class total.'),totals,controls,content);
  return report;
 }
 
