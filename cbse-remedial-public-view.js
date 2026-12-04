@@ -52,7 +52,7 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
  options(teacher,[['','All teachers'],...groupRemedialReport(rows,teacherIdentity,teacherName).map(group=>[group.id,group.name])]);
  options(classFilter,[['','All classes'],...(expectedClasses||[...new Set(rows.map(row=>row.classId))].filter(Boolean).sort()).map(id=>[id,'Class '+id])]);
  const status=el('p'),list=el('div'),pdfStatus=el('p');
- const download=el('button','Download PDF · X and XII'),view=el('button','View report');
+ const download=el('button','Download PDF · X and XII'),view=el('button','Display report');
  download.type=view.type='button';
  view.setAttribute('aria-expanded','false');
  const actions=el('div',undefined,'remedial-report-actions');actions.append(view,download);
@@ -60,7 +60,7 @@ export function renderTeacherSessionReport(parent,rows,teacherIdentity,teacherNa
  let directView=false;
  view.onclick=()=>{
   directView=!directView;
-  view.textContent=directView?'Close report view':'View report';
+  view.textContent=directView?'Close report':'Display report';
   view.setAttribute('aria-expanded',String(directView));
   draw();
  };
