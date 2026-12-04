@@ -2,7 +2,7 @@ import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {markStudentPhoto,observeStudentPhotos} from './cbse-student-photo.js';
 import {el,options} from './cbse-ui.js';
 import {rollTimestamp} from './cbse-roll-call-time.js';
-import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,ATTENDANCE_EVIDENCE_LIMIT,ATTENDANCE_EVIDENCE_MB,ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts,novemberAttendanceText} from './cbse-task-attendance-model.js';
+import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,ATTENDANCE_EVIDENCE_LIMIT,ATTENDANCE_EVIDENCE_MB,ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts,novemberAttendanceText,savedAcademicAttendanceText} from './cbse-task-attendance-model.js';
 
 async function showPDFPages(dialog,preview,blob,name){
  const status=el('p','Loading PDF…'),pages=el('div',undefined,'task6-document-toolbar');
@@ -255,7 +255,10 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      driveUpload.target='_blank';driveUpload.rel='noopener noreferrer';
      noticeActions.append(driveUpload);
     }
-    record.append(strip,attendanceFigures(student.months,student.novemberOnly,threshold),noticeActions);
+    record.append(strip,attendanceFigures(student.months,student.novemberOnly,threshold));
+    const savedAttendance=savedAcademicAttendanceText(student.savedAttendance);
+    if(savedAttendance)record.append(el('p',savedAttendance));
+    record.append(noticeActions);
     if(evidenceFolderUrl&&!principal&&student.commentTeachers?.length)
      record.append(el('small','Sign in to Drive with your school account. Files uploaded there stay in the shared folder. Record action taken separately in Task 6.'));
     if(student.commentTeachers?.length&&evidenceEnabled)noticeActions.append(button('Upload signed parent notice',()=>{

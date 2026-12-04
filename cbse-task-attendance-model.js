@@ -9,6 +9,10 @@ export const ATTENDANCE_EVIDENCE_MB=ATTENDANCE_EVIDENCE_LIMIT/1_000_000;
 
 export const ATTENDANCE_TASK_TITLE='Low Attendance Monitoring and Action Taken';
 export const ATTENDANCE_MONTHS=['Through 31 October','Through 29 November'];
+export function savedAcademicAttendanceText(saved){
+ return Number.isFinite(saved?.percentage)?
+  'Saved academic attendance · '+saved.percentage+'%'+(saved.session?' · Session '+saved.session:''):'';
+}
 export const novemberAttendanceText=counts=>counts
  ?counts.attended+' / '+counts.working+' days ('+(100*counts.attended/counts.working).toFixed(2)+'%)'
  :'Unavailable';

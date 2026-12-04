@@ -601,7 +601,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const assignees=assigned(person),sectionRoles=bySection.get(person.classId+' '+person.section);
    const comments=evaluatorDirectory(enabled,viewerAccess,id=>teacherIdentityIds(id,faculty,mission),new Set(assignees));
    const updates=Object.entries(state.updates?.[caseKey]||{}).map(([entryId,update])=>({...update,entryId})).sort((a,b)=>b.at-a.at);
-   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,novemberOnly:state.novemberOnly?.[key]||verifiedNovemberCounts(person,months),
+   const source=mission.academicAttendance?.[key];
+   const savedAttendance=Number.isFinite(source?.percentage)?{percentage:source.percentage,session:source.session}:null;
+   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,...(savedAttendance?{savedAttendance}:{}),novemberOnly:state.novemberOnly?.[key]||verifiedNovemberCounts(person,months),
     teachers:assignees.map(id=>staff[id]?.name).filter(Boolean),
     classTeachers:[...(sectionRoles?.CT||[])],coClassTeachers:[...(sectionRoles?.['Co-CT']||[])],
     ...(actor.staffView?{commentTeachers:comments}:{}),
