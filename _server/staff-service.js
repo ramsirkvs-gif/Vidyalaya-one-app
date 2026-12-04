@@ -429,7 +429,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const assigned=permissions(entry.paper);
    return canView(assigned)?[{...entry,...assigned}]:[];
   });
-  return {cases,ids,directory,performanceTargets:()=>portfolioPerformanceTargets(report,paper=>canView(permissions(paper))),
+  return {cases,ids,directory,under15:()=>pb1Under15Rows(report,paper=>canView(permissions(paper))),performanceTargets:()=>portfolioPerformanceTargets(report,paper=>canView(permissions(paper))),
    targetTeacherKeys:()=>[...new Set(report.rows.filter(row=>isPB1PerformanceTarget(row.current)).map(row=>row.scope))]
     .flatMap(scope=>{const paper=report.scopes[scope];return [...permissions(paper).classTeacherKeys,...paper.teachers.map(({key})=>key)];})};
  }
@@ -626,8 +626,6 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      ({entryId,actionTaken,comment,teacher,at,evidence:(Array.isArray(evidence)?evidence:evidence?[evidence]:[]).map(({name,url})=>({name,...(typeof url==='string'?{token:createHash('sha256').update(url).digest('hex')}:{})}))})):updates}];
   }).sort((a,b)=>Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null))||a.name.localeCompare(b.name));
   return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,
-   ...(actor.uid||actor.staffView?{pb1Under15:pb1Under15Rows(pb1Report(draft,mission,staff,undefined,
-    id=>teacherIdentityIds(id,faculty,mission).sort()[0]||id))}:{}),
    ...(actor.staffView?{evidenceEnabled:!!folder,evidenceFolderUrl:/^[-\w]{10,150}$/.test(folder)?'https://drive.google.com/drive/folders/'+folder:null}:{folder,...(actor.uid?{signatureConfigured:!!await read(signaturePath)}:{})})};
  }
  async function supportPortfolio(input,actor){
@@ -672,7 +670,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     context(),read('cbse/taskPB1Portfolio'),actor.uid?read('cbse/taskPB1Advisories'):null,
     read('cbse/taskAttendance'),actor.staffView?read('cbse/staffAccess'):null
    ]);
-   const {cases,ids,directory,performanceTargets}=supportPortfolioData(draft,faculty,mission,actor);
+   const {cases,ids,directory,performanceTargets,under15}=supportPortfolioData(draft,faculty,mission,actor);
    const byCase=source=>Object.fromEntries(cases.flatMap(({key,row})=>[key,JSON.stringify(['issues',row.key])]).map(key=>[key,source?.[createHash('sha256').update(key).digest('hex')]]));
    const view=portfolioView(cases,mission,byCase(actions),ids,draft,directory,byCase(advisories),!!actor.staffView);
    if(actor.staffView){
@@ -702,7 +700,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      attendanceReportStatus:task.lowAttendanceReports?'below75':task.imported?'task6':null,
      ...(savedAttendance?{savedAttendance}:{})};
    }
-   return {...view,students:view.students.map(withAttendance),published,performanceTargets:performanceTargets().map(withAttendance),
+   return {...view,students:view.students.map(withAttendance),published,pb1Under15:under15(),performanceTargets:performanceTargets().map(withAttendance),
     ...(actor.uid?{overview:pb1ConferenceOverview(),samagamImportedAt:mission.samagamPB1?.importedAt||null}:{})};
   }
   if(typeof input.caseKey!=='string'||input.caseKey.length>700||

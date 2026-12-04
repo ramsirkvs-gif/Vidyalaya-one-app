@@ -1,9 +1,9 @@
 import {el} from './cbse-ui.js';
 
-export function pb1Under15Rows({scopes,rows}){
+export function pb1Under15Rows({scopes,rows},canView=()=>true){
  return rows.flatMap(row=>{
   const paper=scopes[row.scope],mark=row.current;
-  if(!['X','XII'].includes(paper?.classId)||mark?.absent||!Number.isFinite(mark?.score)||mark.score>=15)return [];
+  if(!['X','XII'].includes(paper?.classId)||mark?.absent||!Number.isFinite(mark?.score)||mark.score>=15||!canView(paper))return [];
   return [{classId:paper.classId,section:paper.section,subject:paper.paperName||paper.subject,
    name:row.name,teacher:paper.teacher||paper.teachers?.map(person=>person.name).filter(Boolean).join(' / ')||'Unassigned',score:mark.score}];
  }).sort((a,b)=>a.score-b.score||a.section.localeCompare(b.section)||a.name.localeCompare(b.name));

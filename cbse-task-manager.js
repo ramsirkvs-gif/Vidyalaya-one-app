@@ -1,3 +1,4 @@
+import {renderPB1Under15} from './cbse-pb1-under-15.js';
 import {renderXIHalfYearlyTask,planXIAbsenceUpdates,xiHalfYearlyDraft,XI_HALF_YEARLY_TASK_TITLE} from './cbse-xi-half-yearly-task.js';
 import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,novemberAttendanceText,savedAcademicAttendanceText,missingTaskAttendanceText} from './cbse-task-attendance-model.js';
@@ -1915,7 +1916,9 @@ async function openSupportPortfolio(teacherMode=false){
    const [latest,{ExcelJS}]=await Promise.all([read(),taskExcel()]);
    await downloadTaskWorkbook(buildPB1FailureWorkbook(ExcelJS,latest.performanceTargets||[]),'PB-1-Failed-Subjects-Class-X-and-XII.xlsx');
   }));
-  content.replaceChildren(targets);
+  content.replaceChildren();
+  if(data.pb1Under15)renderPB1Under15(content,data.pb1Under15);
+  content.append(targets);
   content.append(el('h3','Teacher and class portfolios'));
   content.append(el('p','Recorded efforts, action taken and action plans · HQ report reference '+data.updated));
   if(!data.students.length){content.append(el('p','No PB-1 target portfolios are available for this view.'));return;}
