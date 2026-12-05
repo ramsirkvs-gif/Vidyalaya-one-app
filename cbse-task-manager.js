@@ -1435,11 +1435,17 @@ function drawAnalyserCards(){
  if(principal)host.append(button('Download subject-wise marks Excel',()=>openExamMarksDownload()));
  host.append(cards);
 }
-function classIXTable(panel,{headers,columns,rows,editors}){
+function classIXTable(panel,{headers,columns,rows,editors,dateSheet=false}){
  const editor=form(),scroll=el('div',undefined,'task-exam-table-scroll');
  const grid=el('table',undefined,'task-exam-table'),head=grid.createTHead().insertRow(),body=grid.createTBody();
+ if(dateSheet){
+  grid.classList.add('task-class-ix-date-sheet');
+  grid.setAttribute('role','table');
+  for(const group of [head.parentElement,body])group.setAttribute('role','rowgroup');
+  head.setAttribute('role','row');
+ }
  for(const label of [...headers,...columns.map(([,title])=>title)]){
-  const cell=el('th',label);cell.scope='col';head.append(cell);
+  const cell=el('th',label);cell.scope='col';if(dateSheet)cell.setAttribute('role','columnheader');head.append(cell);
  }
  scroll.append(grid);
  editor.append(scroll);
@@ -1451,8 +1457,10 @@ function classIXTable(panel,{headers,columns,rows,editors}){
   const inputs=new Map();
   for(const {key,label,cells,values} of rows){
    const row=body.insertRow();
+   if(dateSheet)row.setAttribute('role','row');
    cells.forEach(value=>{
     const cell=row.insertCell();
+    if(dateSheet)cell.setAttribute('role','cell');
     if(Array.isArray(value)){
      const list=el('ul');
      value.forEach(item=>list.append(el('li',item)));
@@ -1463,6 +1471,10 @@ function classIXTable(panel,{headers,columns,rows,editors}){
    for(const [name,title,type,maximum] of columns){
     const cell=row.insertCell(),value=values[name]||'';
     cell.className='task-exam-table-value';
+    if(dateSheet){
+     cell.setAttribute('role','cell');
+     if(editing||value)cell.dataset.mobileLabel=title;
+    }
     if(!editing){cell.textContent=value||(name==='area'?'Room to be assigned':'—');continue;}
     const input=el(type==='textarea'?'textarea':'input');
     if(type!=='textarea')input.type=type;
@@ -1521,8 +1533,9 @@ async function drawClassIXExam(){
   record.revision=(await send({values,expectedRevision:record.revision||0},pin)).revision;
  };
  const dateNotes=data.dateNotes||{},qpAssignments=data.qpAssignments||{};
+ dates.classList.add('task-class-ix-dates');
  classIXTable(dates,{
-  headers:['Date','Day','Subject'],columns:[['comment','Instructions from Exam Department','textarea']],
+  dateSheet:true,headers:['Date','Day','Subject'],columns:[['comment','Instructions from Exam Department','textarea']],
   rows:CLASS_IX_PAPERS.map(([date,day,subject])=>({key:subject,label:subject,cells:[date,day,subject],values:{comment:dateNotes.values?.[subject]}})),
   editors:[{editLabel:'Edit date-sheet instructions',saveLabel:'Save instructions',pinRequired:true,
    save:data.icId?commentSave(dateNotes,'comment',(values,pin)=>pinSend('class-ix-date-notes-save',values,pin)):undefined}],
