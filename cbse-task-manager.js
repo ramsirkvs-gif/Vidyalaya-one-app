@@ -1518,9 +1518,9 @@ async function drawClassIXExam(){
   item.append(el('h3',title));if(copy)item.append(el('p',copy));
   steps.append(item);return item;
  };
- const dates=addStep('Date sheet'),submission=addStep('Question paper submission'),seating=addStep('Seating and invigilation');
- const marks=addStep('Marks entry and Wisdom Analyser','Enter marks out of 80 for your assigned subject. Compare results with PT-2 in the Wisdom Analyser.');
+ const marks=addStep('Marks entry and Wisdom Analyser','Enter Pre-Annual marks out of 80 for your assigned subject. Compare PT-2 and Pre-Annual percentages in the Wisdom Analyser.');
  marks.append(button(principal?'Import roster / open analyser':'Open Wisdom Analyser',()=>{if(discard())return openPB1Analyser(false,'class-ix');}));
+ const dates=addStep('Date sheet'),submission=addStep('Question paper submission'),seating=addStep('Seating and invigilation');
  const remedial=addStep('Remedial action plan','Review critical fail, fail and borderline students by subject. The assigned teacher records action taken each week with their PIN.');
  remedial.append(button(principal?'Review remedial actions':'Open weekly remedial action',()=>{if(discard())return openPB1Analyser(false,'class-ix',undefined,true);}));
  host.scrollIntoView({block:'start'});
