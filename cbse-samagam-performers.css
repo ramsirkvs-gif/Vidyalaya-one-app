@@ -31,3 +31,18 @@ label,input { display:block; max-width:100%; margin-bottom:.6rem; }
  .performer-list li span { width:calc(100% - 5.5rem); }
  .performer-list li strong { width:5.5rem; }
 }
+
+.recognition-slides:not([hidden]) { display:flex; flex-wrap:wrap; gap:.55rem; margin-block:1rem; }
+.recognition-slides button[aria-pressed=true] { background:#205849; color:#fff; }
+.attendance-slide { padding:clamp(.85rem,3vw,1.55rem); border:1px solid #d4e3da; border-radius:.85rem; background:#fff; }
+.attendance-honorees { padding-inline-start:2rem; }
+.attendance-honorees li { padding:.65rem .25rem; border-bottom:1px solid #e3ece7; }
+.attendance-honorees li::marker { color:#416c58; }
+.attendance-honorees li div { display:inline-block; vertical-align:top; width:calc(100% - 10rem); overflow-wrap:anywhere; }
+.attendance-honorees li small { display:block; color:#45635b; }
+.attendance-days,.attendance-percent { display:inline-block; width:5rem; text-align:end; }
+.attendance-percent { color:#216044; }
+@media(max-width:480px) {
+ .attendance-honorees li div { width:100%; }
+ .attendance-days,.attendance-percent { width:auto; margin-inline-end:1rem; }
+}

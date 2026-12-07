@@ -1,10 +1,37 @@
 import {el} from './cbse-ui.js';
 import {renderPrincipalLogin} from './cbse-principal-login.js';
 import {readStaffResponse} from './cbse-service-response.js';
-import {parseSamagamPerformersWorkbook,samagamDuration} from './cbse-samagam-performers-model.js';
+import {parseSamagamPerformersWorkbook,samagamDuration,perfectAttendanceSnapshot} from './cbse-samagam-performers-model.js';
 
 const access=document.getElementById('access'),report=document.getElementById('report');
 const results=document.getElementById('results'),status=document.getElementById('status');
+const slides=document.getElementById('slides'),attendanceSlide=document.getElementById('attendance');
+function selectSlide(slide){
+ report.hidden=slide!=='time';
+ attendanceSlide.hidden=slide!=='attendance';
+ for(const button of slides.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.slide===slide));
+}
+for(const button of slides.querySelectorAll('button'))button.onclick=()=>selectSlide(button.dataset.slide);
+function drawAttendance(attendance=[]){
+ const target=document.getElementById('attendance-results');
+ target.replaceChildren();
+ if(!attendance.length){target.append(el('p','The November attendance list is awaiting Principal import.'));return;}
+ target.append(el('p','Congratulations to all '+attendance.length+' employees on full attendance! 😊','encouragement'));
+ const list=el('ol',undefined,'attendance-honorees');
+ for(const {name,designation,days} of attendance){
+  const row=el('li'),person=el('div');
+  person.append(el('strong',name),el('small',designation));
+  row.append(person,el('span',days+'/'+days+' days','attendance-days'),el('strong','100%','attendance-percent'));
+  list.append(row);
+ }
+ target.append(list);
+}
+function showSlides({snapshot,attendance}){
+ draw(snapshot);
+ drawAttendance(attendance);
+ slides.hidden=false;
+ selectSlide('time');
+}
 let excel;
 function loadExcel(){
  return excel||=Promise.all([['ExcelJS','vendor/exceljs/exceljs.min.js'],['JSZip','vendor/mcq/jszip.min.js']]
@@ -38,7 +65,6 @@ function formAction(form,action){
 }
 function draw(snapshot){
  results.replaceChildren();
- report.hidden=false;
  if(!snapshot){results.append(el('p','The Samagam report is awaiting Principal import.'));return;}
  const date=value=>new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value));
  const performers=snapshot.entries.filter(row=>!row.school),school=snapshot.entries.filter(row=>row.school);
@@ -67,9 +93,9 @@ function draw(snapshot){
 }
 async function openStaff(){
  try{
-  const {snapshot}=await request('samagam-performers-read');
+  const data=await request('samagam-performers-read');
   access.replaceChildren();
-  draw(snapshot);
+  showSlides(data);
  }catch(error){
   if(![401,403].includes(error.status))throw error;
   const form=el('form'),label=el('label','Staff viewing password'),password=el('input');
@@ -89,7 +115,7 @@ async function openPrincipal(){
  ]);
  await auth.authStateReady();
  const manage=async user=>{
-  const {snapshot}=await request('samagam-performers-read',{},user);
+  const data=await request('samagam-performers-read',{},user);
   const form=el('form'),label=el('label','Samagam portal-time workbook'),file=el('input');
   file.type='file';file.accept='.xlsx';file.required=true;
   label.append(file);form.append(label,el('button','Import workbook'));
@@ -103,10 +129,25 @@ async function openPrincipal(){
    const saved=await request('samagam-performers-import',input,user);
    file.value='';
    draw(saved.snapshot);
+   selectSlide('time');
    status.textContent='Samagam performers report saved.';
   });
-  access.replaceChildren(form);
-  draw(snapshot);
+  const attendanceForm=el('form'),attendanceLabel=el('label','November 100% attendance list (JSON)'),attendanceFile=el('input');
+  attendanceFile.type='file';attendanceFile.accept='.json';attendanceFile.required=true;
+  attendanceLabel.append(attendanceFile);
+  attendanceForm.append(attendanceLabel,el('button','Import November attendance list'));
+  formAction(attendanceForm,async()=>{
+   const source=attendanceFile.files[0];
+   if(!source||source.size>30000)throw Error('Choose the prepared November attendance JSON.');
+   const employees=perfectAttendanceSnapshot(JSON.parse(await source.text()));
+   const saved=await request('samagam-performers-import',{attendance:true,employees},user);
+   attendanceFile.value='';
+   drawAttendance(saved.attendance);
+   selectSlide('attendance');
+   status.textContent='November 100% attendance list saved.';
+  });
+  access.replaceChildren(form,attendanceForm);
+  showSlides(data);
  };
  if(auth.currentUser){await manage(auth.currentUser);return;}
  access.replaceChildren(el('h2','Principal sign-in'));

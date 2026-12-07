@@ -45,3 +45,20 @@ export function parseSamagamPerformersWorkbook(sheet){
  samagamPerformersSnapshot(input);
  return input;
 }
+
+export function perfectAttendanceSnapshot(input){
+ const {employees}=input;
+ if(!Array.isArray(employees)||!employees.length||employees.length>150)
+  throw Error('Choose the prepared November 2026 attendance file.');
+ const seen=new Set();
+ const roster=employees.map(employee=>{
+  const name=clean(employee?.name),designation=clean(employee?.designation),days=employee?.days;
+  const key=name.toUpperCase();
+  if(!name||name.length>120||!designation||designation.length>120||!Number.isInteger(days)||days<1||days>30||seen.has(key))
+   throw Error('The attendance file contains an invalid or duplicate employee.');
+  seen.add(key);
+  return {name,designation,days};
+ });
+ const order=({designation})=>/^principal$/i.test(designation)?0:/^head ?master\b|^hm$/i.test(designation)?1:2;
+ return roster.sort((a,b)=>order(a)-order(b));
+}

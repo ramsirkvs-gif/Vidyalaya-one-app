@@ -1,4 +1,4 @@
-import {samagamPerformersSnapshot} from '../cbse-samagam-performers-model.js';
+import {samagamPerformersSnapshot,perfectAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
 import {mcqTeacherSessionRows,missionWithMCQReportResults} from '../cbse-mcq-participation.js';
@@ -1372,10 +1372,18 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const view=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
     if(view?.error){const error=new AccessError(view.error,view.status);error.curtainRequired=view.curtainRequired;throw error;}
    }
-   return {snapshot:await read('cbse/chamber/samagamPerformers')||null};
+   const [snapshot,attendance]=await Promise.all([read('cbse/chamber/samagamPerformers'),read('cbse/chamber/perfectAttendanceNovember2026')]);
+   return {snapshot:snapshot||null,attendance:attendance||[]};
   }
   if(action==='samagam-performers-import'){
    await principal(token);
+   if(input.attendance===true){
+    let attendance;
+    try{attendance=perfectAttendanceSnapshot(input);}
+    catch(error){throw new AccessError(error.message,400);}
+    await db.ref('cbse/chamber/perfectAttendanceNovember2026').set(attendance);
+    return {attendance};
+   }
    let snapshot;
    try{snapshot=samagamPerformersSnapshot(input);}
    catch(error){throw new AccessError(error.message,400);}
