@@ -257,8 +257,8 @@ function showAttendance(meeting,identity){
  content.append(form);
 }
 function showEditor(meeting,identity){
- const principalEdit=!identity,initial=principalEdit?meeting:meeting.draft||meeting;
- content.replaceChildren(el('h2',principalEdit?'Edit submitted minutes':'Write meeting minutes'),el('p',stamp(meeting.scheduledAt??meeting.createdAt)));
+ const principalEdit=!identity,initial=meeting.draft||meeting;
+ content.replaceChildren(el('h2',principalEdit&&meeting.savedAt?'Edit meeting minutes':'Write meeting minutes'),el('p',stamp(meeting.scheduledAt??meeting.createdAt)));
  const form=trackedForm('Minutes');
  if(meeting.returnedAt)form.append(el('p','The Principal returned these minutes for revision. Edit and submit them again.'));
  const language=meeting.language;form.append(el('p',minuteLanguages.find(([id])=>id===language)?.[1]||'English'));
@@ -266,7 +266,7 @@ function showEditor(meeting,identity){
  const minutes=field(form,'Discussion & Minutes','textarea');minutes.className='meeting-minutes-input';minutes.maxLength=12000;minutes.value=initial.minutes||'';
  agenda.lang=minutes.lang=language;
  const pin=identity?password(form,'Personal PIN to save minutes',true):null;
- const submit=el('button',principalEdit?'Save Principal edits':'Submit minutes');submit.value=principalEdit?'minutes-edit':'minutes-submit';
+ const submit=el('button',principalEdit?'Save minutes':'Submit minutes');submit.value=principalEdit?'minutes-edit':'minutes-submit';
  const actions=el('div',undefined,'meeting-actions meeting-minute-actions');
  const draft=el('button','Save draft');draft.value='minutes-draft';
  const edit=el('button','Edit draft');edit.type='button';edit.hidden=true;
@@ -337,6 +337,7 @@ const legacyHindiSignoff=/(?:\r?\n[ \t]*)+बैठक संयोजक[ \t]*\
 async function showReport(id,principal=false){
  const {report}=await (principal?principalRequest({meetingOperation:'read',task:'report',meetingId:id}):staffRead(id));
  content.replaceChildren(el('h2','Staff meeting report'),el('p',stamp(report.scheduledAt??report.createdAt)));
+ if(!report.versions.length&&report.agenda)content.append(el('h3','Agenda'),el('p',report.agenda,'meeting-minutes-text'));
  for(const [language] of minuteLanguages){
   const version=report.versions.find(entry=>entry.language===language);
   if(!version)continue;
@@ -545,18 +546,19 @@ async function drawPrincipal(){
   writerSection.append(writerForm);
 
   for(const [language,label]of minuteLanguages){
-   if(!entry.submittedLanguages.includes(language))continue;
-   reportActions.append(button('Edit '+label+' minutes',async()=>{
+   const submitted=entry.submittedLanguages.includes(language);
+   reportActions.append(button((submitted?'Edit ':'Add ')+label+' minutes',async()=>{
     if(!canLeave())return;
     const {meeting}=await principalRequest({meetingOperation:'read',task:'minutes',meetingId:entry.id,language});showEditor(meeting);
    }));
-   if(assignedLanguages.has(language))reportActions.append(button('Return '+label+' minutes to writer',async()=>{
+   if(submitted&&assignedLanguages.has(language))reportActions.append(button('Return '+label+' minutes to writer',async()=>{
     if(!canLeave()||!confirm('Return the '+label+' minutes to the assigned writer for revision?'))return;
     saved(await principalRequest({meetingOperation:'minutes-return',meetingId:entry.id,language,expectedRevision:entry.minuteRevisions[language]}));
     await drawPrincipal();message(label+' minutes returned to the writer.');
    }));
   }
-  if(entry.submittedLanguages.length)reportActions.prepend(button('Preview report / print',()=>{if(canLeave())return showReport(entry.id,true);}),button(entry.published?'Update published report':'Publish to staff view',async()=>{
+  reportActions.prepend(button('Preview report / print',()=>{if(canLeave())return showReport(entry.id,true);}));
+  if(entry.submittedLanguages.length)reportActions.append(button(entry.published?'Update published report':'Publish to staff view',async()=>{
    if(!canLeave())return;
    saved(await principalRequest({meetingOperation:'publish',meetingId:entry.id,expectedRevision:entry.revision}));
    await drawPrincipal();message('Report published to staff view.');

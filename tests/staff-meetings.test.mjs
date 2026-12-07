@@ -215,3 +215,20 @@ test('Principal can correct a meeting time in IST and delete the meeting and sig
  assert.equal(f.data.cbse.staffMeetings[meetingId],undefined);
  assert.equal(f.data.cbse.staffMeetingSignedMinutes[meetingId],undefined);
 });
+
+test('Principal can prepare both minutes and print the attached roster before the meeting',async()=>{
+ const f=taskFixture(),meetingId='c'.repeat(32);
+ const principal=(meetingOperation,extra={})=>f.service('staff-meetings-principal',{meetingId,meetingOperation,...extra},'principal');
+ const created=await principal('create',{meetingDate:'2099-12-09',meetingTime:'14:15',meetingAgenda:'Meeting agenda'});
+ await principal('staff-list-attach',{expectedRevision:created.revision});
+ for(const [language,minutes] of [['hi','बैठक का कार्यवृत्त'],['en','Meeting minutes']]){
+  const {meeting}=await principal('read',{task:'minutes',language});
+  assert.equal(meeting.revision,0);
+  await principal('minutes-edit',{expectedRevision:0,language,agenda:meeting.meetingAgenda,minutes});
+ }
+ const {report}=await principal('read',{task:'report'});
+ assert.deepEqual(report.versions.map(v=>[v.language,v.writerName]),[['hi','Principal'],['en','Principal']]);
+ assert.ok(report.attachedStaffList.length);
+ assert.deepEqual(report.present,[]);
+ assert.equal(f.data.cbse.staffMeetings[meetingId].publishedReport,false);
+});

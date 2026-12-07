@@ -92,7 +92,7 @@ export function meetingReport(meeting,staff){
   const {agenda,minutes,savedByName,savedAt}=meetingMinute(meeting,language);
   return savedAt?[{language,agenda,minutes,writerName:savedByName}]:[];
  });
- return {createdAt:meeting.createdAt,scheduledAt:meeting.scheduledAt||meeting.createdAt,versions,writers:meetingWriters(meeting).map(({name,language})=>({name,language})),attendanceTakenBy:meeting.attendanceTakenBy||'',...(attachedStaffList.length?{attachedStaffList}:{}),attendanceWing:meeting.attendanceWing||'both',present:people('present'),absent:people('absent'),unmarked:people(undefined)};
+ return {createdAt:meeting.createdAt,scheduledAt:meeting.scheduledAt||meeting.createdAt,...(!versions.length&&meeting.meetingAgenda?{agenda:meeting.meetingAgenda}:{}),versions,writers:meetingWriters(meeting).map(({name,language})=>({name,language})),attendanceTakenBy:meeting.attendanceTakenBy||'',...(attachedStaffList.length?{attachedStaffList}:{}),attendanceWing:meeting.attendanceWing||'both',present:people('present'),absent:people('absent'),unmarked:people(undefined)};
 }
 export function publishedMeetingReport(meeting,staff){
  const report=meeting.publishedReport===undefined&&meeting.savedAt?meetingReport(meeting,staff):meeting.publishedReport||null;
@@ -101,7 +101,7 @@ export function publishedMeetingReport(meeting,staff){
 export function canOpenMeeting(staff,meeting,actor,task,language){
  if(task==='attendance')return actor.principal||matches(staff,meeting.attendanceTakers||[],actor.staffId);
  if(task!=='minutes'||!minuteLanguages.some(([id])=>id===language))return false;
- return actor.principal?!!meetingMinute(meeting,language).savedAt:matches(staff,meetingWriters(meeting).filter(writer=>writer.language===language),actor.staffId);
+ return actor.principal||matches(staff,meetingWriters(meeting).filter(writer=>writer.language===language),actor.staffId);
 }
 
 const meetingKey=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
@@ -215,7 +215,7 @@ export function applyStaffMeeting(store,input,actor,staff,now,{allowEmpty=false}
   if(!canOpenMeeting(staff,meeting,actor,'minutes',input.language))throw Error('Only the assigned minute writer can enter minutes for this language.');
   if(actor.principal?operation!=='minutes-edit':operation==='minutes-edit'||!!minute.savedAt)throw Error('Submitted minutes can be edited only by the Principal.');
   const text=minuteText(input,operation!=='minutes-draft'),version=operation==='minutes-draft'?{draft:text,revision:revision+1,...(minute.returnedAt?{returnedAt:minute.returnedAt}:{})}:{
-   ...text,savedAt:minute.savedAt||now,savedByName:actor.principal?minute.savedByName:rollDisplayName(staff[actor.staffId].name),revision:revision+1
+   ...text,savedAt:minute.savedAt||now,savedByName:actor.principal?(minute.savedByName||'Principal'):rollDisplayName(staff[actor.staffId].name),revision:revision+1
   };
   changes={versions:{...meeting.versions,[input.language]:version}};
  }else if(operation==='staff-list-attach'||operation==='staff-list-remove'){
