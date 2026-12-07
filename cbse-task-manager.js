@@ -1328,7 +1328,7 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
   }:undefined});
   return;
  }
- if(!asPrincipal&&!entryOnly&&!remedial){
+ if(!asPrincipal&&!entryOnly&&!remedial&&!classIX){
   const read=named=>request({action:'task-read',operation:named?'pb1-named':'pb1-public',exam:examId});
   let data,publicView=classIX;
   try{data=await read(!classIX);}catch(error){
@@ -1388,7 +1388,7 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
    await downloadTaskWorkbook(buildXISamagamWorkbook(ExcelJS,latest,rollTimestamp(fetchedAt)),
     'Class-XI-Half-Yearly-Result-Analysis-'+date+'-IST.xlsx');
   }:undefined;
-  renderPB1Analyser(host,data,{button,run,exam,setup,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadXISamagam,downloadMarks:asPrincipal&&!classIX?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?(examId==='half-yearly'?'Back to Half-Yearly task':'Back to PB-1 report'):classIX?'Back to Task 3':undefined,
+  renderPB1Analyser(host,data,{button,run,exam,setup,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadXISamagam,downloadMarks:asPrincipal&&!classIX?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,paired:classIX,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?(examId==='half-yearly'?'Back to Half-Yearly task':'Back to PB-1 report'):classIX?'Back to Task 3':undefined,
    back:()=>{if(discard())return returnTo?returnTo():classIX?drawClassIXExam():asPrincipal?drawPrincipal():openExam();},
    unfreeze:asPrincipal?async({classId,sectionId,subjectId},expectedRevision)=>{
     const result=await send('pb1-unfreeze',{classId,sectionId,subjectId,expectedRevision});
@@ -1406,12 +1406,12 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
  if(asPrincipal){await open();return;}
  const {teachers,paperCount}=await request({action:'task-read',operation:'pb1-directory',exam:examId});
  const login=form(),card=el('section',undefined,'task-card pb1-marks-login');
- card.append(el('h2','Update '+exam.short+' marks'));
+ card.append(el('h2',classIX?(entryOnly?'Enter Pre-Annual Marks':'Class IX Wisdom Analyser'):'Update '+exam.short+' marks'));
  if(teachers.length){
-  const person=field(login,'Evaluator or cross-checker','pb1-teacher','select'),pin=field(login,'Personal PIN','pb1-pin','password');
+  const person=field(login,classIX?'Select your name':'Evaluator or cross-checker','pb1-teacher','select'),pin=field(login,'Personal PIN','pb1-pin','password');
   options(person,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])],'');
   person.required=pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
-  login.append(el('button','Open marks entry'));
+  login.append(el('button',classIX&&!entryOnly?'Open Wisdom Analyser':'Open marks entry'));
   login.onsubmit=event=>{event.preventDefault();const secret=pin.value;pin.value='';run(()=>open(person.value,secret));};
   card.append(login);
  }else if(paperCount===0){
@@ -1519,7 +1519,12 @@ async function drawClassIXExam(){
   steps.append(item);return item;
  };
  const marks=addStep('Marks entry and Wisdom Analyser','Enter Pre-Annual marks out of 80 for your assigned subject. Compare PT-2 and Pre-Annual percentages in the Wisdom Analyser.');
- marks.append(button(principal?'Import roster / open analyser':'Open Wisdom Analyser',()=>{if(discard())return openPB1Analyser(false,'class-ix');}));
+ const markActions=el('div',undefined,'task-actions');
+ markActions.append(
+  button('Enter Pre-Annual Marks',()=>{if(discard())return openPB1Analyser(true,'class-ix');}),
+  button('Wisdom Analyser',()=>{if(discard())return openPB1Analyser(false,'class-ix');})
+ );
+ marks.append(markActions);
  const dates=addStep('Date sheet'),submission=addStep('Question paper submission'),seating=addStep('Seating and invigilation');
  const remedial=addStep('Remedial action plan','Review critical fail, fail and borderline students by subject. The assigned teacher records action taken each week with their PIN.');
  remedial.append(button(principal?'Review remedial actions':'Open weekly remedial action',()=>{if(discard())return openPB1Analyser(false,'class-ix',undefined,true);}));

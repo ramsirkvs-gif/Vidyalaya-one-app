@@ -290,7 +290,7 @@ function renderMarksGraph(parent,grouped,exam){
  if(graph.childElementCount)parent.append(graph);else parent.append(el('p','No records match these filters.'));
 }
 
-export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,back,teacher,publicView,entryOnly,openEntry,openNames,refresh,exam=PB1_ANALYSER,setup,requestedPaper,backLabel,openPrincipalReview,hqVerification,downloadHQVerification,downloadMarks,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadXISamagam}){
+export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,back,teacher,publicView,entryOnly,openEntry,openNames,refresh,exam=PB1_ANALYSER,setup,requestedPaper,backLabel,openPrincipalReview,hqVerification,downloadHQVerification,downloadMarks,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadXISamagam,paired=false}){
  const card=el('section',undefined,'task-card pb1-analyser'),toolbar=el('div',undefined,'task-actions'),content=el('div');
  const filters=el('div',undefined,'pb1-filters'),report=el('div');
  let entering=entryOnly,entryAction,classMode=false;
@@ -299,8 +299,13 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
  const description=el('p',teacher?'Your assigned '+exam.current+' papers':publicView?exam.classes+' · Public student labels are coded':exam.classes+' · '+exam.current);
  card.append(el('h2',entryOnly?(approve?'Review and freeze ':'Update ')+exam.short+' marks':exam.title),description);
  if(exam.classId==='XI'&&save)card.append(el('p','The Principal freezes Half-Yearly marks manually after review.'));
- if(setup)card.append(setup(()=>data.revision));
+ if(setup&&!paired)card.append(setup(()=>data.revision));
+ const modes=el('div',undefined,'task-actions');
+ const enterButton=button('Enter Pre-Annual Marks',()=>switchMode(true));
+ const analyseButton=button('Wisdom Analyser',()=>switchMode(false));
+ if(paired){modes.append(enterButton,analyseButton);card.append(modes);}
  card.append(content);
+ if(setup&&paired)card.append(setup(()=>data.revision));
  host.replaceChildren(button(backLabel||(entryOnly?'Back to Wisdom Analyser':'Back to task list'),back),card);
  const classSelect=exam.classId?null:control(filters,'Standard'),subjectSelect=control(filters,'Subject'),teacherSelect=control(filters,'Teacher'),sectionSelect=control(filters,'Class / section');
  const filterClass=()=>exam.classId||classSelect.value;
@@ -372,7 +377,7 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
   stream.onchange();
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
  }));
- if(!entryOnly)toolbar.append(button('Class Teacher Analysis',async()=>{
+ if(!entryOnly&&!paired)toolbar.append(button('Class Teacher Analysis',async()=>{
   if(content.querySelector('[data-portal-dirty=true]')&&!confirm('Discard unsaved marks?'))return;
   if(refresh)data=await refresh(!publicView);
   if(entering){entering=false;drawMode();}
@@ -384,7 +389,7 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
   return openPrincipalReview(papers.length===1?papers[0]:undefined);
  }));
  if(openEntry)toolbar.append(button('Update '+exam.short+' marks',()=>openEntry()));
- else if(save&&!entryOnly){
+ else if(save&&!entryOnly&&!paired){
   entryAction=button('Update '+exam.short+' marks',()=>{entering=true;drawMode();});
   toolbar.append(entryAction);
  }
@@ -790,6 +795,7 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
   function drawMarks(announceSaved=false){
    previousPaper=paper.value;
    const index=Number(paper.value),scope=data.scopes[index],rows=data.rows.filter(row=>row.scope===index).sort(compareRoll);
+   if(paired)requestedPaper=scope;
    const monthlyMM=maximumLabel(rows.map(row=>row.before?.maximum)),pb1MM=maximumLabel([scope.maximum]);
    const maxima=el('div',undefined,'pb1-stats');
    for(const [label,value] of [[exam.previous,monthlyMM],[exam.current,pb1MM]]){
@@ -909,11 +915,31 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
    };
   }
  }
+ function switchMode(next){
+  if(entering===next)return;
+  if(content.querySelector('[data-portal-dirty=true]')&&!confirm('Discard unsaved marks?'))return;
+  if(next){
+   const matching=data.scopes.filter(scopeMatches);
+   if(matching.length===1)requestedPaper=matching[0];
+  }else if(requestedPaper){
+   subjectSelect.value=subjectGroup(requestedPaper);
+   teacherSelect.value='';
+   restrict();
+   sectionSelect.value=requestedPaper.section;
+  }
+  entering=next;
+  drawMode();
+ }
  function drawMode(){
+  if(paired){
+   enterButton.setAttribute('aria-pressed',String(entering));
+   analyseButton.setAttribute('aria-pressed',String(!entering));
+   card.querySelector('h2').textContent=entering?'Enter Pre-Annual Marks':exam.title;
+  }
   content.replaceChildren();
   if(entryAction)entryAction.hidden=entering;
   if(entering){
-   if(!entryOnly)content.append(toolbar);
+   if(!entryOnly&&!paired)content.append(toolbar);
    if(data.scopes.length)drawEntry();
    else content.append(el('p','No '+exam.current+' papers are available for this view.'));
    return;
