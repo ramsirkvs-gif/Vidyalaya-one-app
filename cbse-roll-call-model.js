@@ -1,3 +1,4 @@
+import {SAMAGAM_ROLE_REVISION} from './cbse-samagam-teacher-roles.js';
 import {secondarySections} from './cbse-roll-objection-targets.js';
 import {currentAfternoonQuestion} from './cbse-afternoon-checklist.js';
 import {isAvinashGuestProfile} from './cbse-faculty-guest.js';
@@ -81,7 +82,7 @@ export function applyRollCall(current,input,actor,staff,now=Date.now(),id='',rep
   const revision=next.objectionAssignments[section]?.revision||0;
   if(expectedRevision!==revision)throw Error('These assignments changed. Refresh before editing.');
   const clean=subjects.map(row=>({staffId:row.staffId,subject:row.subject.trim()}));
-  next.objectionAssignments[section]={ct,coCT,subjects:[...new Map(clean.map(row=>[JSON.stringify([row.staffId,row.subject.toLowerCase()]),row])).values()],revision:revision+1,updatedAt:now};
+  next.objectionAssignments[section]={ct,coCT,samagamRoleRevision:SAMAGAM_ROLE_REVISION,subjects:[...new Map(clean.map(row=>[JSON.stringify([row.staffId,row.subject.toLowerCase()]),row])).values()],revision:revision+1,updatedAt:now};
  }else if(op==='object'||op==='principal-hold'){
   const principalHold=op==='principal-hold';if(principalHold&&actor.id!=='principal')throw Error('Only the Principal can place a departure hold.');if(principalHold&&!['all','selected'].includes(input.targetMode))throw Error('Choose all staff or selected employees.');
   if(principalHold&&!['','primary','secondary'].includes(input.wing||''))throw Error('Choose a valid wing.');

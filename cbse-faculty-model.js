@@ -1,3 +1,4 @@
+import {linkSamagamRoles,SAMAGAM_ROLE_REVISION} from './cbse-samagam-teacher-roles.js';
 import {clone,entries,uniqueKey} from './cbse-model.js';
 export function emptyFaculty(){return {schemaVersion:1,revision:0,classes:{X:{classId:'X',teachers:{},roles:{}},XII:{classId:'XII',teachers:{},roles:{}}}};}
 const assert=(ok,message)=>{if(!ok)throw Error(message);};
@@ -122,8 +123,16 @@ export function resolvedFaculty(value,studentClasses){
  const result=clone(value);
  for(const cl of ['X','XII']){
   const area=result.classes?.[cl];if(!area)continue;area.roles||={};
+  const samagam=new Map(linkSamagamRoles(area.teachers).filter(row=>row.classId===cl).map(row=>[row.section,row]));
   for(const[sid,s]of entries(studentClasses?.[cl]?.sections)){
    if(!area.roles[sid]){const legacy=entries(area.roles).find(([key])=>key.toUpperCase()===s.name.toUpperCase());if(legacy)area.roles[sid]=legacy[1];}
+   const official=samagam.get(s.name.toUpperCase());
+   if(official&&(official.ct.length||official.coCT.length)&&area.roles[sid]?.samagamRoleRevision!==SAMAGAM_ROLE_REVISION){
+    const old=area.roles[sid]||{};
+    const choose=(ids,previous)=>ids.includes(previous)?previous:ids.length===1?ids[0]:'';
+    area.roles[sid]={...old,classTeacher:choose(official.ct,old.classTeacher),coClassTeacher:choose(official.coCT,old.coClassTeacher)};
+    continue;
+   }
    const pair=SCREENSHOT_ROLES[cl]?.[s.name.toUpperCase()];if(!pair)continue;
    const ids=pair.map(n=>`pdf_${ORIGINAL_FACULTY_SHA.slice(0,16)}_${n}`),old=area.roles[sid]||{};
    if(ids.every(id=>area.teachers?.[id]&&area.teachers[id].status!=='inactive')){

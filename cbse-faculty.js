@@ -1,6 +1,7 @@
+import {SAMAGAM_ROLE_REVISION} from './cbse-samagam-teacher-roles.js';
 import {readStaffResponse} from './cbse-service-response.js';
 import {clone,entries,uniqueKey,emptyDraft} from './cbse-model.js';
-import {emptyFaculty,validateFaculty,clearTeacherRoles,removeFaculty,mergeFacultyRoster,applyCapturedTeacherRoles} from './cbse-faculty-model.js';
+import {emptyFaculty,validateFaculty,clearTeacherRoles,removeFaculty,mergeFacultyRoster,applyCapturedTeacherRoles,resolvedFaculty} from './cbse-faculty-model.js';
 import {el,cell,options,stats} from './cbse-ui.js';
 import {exportFacultyCSV,importFacultyCSV} from './cbse-faculty-csv.js';
 import {resetFacultySetup,showFacultySetup} from './cbse-faculty-setup.js';
@@ -35,12 +36,13 @@ function render(){
   const row=el('tr');cell(row,t.name);cell(row,t.designation);cell(row,t.subjects||'—');cell(row,t.teachingSections||'—');cell(row,t.status.toUpperCase());const buttons=cell(row,'');buttons.append(action('Edit',()=>editTeacher(id)),action('Remove',()=>deleteTeacher(id),true));body.append(row);
  }
  $('faculty-empty').hidden=body.childElementCount>0;
+ const effective=resolvedFaculty(data,studentClasses).classes[currentClass];
  const rolesBody=$('faculty-roles');rolesBody.replaceChildren();
  for(const[sid,section]of entries(classSections(currentClass)).sort((a,b)=>a[1].name.localeCompare(b[1].name,undefined,{numeric:true}))){
-  const row=el('tr'),saved=area().roles?.[sid]||{classTeacher:'',coClassTeacher:''};cell(row,`Class ${currentClass} · ${section.name}`);
+  const row=el('tr'),saved=effective.roles?.[sid]||{classTeacher:'',coClassTeacher:''};cell(row,`Class ${currentClass} · ${section.name}`);
   for(const[field,label]of [['classTeacher','Class teacher'],['coClassTeacher','Co-class teacher']]){
    const select=el('select');select.setAttribute('aria-label',`${label} for Class ${currentClass} Section ${section.name}`);options(select,availableOptions(currentClass),saved[field]||'');
-   select.onchange=async()=>{if(busy)return;const next=clone(data),expected=data.revision;next.classes[currentClass].roles||={};next.classes[currentClass].roles[sid]||={classTeacher:'',coClassTeacher:''};next.classes[currentClass].roles[sid][field]=select.value;try{await save(next,expected);}catch(e){render();message(errorText(e),'error');}};
+   select.onchange=async()=>{if(busy)return;const next=clone(data),expected=data.revision;next.classes[currentClass].roles||={};next.classes[currentClass].roles[sid]={...saved,[field]:select.value,samagamRoleRevision:SAMAGAM_ROLE_REVISION};try{await save(next,expected);}catch(e){render();message(errorText(e),'error');}};
    cell(row,'').append(select);
   }
   const other=cell(row,'');for(const[,role]of entries(saved.other))other.append(el('p',`${role.label}: ${area().teachers?.[role.teacherId]?.name||'Unassigned'}`,'muted'));
