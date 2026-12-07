@@ -33,18 +33,17 @@ label,input { display:block; max-width:100%; margin-bottom:.6rem; }
 }
 
 .recognition-slides:not([hidden]) { display:flex; flex-wrap:wrap; gap:.55rem; margin-block:1rem; }
-.recognition-slides [data-slide=time] { --tile-light:#eaf2ff; --tile-border:#abc2e5; --tile-ink:#234d82; }
-.recognition-slides [data-slide=attendance] { --tile-light:#e7f5ec; --tile-border:#a6cfb5; --tile-ink:#205d3c; }
-.recognition-slides [data-slide=red-zone] { --tile-light:#fff0ee; --tile-border:#e6b8b4; --tile-ink:#8d332f; }
+.recognition-slides [data-slide=time] { --tile-color:#295b9b; }
+.recognition-slides [data-slide=attendance] { --tile-color:#246640; }
+.recognition-slides [data-slide=red-zone] { --tile-color:#933a35; }
 .recognition-slides button {
-  background:var(--tile-light);
-  border-color:var(--tile-border);
-  color:var(--tile-ink);
+  background:var(--tile-color);
+  border-color:var(--tile-color);
+  color:#fff;
+  font-weight:650;
 }
 .recognition-slides button[aria-pressed=true] {
-  background:var(--tile-ink);
-  border-color:var(--tile-ink);
-  color:#fff;
+  box-shadow:inset 0 0 0 2px #fff, 0 0 0 1px var(--tile-color);
 }
 .attendance-slide { padding:clamp(.85rem,3vw,1.55rem); border:1px solid #d4e3da; border-radius:.85rem; background:#fff; }
 .attendance-honorees { padding-inline-start:2rem; }
