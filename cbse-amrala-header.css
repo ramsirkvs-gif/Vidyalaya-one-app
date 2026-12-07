@@ -14,15 +14,6 @@ amrala-project-header {
   display: block;
   width: min(100%, 360px);
   height: auto;
-  margin: 0 auto 6px;
+  margin: 0 auto;
   border-radius: 6px;
-}
-
-.amrala-message strong {
-  font-size: clamp(.875rem, 2.2vw, 1.2rem);
-}
-
-.amrala-message p {
-  margin: 3px 0 0;
-  font-size: clamp(.75rem, 1.8vw, .95rem);
 }
