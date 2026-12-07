@@ -135,6 +135,11 @@ function minuteText({agenda,minutes,language},required){
  if(typeof minutes!=='string'||minutes.length>12000||required&&!minutes.trim())throw Error('Enter the meeting minutes in up to 12,000 characters.');
  return {agenda:agenda.trim(),minutes:minutes.trim(),language};
 }
+function meetingSchedule({meetingDate,meetingTime}){
+ const validDate=typeof meetingDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(meetingDate)&&Number.isFinite(Date.parse(meetingDate))&&new Date(meetingDate).toISOString().slice(0,10)===meetingDate;
+ if(!validDate||typeof meetingTime!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(meetingTime))throw Error('Enter a valid meeting date and time in IST.');
+ return Date.parse(meetingDate+'T'+meetingTime+':00+05:30');
+}
 export function applyStaffMeeting(store,input,actor,staff,now,{allowEmpty=false}={}){
  const meetings={...store},id=input.meetingId,operation=input.meetingOperation;
  if(!meetingKey(id))throw Error('Choose a valid staff meeting.');
@@ -142,11 +147,9 @@ export function applyStaffMeeting(store,input,actor,staff,now,{allowEmpty=false}
  if(operation==='create'){
   if(!actor.principal)throw Error('Only the Principal can create a meeting.');
   if(meeting)return meetings;
-  const {meetingDate,meetingTime,meetingAgenda}=input;
-  const validDate=typeof meetingDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(meetingDate)&&Number.isFinite(Date.parse(meetingDate))&&new Date(meetingDate).toISOString().slice(0,10)===meetingDate;
-  if(!validDate||typeof meetingTime!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(meetingTime))throw Error('Enter a valid meeting date and time in IST.');
+  const scheduledAt=meetingSchedule(input);
+  const {meetingAgenda}=input;
   if(typeof meetingAgenda!=='string'||!meetingAgenda.trim()||meetingAgenda.length>500)throw Error('Enter a meeting agenda in up to 500 characters.');
-  const scheduledAt=Date.parse(meetingDate+'T'+meetingTime+':00+05:30');
   const roster=meetingRoster(staff);
   const explicitWriters=input.writerIds??(input.writerId?[input.writerId]:null);
   const writers=explicitWriters?knownWriters(explicitWriters,roster):meetingWriterDefaults(meetings,roster);
@@ -159,7 +162,15 @@ export function applyStaffMeeting(store,input,actor,staff,now,{allowEmpty=false}
  const revision=isMinutes?minute.revision||0:isAttendance?meeting.attendanceRevision||0:meeting.revision;
  if(input.expectedRevision!==revision)throw Error('This meeting changed. Reopen it to check the latest version before saving.');
  let changes;
- if(operation==='setup-save'){
+ if(operation==='reschedule'){
+  if(!actor.principal)throw Error('Only the Principal can edit the meeting date or time.');
+  const scheduledAt=meetingSchedule(input),published=publishedMeetingReport(meeting,staff);
+  changes={scheduledAt,...(published?{publishedReport:{...published,scheduledAt}}:{})};
+ }else if(operation==='delete'){
+  if(!actor.principal)throw Error('Only the Principal can delete a meeting.');
+  delete meetings[id];
+  return meetings;
+ }else if(operation==='setup-save'){
   if(!actor.principal)throw Error('Only the Principal can save meeting setup.');
   const attendance=applyStaffMeeting(meetings,{...input,meetingOperation:'attendance-assign'},actor,staff,now,{allowEmpty:true});
   return applyStaffMeeting(attendance,{...input,meetingOperation:'assign',expectedRevision:attendance[id].revision},actor,staff,now,{allowEmpty:true});

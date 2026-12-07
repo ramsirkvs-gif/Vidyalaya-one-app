@@ -194,3 +194,24 @@ test('the Principal can attach both wings independently of selected attendance',
  ]);
  assert.equal(report.absent.length,1);
 });
+
+test('Principal can correct a meeting time in IST and delete the meeting and signed attachment reference',async()=>{
+ const f=taskFixture(),meetingId='b'.repeat(32);
+ const wrong=Date.parse('2026-12-07T02:15:00+05:30');
+ f.data.cbse.staffMeetings={[meetingId]:{id:meetingId,createdAt:wrong,scheduledAt:wrong,revision:1,
+  attendance:{principal:'present'},publishedReport:{scheduledAt:wrong,versions:[{language:'en',minutes:'Saved minutes'}]}}};
+ f.data.cbse.staffMeetingSignedMinutes={[meetingId]:{driveUrl:'https://drive.google.com/file/d/syntheticLink/view'}};
+ const principal=(meetingOperation,extra={})=>f.service('staff-meetings-principal',{meetingId,meetingOperation,...extra},'principal');
+ const input={expectedRevision:1,meetingDate:'2026-12-07',meetingTime:'14:15'};
+ await assert.rejects(principal('reschedule',{...input,meetingTime:'25:15'}),/valid meeting date and time/);
+ const {revision}=await principal('reschedule',input);
+ const saved=f.data.cbse.staffMeetings[meetingId];
+ assert.equal(saved.scheduledAt,Date.parse('2026-12-07T14:15:00+05:30'));
+ assert.equal(saved.publishedReport.scheduledAt,saved.scheduledAt);
+ assert.equal(saved.publishedReport.versions[0].minutes,'Saved minutes');
+ assert.deepEqual(saved.attendance,{principal:'present'});
+ await assert.rejects(principal('delete',{expectedRevision:1}),/changed/);
+ assert.deepEqual(await principal('delete',{expectedRevision:revision}),{ok:true});
+ assert.equal(f.data.cbse.staffMeetings[meetingId],undefined);
+ assert.equal(f.data.cbse.staffMeetingSignedMinutes[meetingId],undefined);
+});

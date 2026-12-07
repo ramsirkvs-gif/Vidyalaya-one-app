@@ -1588,11 +1588,18 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
       staffMeetingSignedMinutes:{...current.staffMeetingSignedMinutes,[id]:{...signedFile,uploadedAt:stamp,uploadedBy:admin?'principal':staffId}}
      };
     }
-    try{return {...current,staffMeetings:applyStaffMeeting(current.staffMeetings,input,actor,staff,stamp)};}
-    catch(error){reason=error.message;return;}
+    try{
+     const staffMeetings=applyStaffMeeting(current.staffMeetings,input,actor,staff,stamp);
+     if(operation!=='delete')return {...current,staffMeetings};
+     const staffMeetingSignedMinutes={...current.staffMeetingSignedMinutes};
+     delete staffMeetingSignedMinutes[input.meetingId];
+     return {...current,staffMeetings,staffMeetingSignedMinutes};
+    }catch(error){reason=error.message;return;}
    },{restTransaction});
-   if(!result.committed||!result.snapshot.val()?.staffMeetings)throw new AccessError(reason||'The meeting save was not confirmed. Refresh before retrying.',409);
-   const meeting=result.snapshot.val().staffMeetings[input.meetingId];
+   if(!result.committed)throw new AccessError(reason||'The meeting save was not confirmed. Refresh before retrying.',409);
+   if(operation==='delete')return {ok:true};
+   const meeting=result.snapshot.val()?.staffMeetings?.[input.meetingId];
+   if(!meeting)throw new AccessError('The meeting save was not confirmed. Refresh before retrying.',409);
    if(signedUpload)return {ok:true,signedMinutesRevision:meeting.signedMinutesRevision};
    return {ok:true,revision:operation.startsWith('minutes-')?meetingMinute(meeting,input.language).revision:operation==='attendance-save'?meeting.attendanceRevision:meeting.revision};
   }

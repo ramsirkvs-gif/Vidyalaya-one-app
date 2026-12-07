@@ -448,6 +448,33 @@ async function drawPrincipal(){
  }
  function principalMeetingCard(entry){
   const card=meetingCard(entry,true,'h4');
+  const schedule=editorSection('Edit date / time'),scheduleForm=trackedForm('Edit meeting date and time');
+  const date=field(scheduleForm,'Meeting date'),time=field(scheduleForm,'Meeting time (IST)');
+  const local=new Date(scheduled(entry)+330*60_000).toISOString();
+  date.type='date';date.value=local.slice(0,10);date.required=true;
+  time.type='time';time.value=local.slice(11,16);time.required=true;
+  const saveSchedule=el('button','Save date / time');
+  scheduleForm.append(saveSchedule);
+  schedule.append(scheduleForm);
+  scheduleForm.onsubmit=event=>{
+   event.preventDefault();
+   if(!canLeave(scheduleForm))return;
+   run(async()=>{
+    saved(await principalRequest({meetingOperation:'reschedule',meetingId:entry.id,expectedRevision:entry.revision,
+     meetingDate:date.value,meetingTime:time.value}));
+    scheduleForm.dataset.portalDirty='false';
+    await drawPrincipal();message('Meeting date and time updated.');
+   },event.submitter);
+  };
+  const deleteMeeting=button('Delete meeting',async()=>{
+   if(!canLeave()||!confirm('Permanently delete this meeting and its saved minutes, attendance and attachments?'))return;
+   saved(await principalRequest({meetingOperation:'delete',meetingId:entry.id,expectedRevision:entry.revision}));
+   await drawPrincipal();message('Meeting deleted.');
+  });
+  const scheduleActions=el('div',undefined,'meeting-actions');
+  scheduleActions.append(deleteMeeting);
+  card.children[1].after(schedule,scheduleActions);
+
   const reportActions=el('div',undefined,'meeting-actions meeting-report-actions');
   const setup=editorSection('Meeting setup');
   const assignedLanguages=new Set(meetingWriters(entry).map(writer=>writer.language));
