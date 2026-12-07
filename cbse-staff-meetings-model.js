@@ -74,17 +74,29 @@ export function meetingMinute(meeting,language){
  if(meeting.savedAt)return {agenda:meeting.agenda,minutes:meeting.minutes,savedAt:meeting.savedAt,savedByName:meeting.savedByName||meetingWriters(meeting)[0]?.name||'Principal'};
  return meeting.draft?{draft:meeting.draft}:{};
 }
+const attachmentNames={
+ AVINASH:'Mr. Avinash',AVINASHBIBEK:'Mr. Avinash',AVINASHSINGH:'Mr. Avinash',
+ BAMANGMEHA:'Ms. Bamang Meha',TAILYANGYASUNG:'Ms. Tailyang Yasung'
+};
+function formatMeetingAttachment(roster=[]){
+ return (Array.isArray(roster)?roster:[]).filter(person=>rollNameKey(person.name)!=='IPIRIBA').map(person=>{
+  const name=attachmentNames[rollNameKey(person.name)];
+  return name?{...person,name}:person;
+ });
+}
 export function meetingReport(meeting,staff){
  const roster=meetingAttendanceRoster(meeting,staff),attendance=meeting.attendance||{};
+ const attachedStaffList=formatMeetingAttachment(meeting.attachedStaffList);
  const people=status=>roster.filter(person=>attendance[person.id]===status).map(({name,designation})=>({name,designation}));
  const versions=minuteLanguages.flatMap(([language])=>{
   const {agenda,minutes,savedByName,savedAt}=meetingMinute(meeting,language);
   return savedAt?[{language,agenda,minutes,writerName:savedByName}]:[];
  });
- return {createdAt:meeting.createdAt,scheduledAt:meeting.scheduledAt||meeting.createdAt,versions,writers:meetingWriters(meeting).map(({name,language})=>({name,language})),attendanceTakenBy:meeting.attendanceTakenBy||'',...(meeting.attachedStaffList?.length?{attachedStaffList:meeting.attachedStaffList}:{}),attendanceWing:meeting.attendanceWing||'both',present:people('present'),absent:people('absent'),unmarked:people(undefined)};
+ return {createdAt:meeting.createdAt,scheduledAt:meeting.scheduledAt||meeting.createdAt,versions,writers:meetingWriters(meeting).map(({name,language})=>({name,language})),attendanceTakenBy:meeting.attendanceTakenBy||'',...(attachedStaffList.length?{attachedStaffList}:{}),attendanceWing:meeting.attendanceWing||'both',present:people('present'),absent:people('absent'),unmarked:people(undefined)};
 }
 export function publishedMeetingReport(meeting,staff){
- return meeting.publishedReport===undefined&&meeting.savedAt?meetingReport(meeting,staff):meeting.publishedReport||null;
+ const report=meeting.publishedReport===undefined&&meeting.savedAt?meetingReport(meeting,staff):meeting.publishedReport||null;
+ return report?.attachedStaffList?{...report,attachedStaffList:formatMeetingAttachment(report.attachedStaffList)}:report;
 }
 export function canOpenMeeting(staff,meeting,actor,task,language){
  if(task==='attendance')return actor.principal||matches(staff,meeting.attendanceTakers||[],actor.staffId);
@@ -197,9 +209,9 @@ export function applyStaffMeeting(store,input,actor,staff,now,{allowEmpty=false}
   changes={versions:{...meeting.versions,[input.language]:version}};
  }else if(operation==='staff-list-attach'||operation==='staff-list-remove'){
   if(!actor.principal)throw Error('Only the Principal can change the attached staff list.');
-  const roster=operation==='staff-list-attach'?meetingRoster(staff).filter(person=>
+  const roster=operation==='staff-list-attach'?formatMeetingAttachment(meetingRoster(staff).filter(person=>
    person.id!=='principal'&&['primary','secondary'].includes(person.wing)
-  ).map(({name,designation,wing})=>({name,designation,wing})):false;
+  ).map(({name,designation,wing})=>({name,designation,wing}))):false;
   if(roster&&!roster.length)throw Error('No active staff were found in either wing.');
   changes={attachedStaffList:roster};
  }else if(operation==='publish'||operation==='unpublish'){

@@ -360,7 +360,7 @@ async function showReport(id,principal=false){
  if(report.attachedStaffList?.length){
   const appendix=el('section');
   appendix.append(el('h3','Attached staff list · Both wings'));
-  for(const [wing,label] of [['primary','Primary wing'],['secondary','Secondary wing']]){
+  for(const [wing,label] of [['secondary','Secondary wing'],['primary','Primary wing']]){
    const teachers=report.attachedStaffList.filter(person=>person.wing===wing);
    const {table,rows}=attendanceTable(['No.','Name','Designation']);
    teachers.forEach((person,index)=>{
