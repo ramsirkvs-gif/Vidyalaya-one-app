@@ -334,10 +334,16 @@ function reportSignatures(label,name,language='en'){
 }
 // The report supplies its own signatures. Omit the old footer pasted into Hindi minutes.
 const legacyHindiSignoff=/(?:\r?\n[ \t]*)+बैठक संयोजक[ \t]*\/[ \t]*प्रभारी[ \t]*\r?\n[ \t]*प्रधानाचार्य[ \t]*\r?\n[ \t]*पीएम[ \t]*श्री के(?:न्द्रीय|ंद्रीय) विद्यालय क्रमांक[ \t]*[-–—][ \t]*[1१],[ \t]*ईटानगर\s*$/u;
+function reportText(tag,text){
+ const block=el(tag,undefined,'meeting-minutes-text');
+ const parts=text.split(/((?<=\n)(?:[ \t]*\r?\n)+)/);
+ parts.forEach((part,index)=>block.append(index%2?el('span',part,'meeting-print-blank-line'):document.createTextNode(part)));
+ return block;
+}
 async function showReport(id,principal=false){
  const {report}=await (principal?principalRequest({meetingOperation:'read',task:'report',meetingId:id}):staffRead(id));
  content.replaceChildren(el('h2','Staff meeting report'),el('p',stamp(report.scheduledAt??report.createdAt)));
- if(!report.versions.length&&report.agenda)content.append(el('h3','Agenda'),el('p',report.agenda,'meeting-minutes-text'));
+ if(!report.versions.length&&report.agenda)content.append(el('h3','Agenda'),reportText('p',report.agenda));
  for(const [language] of minuteLanguages){
   const version=report.versions.find(entry=>entry.language===language);
   if(!version)continue;
@@ -345,8 +351,8 @@ async function showReport(id,principal=false){
   const hindi=version.language==='hi';
   section.append(
    el('h3',hindi?'कार्यवृत्त (हिन्दी)':'Minutes (in English)'),
-   el('h4',version.agenda,'meeting-minutes-text'),
-   el('p',hindi?version.minutes.replace(legacyHindiSignoff,''):version.minutes,'meeting-minutes-text'),
+   reportText('h4',version.agenda),
+   reportText('p',hindi?version.minutes.replace(legacyHindiSignoff,''):version.minutes),
    reportSignatures(hindi?'कार्यवृत्त लेखक':'Minute writer',version.writerName,language)
   );
   content.append(section);
@@ -355,21 +361,27 @@ async function showReport(id,principal=false){
  for(const [label,people]of [['Present',report.present||[]],['Not present',report.absent||[]],['Not marked',report.unmarked||[]]])for(const person of people){
   const row=el('tr');row.append(el('td',[person.name,person.designation].filter(Boolean).join(' · ')),el('td',label),el('td',label==='Present'?'':'—','meeting-signature'));rows.append(row);
  }
- content.append(el('h3','Staff attendance'),table);
+ const attendanceTitle=el('h3','Staff attendance');
+ if(report.attachedStaffList?.length&&!report.present?.length&&!report.absent?.length){
+  attendanceTitle.classList.add('no-print');
+  table.classList.add('no-print');
+ }
+ content.append(attendanceTitle,table);
  if(report.writers?.length)content.append(el('p','Assigned writers: '+report.writers.map(writer=>writer.name+' ('+(writer.language==='hi'?'Hindi':'English')+')').join(', ')));
  content.append(reportSignatures('Attendance taker / SMT / HM',report.attendanceTakenBy));
  if(report.attachedStaffList?.length){
-  const appendix=el('section');
+  const appendix=el('section',undefined,'meeting-staff-appendix');
   appendix.append(el('h3','Attached staff list · Both wings'));
   for(const [wing,label] of [['secondary','Secondary wing'],['primary','Primary wing']]){
    const teachers=report.attachedStaffList.filter(person=>person.wing===wing);
-   const {table,rows}=attendanceTable(['No.','Name','Designation']);
-   teachers.forEach((person,index)=>{
-    const row=el('tr');
-    row.append(el('td',String(index+1)),el('td',person.name),el('td',person.designation||'—'));
-    rows.append(row);
-   });
-   appendix.append(el('h4',label+' · '+teachers.length),table);
+   const list=el('ol');
+   for(const person of teachers){
+    const item=el('li');
+    item.append(el('strong',person.name));
+    if(person.designation)item.append(el('span',' · '+person.designation));
+    list.append(item);
+   }
+   appendix.append(el('h4',label+' · '+teachers.length),list);
   }
   content.append(appendix);
  }
