@@ -121,7 +121,7 @@ async function showStaff(){
    content.append(card);
   }
   const published=el('section',undefined,'meeting-register-section');
-  published.append(el('h3','Published Meeting Minutes'));
+  published.append(el('h2','Published Meeting Minutes'));
   const reports=result.meetings.filter(entry=>entry.published)
    .sort((a,b)=>(b.scheduledAt??b.createdAt)-(a.scheduledAt??a.createdAt));
   if(reports.length){
@@ -138,7 +138,7 @@ async function showStaff(){
    }
    published.append(table);
   }else published.append(el('p','No meeting minutes have been published.','meeting-register-empty'));
-  content.append(published);
+  content.prepend(published);
  }catch(error){if(error.curtainRequired){adminMode=false;showCurtain();}else throw error;}
 }
 function showSignedUploadChoices(entry){
