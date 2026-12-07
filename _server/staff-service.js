@@ -1,3 +1,4 @@
+import {samagamPerformersSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
 import {mcqTeacherSessionRows,missionWithMCQReportResults} from '../cbse-mcq-participation.js';
@@ -1364,6 +1365,22 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    await principal(token);const c=await context(),key=String(input.studentKey||'');if(!/^(X|XII):[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]+$/.test(key)||!studentIndex(c.draft)[key])throw new AccessError('Student not found.',404);
    let failure='';const auditId='contact_'+randomUUID().replaceAll('-',''),changedAt=now();const result=await db.ref('cbse/mission').transaction(current=>{if(current===null)return null;failure='';try{return planStudentContactUpdate(current,key,input.contact,{id:'principal',name:'Principal'},input.expectedRevision,changedAt,auditId,{principal:true}).next;}catch(e){failure=e.message;return;}}),saved=result.snapshot?.val()?.students?.[key];if(!result.committed||!saved)throw new AccessError(failure||'Contact update was not confirmed. Reopen the student to check before retrying.',409);
    return {ok:true,studentKey:key,missionRevision:result.snapshot.val().revision,contact:Object.fromEntries(['gender','guardian','phones','location','mapLocation','numbers','email','revision','updatedBy','updatedByName','updatedAt'].filter(k=>saved[k]!==undefined).map(k=>[k,saved[k]]))};
+  }
+  if(action==='samagam-performers-read'){
+   if(token)await principal(token);
+   else{
+    const view=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
+    if(view?.error){const error=new AccessError(view.error,view.status);error.curtainRequired=view.curtainRequired;throw error;}
+   }
+   return {snapshot:await read('cbse/chamber/samagamPerformers')||null};
+  }
+  if(action==='samagam-performers-import'){
+   await principal(token);
+   let snapshot;
+   try{snapshot=samagamPerformersSnapshot(input);}
+   catch(error){throw new AccessError(error.message,400);}
+   await db.ref('cbse/chamber/samagamPerformers').set(snapshot);
+   return {snapshot};
   }
   if(action==='chamber-read'){
    if(token)await principal(token);else{const access=await sharedView('view-version',{},session.viewerToken||'');if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}}const [reporting,podcasts,staff]=await Promise.all([read('cbse/chamber/reporting'),read('cbse/chamber/podcasts'),directoryStaff()]);return {reporting:publishedReporting(reporting),videos:podcastCatalogue(podcasts,staff)};
