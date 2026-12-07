@@ -455,8 +455,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    targetTeacherKeys:()=>[...new Set(report.rows.filter(row=>isPB1PerformanceTarget(row.current)).map(row=>row.scope))]
     .flatMap(scope=>{const paper=report.scopes[scope];return [...permissions(paper).classTeacherKeys,...paper.teachers.map(({key})=>key)];})};
  }
+ const currentAttendanceTargets=task=>task?.december7?.targets||task?.targets||{};
  const attendanceRemarksFor=(task,key)=>{
-  if(!key||!Object.hasOwn(task.targets||{},key))return [];
+  if(!key||!Object.hasOwn(task.targets||{},key)&&!Object.hasOwn(currentAttendanceTargets(task),key))return [];
   const caseKey=createHash('sha256').update(key).digest('hex');
   return Object.values(task.updates?.[caseKey]||{})
    .filter(update=>update.actionTaken?.trim()||update.comment?.trim())
@@ -483,7 +484,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(operation==='attendance6-notice-signature'){
    if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 viewing access required.',403);
-   if(typeof input.studentKey!=='string'||!Object.hasOwn(state.targets||{},input.studentKey))
+   if(typeof input.studentKey!=='string'||!Object.hasOwn(currentAttendanceTargets(state),input.studentKey))
     throw new AccessError('Choose a Task 6 student.',404);
    return {signature:await read(signaturePath)||null};
   }
@@ -495,7 +496,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(operation==='attendance6-evidence'){
    if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 viewing access required.',403);
    const {studentKey,entryId,index}=input;
-   if(typeof studentKey!=='string'||!Object.hasOwn(state.targets||{},studentKey)||
+   if(typeof studentKey!=='string'||!Object.hasOwn(currentAttendanceTargets(state),studentKey)||
       typeof entryId!=='string'||!/^[-a-f0-9]{36}$/.test(entryId)||!Number.isInteger(index)||index<0||index>4)
     throw new AccessError('Choose a saved Task 6 attachment.',400);
    const caseKey=createHash('sha256').update(studentKey).digest('hex');
@@ -510,14 +511,14 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!actor.uid&&!state.published)return {remarks:{}};
    const people=studentIndex(await read('cbse/draft')),link=taskAttendanceLinks(state,people);
    return {remarks:Object.fromEntries(Object.values(people).flatMap(person=>{
-    const remarks=attendanceRemarksFor(state,link(person));
+    const remarks=attendanceRemarksFor(state,link(person)||person.key);
     return remarks.length?[[person.key,remarks]]:[];
    }))};
   }
   if(operation==='attendance6-photos'){
    if(!actor.uid&&(!actor.staffView||!state.published))throw new AccessError('Task 6 is awaiting publication.',403);
    const keys=input.studentKeys;
-   if(!Array.isArray(keys)||keys.length>20||keys.some(key=>typeof key!=='string'||!Object.hasOwn(state.targets||{},key)))
+   if(!Array.isArray(keys)||keys.length>20||keys.some(key=>typeof key!=='string'||!Object.hasOwn(currentAttendanceTargets(state),key)))
     throw new AccessError('Choose up to 20 student photos from Task 6.',400);
    return {photos:Object.fromEntries(await Promise.all([...new Set(keys)].map(async key=>[key,await read('cbse/mission/studentPhotos/'+key)||null])))};
   }
@@ -536,6 +537,21 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const eligible=attachments?new Set(assigned(person,sections)):commentAssignees(person,sections,allocationData.allocations);
    return teacherIdentityIds(actor.id,facultyData,allocationData).some(id=>eligible.has(id));
   };
+  if(actor.uid&&operation==='attendance6-december-import'){
+   let incoming;
+   try{
+    incoming=attendanceTaskImport(input.csv,draft,75,people);
+    const classes=new Set(Object.keys(incoming.targets).map(key=>people[key].classId));
+    if(classes.size!==2||!classes.has('X')||!classes.has('XII')||
+       Object.keys(incoming.targets).length!==incoming.imported||
+       Object.values(incoming.targets).some(([earlier,latest])=>earlier!==null||latest===null))
+     throw Error('Choose the two below-75% reports for Classes X and XII through 7 December.');
+   }catch(error){throw new AccessError(error.message,400);}
+   const december7={targets:incoming.targets};
+   const saved=await mcqTransaction(db,'cbse/taskAttendance',current=>({...current,december7}),{restTransaction});
+   if(!saved.committed)throw new AccessError('The December report could not be saved. Retry.',409);
+   return {ok:true,imported:incoming.imported};
+  }
   if(actor.uid&&operation==='attendance6-fill-missing'){
    let incoming,filled=0;
    try{incoming=attendanceTaskImport(input.csv,draft,state.threshold||75,people);}
@@ -573,7 +589,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     if(operation==='attendance6-import')change={...attendanceTaskImport(input.csv,draft,input.threshold,people),lowAttendanceReports:input.source==='kvs-below-75-pdfs'};
     if(operation==='attendance6-folder')change={folder:attendanceDriveFolder(input.folder)};
     if(operation==='attendance6-publish'||operation==='attendance6-unpublish'){
-     if(operation==='attendance6-publish'&&!state.imported)throw Error('Import the October and November attendance figures first.');
+     if(operation==='attendance6-publish'&&!state.imported&&!state.december7)throw Error('Import the October and November attendance figures first.');
      change={published:operation==='attendance6-publish'};
     }
    }catch(error){throw new AccessError(error.message,400);}
@@ -583,7 +599,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(operation==='attendance6-directory'){
    if(!state.published)return {published:false,teachers:[]};
-   const eligible=new Set(Object.keys(state.targets||{}).flatMap(key=>people[key]?[...commentAssignees(people[key])]:[]));
+   const eligible=new Set(Object.keys(currentAttendanceTargets(state)).flatMap(key=>people[key]?[...commentAssignees(people[key])]:[]));
    const access=await read('cbse/staffAccess')||{};
    return {published:true,teachers:evaluatorDirectory(staff,access,id=>teacherIdentityIds(id,faculty,mission),eligible)};
   }
@@ -593,7 +609,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const change=input.attachmentChange;
    const files=Array.isArray(input.evidence)?input.evidence:input.evidence?[input.evidence]:[];
    const editsAttachments=change!==undefined||files.length>0;
-   if(typeof entryId!=='string'||!/^[-a-f0-9]{36}$/.test(entryId)||!person||!Object.hasOwn(state.targets||{},studentKey)||!canEdit(person,bySection,mission,faculty,editsAttachments))
+   if(typeof entryId!=='string'||!/^[-a-f0-9]{36}$/.test(entryId)||!person||!Object.hasOwn(currentAttendanceTargets(state),studentKey)||!canEdit(person,bySection,mission,faculty,editsAttachments))
     throw new AccessError(editsAttachments?'Only the assigned class teacher or co-class teacher can update legacy attachments.':
      'Only an assigned class teacher, co-class teacher or subject teacher can update this student.',403);
    const caseKey=createHash('sha256').update(studentKey).digest('hex');
@@ -631,7 +647,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const task=current.taskAttendance,access=current.staffAccess?.[actor.id];
     const actual=attendanceRoster(current.draft,current.taskClassIX,current.taskHalfYearly)[studentKey];
     const resolved=resolvedViewingData(current.draft,current.facultyDraft,current.mission||emptyMission());
-    if(!task?.published||!Object.hasOwn(task.targets||{},studentKey)||!actual||!access?.enabled||access.version!==actor.version||
+    if(!task?.published||!Object.hasOwn(currentAttendanceTargets(task),studentKey)||!actual||!access?.enabled||access.version!==actor.version||
        !canEdit(actual,attendanceAssignments(resolved.faculty,resolved.mission,current.draft,current.rollCall?.objectionAssignments).bySection,resolved.mission,resolved.faculty,editsAttachments)||(evidence&&attendanceEvidenceFolder(task)!==folder))return;
     const updates=task.updates?.[caseKey]||{};
     let next=updates[entryId]||entry;
@@ -657,7 +673,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   const viewerAccess=actor.staffView?await read('cbse/staffAccess')||{}:{};
   const enabled=actor.staffView?Object.fromEntries(entries(staff).filter(([id])=>viewerAccess[id]?.enabled)):{};
   const registers=taskAttendanceRegisters(mission);
-  const rows=Object.entries(state.targets||{}).flatMap(([key,targetMonths])=>{
+  const december=!!state.december7;
+  const rows=Object.entries(currentAttendanceTargets(state)).flatMap(([key,targetMonths])=>{
    const person=people[key];
    if(!person||(!actor.uid&&!actor.staffView&&!canEdit(person)))return [];
    const caseKey=createHash('sha256').update(key).digest('hex');
@@ -667,14 +684,14 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const source=mission.academicAttendance?.[key];
    const savedAttendance=Number.isFinite(source?.percentage)?{percentage:source.percentage,session:source.session}:null;
    const {months,november}=taskAttendanceFromSources(state.cumulative?.[key],targetMonths,registers.get(key),state.novemberOnly?.[key]);
-   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,...(savedAttendance?{savedAttendance}:{}),novemberOnly:november||verifiedNovemberCounts(person,months),
+   return [{key,name:person.name,roll:person.roll,classId:person.classId,section:person.section,months,...(december?{decemberPercentage:targetMonths[1]}:{}),...(savedAttendance?{savedAttendance}:{}),novemberOnly:november||verifiedNovemberCounts(person,months),
     teachers:assignees.map(id=>staff[id]?.name).filter(Boolean),
     classTeachers:[...(sectionRoles?.CT||[])],coClassTeachers:[...(sectionRoles?.['Co-CT']||[])],
     ...(actor.staffView?{commentTeachers:comments}:{}),
     updates:actor.staffView?updates.map(({entryId,actionTaken,comment,teacher,at,evidence})=>
      ({entryId,actionTaken,comment,teacher,at,evidence:(Array.isArray(evidence)?evidence:evidence?[evidence]:[]).map(({name,url})=>({name,...(typeof url==='string'?{token:createHash('sha256').update(url).digest('hex')}:{})}))})):updates}];
-  }).sort((a,b)=>Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null))||a.name.localeCompare(b.name));
-  return {rows,published:!!state.published,imported:state.imported||0,threshold:state.threshold||mission.settings?.attendanceRedBelow||75,
+  }).sort((a,b)=>(december?a.decemberPercentage-b.decemberPercentage:Math.min(...a.months.filter(value=>value!==null))-Math.min(...b.months.filter(value=>value!==null)))||a.name.localeCompare(b.name));
+  return {rows,december,published:!!state.published,imported:state.imported||0,threshold:december?75:state.threshold||mission.settings?.attendanceRedBelow||75,
    ...(actor.staffView?{evidenceEnabled:!!folder,evidenceFolderUrl:/^[-\w]{10,150}$/.test(folder)?'https://drive.google.com/drive/folders/'+folder:null}:{folder,...(actor.uid?{signatureConfigured:!!await read(signaturePath)}:{})})};
  }
  async function supportPortfolio(input,actor){

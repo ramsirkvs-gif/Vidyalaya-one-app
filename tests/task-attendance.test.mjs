@@ -194,3 +194,21 @@ test('Task 6 accepts subject-teacher remarks only for students taking the assign
  assert.equal(Object.hasOwn(remarks['X:a:one'][0],'evidence'),false);
  await assert.rejects(f.service('task-read',projection),/view|access|password/i);
 });
+
+test('Task 6 December reports replace the visible list while retaining the historical import',async()=>{
+ const f=taskFixture(),{draft}=f.data.cbse;
+ draft.classes.X.sections.a.students={
+  one:{name:'Still Low',roll:'10101'},two:{name:'Earlier Only',roll:'10102'}
+ };
+ draft.classes.XII.sections.a={name:'A',students:{one:{name:'New December Case',roll:'12101'}}};
+ await f.admin({operation:'attendance6-import',threshold:75,csv:'Class,Section,Roll,October,November\nX,A,10101,70,71\nX,A,10102,72,73'});
+ const december={operation:'attendance6-december-import',
+  csv:'Class,Section,Name,October,November\nX,A,Still Low,,72\nXII,A,New December Case,,68'};
+ await f.service('task-read',december);
+ assert.equal(f.data.cbse.taskAttendance.december7,undefined);
+ await f.admin(december);
+ const {rows,december:active}=await f.admin({operation:'attendance6-read'});
+ assert.equal(active,true);
+ assert.deepEqual(rows.map(row=>[row.name,row.decemberPercentage]),[['New December Case',68],['Still Low',72]]);
+ assert.deepEqual(f.data.cbse.taskAttendance.targets['X:a:two'],[72,73]);
+});

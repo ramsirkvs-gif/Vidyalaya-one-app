@@ -326,18 +326,19 @@ export async function createParentAttendanceNoticePDF(student,signature){
  write('Class '+classSection+' | Roll No. '+student.roll,{gap:4});
  write('Subject: Low attendance notice and request for prompt improvement',{bold:true,size:11,gap:3});
  write('Dear Parent / Guardian,');
- write('We are writing to share your child’s cumulative attendance as recorded in the October and November 2026 low-attendance reports. Regular attendance helps your child stay engaged in lessons and make steady progress.',{align:'justify',gap:3});
+ const december=Number.isFinite(student.decemberPercentage);
+ write('We are writing to share your child’s cumulative attendance as recorded in '+(december?'the 7 December 2026 low-attendance report':'the October and November 2026 low-attendance reports')+'. Regular attendance helps your child stay engaged in lessons and make steady progress.',{align:'justify',gap:3});
  doc.autoTable({
   startY:position(),margin:{left:margin,right:margin},
   head:[['Attendance period','Attendance recorded']],
-  body:[
+  body:december?[['Cumulative through 7 December 2026',student.decemberPercentage+'%']]:[
    ...student.months.map((value,index)=>['Cumulative through '+(index===0?'31 October 2026':'29 November 2026'),value===null?'—':value+'%']),
    ['November only (1–29 November 2026)',novemberAttendanceText(student.novemberOnly)]
   ],
   styles:{fontSize:10,cellPadding:2},headStyles:{fillColor:'#175849'}
  });
  space(doc.lastAutoTable.finalY-position()+5);
- if(student.months.includes(null))write('A dash means your child was not listed in that month’s low-attendance report.',{size:9});
+ if(!december&&student.months.includes(null))write('A dash means your child was not listed in that month’s low-attendance report.',{size:9});
  write('Under the CBSE attendance norms followed by KVS, students in Classes X and XII are required to maintain at least 75% cumulative attendance to be eligible for the Board examinations. If attendance remains below 75%, your child may be ineligible to appear for the applicable Board examination, subject to CBSE rules. Please help your child attend school regularly and inform the Class Teacher promptly about any unavoidable absence.',{align:'justify',gap:3});
  write('If illness or any other difficulty is affecting attendance, please contact the Class Teacher so we can understand the circumstances and agree on practical steps together. Thank you for your support.',{align:'justify',gap:3});
  ensure(55);

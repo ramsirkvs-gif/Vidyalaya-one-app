@@ -1,6 +1,7 @@
 import {readAttendancePDFText} from './cbse-attendance-pdf.js';
 
 const classes={9:'IX',10:'X',11:'XI',12:'XII'};
+const attendanceRow=/^\s*\d+\s+TINSUKIA\s+PM SHRI KENDRIYA VIDYALAYA NO\.1 ITANAGAR\s+(9|10|11|12)\s+([A-Z])\s+(\d+)\s+(.+?)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+(?:\.\d+)?)\s*%\s*$/;
 const school='PM SHRI KENDRIYA VIDYALAYA NO.1 ITANAGAR';
 
 export function combineLowAttendanceReports(reports){
@@ -13,7 +14,7 @@ export function combineLowAttendanceReports(reports){
   const lines=text.split('\n').filter(line=>line.includes(school));
   const groups=new Set();
   for(const line of lines){
-   const row=/^\s*\d+\s+TINSUKIA\s+PM SHRI KENDRIYA VIDYALAYA NO\.1 ITANAGAR\s+(9|10|11|12)\s+([A-Z])\s+(\d+)\s+(.+?)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+(?:\.\d+)?)\s*%\s*$/.exec(line);
+   const row=attendanceRow.exec(line);
    if(!row)throw Error(name+': an attendance row could not be read.');
    const [,grade,section,id,student,working,present,absent,percentage]=row;
    if(+working<=0||+present + +absent!==+working||+percentage>=75||Math.abs(+present/+working*100- +percentage)>.006)
@@ -49,4 +50,36 @@ export async function readLowAttendanceReports(files){
  const reports=[];
  for(const file of files)reports.push({name:file.name,text:await readAttendancePDFText(file)});
  return combineLowAttendanceReports(reports);
+}
+
+export function combineDecemberAttendanceReports(reports){
+ const covered=new Set(),ids=new Set();
+ const rows=['Class,Section,Name,October,November'];
+ const quote=value=>'"'+String(value).replaceAll('"','""')+'"';
+ for(const {name,text} of reports){
+  if(!/Low Attendance Students\s*\(\s*<\s*75%\s*\)\s*[—–-]\s*December 2026/i.test(text)||
+     !text.includes('2026-04-01 to 2026-12-07'))throw Error(name+': choose the KVS report through 7 December 2026.');
+  const grades=new Set();
+  for(const line of text.split('\n').filter(line=>line.includes(school))){
+   const row=attendanceRow.exec(line);
+   if(!row)throw Error(name+': an attendance row could not be read.');
+   const [,grade,section,id,student,working,present,absent,percentage]=row;
+   if(!['10','12'].includes(grade)||ids.has(id)||+working<=0||+present + +absent!==+working||
+      +percentage>=75||Math.abs(+present/+working*100- +percentage)>.006)
+    throw Error(name+': invalid or duplicate attendance row.');
+   ids.add(id);grades.add(grade);
+   rows.push([classes[grade],section,student,'',percentage].map(quote).join(','));
+  }
+  if(grades.size!==1||covered.has([...grades][0]))throw Error(name+': choose one report for each class.');
+  covered.add([...grades][0]);
+ }
+ if(covered.size!==2)throw Error('Select the Class X and Class XII reports.');
+ return rows.join('\n');
+}
+
+export async function readDecemberAttendanceReports(files){
+ if(files.length!==2)throw Error('Select the two KVS PDFs for Classes X and XII.');
+ const reports=[];
+ for(const file of files)reports.push({name:file.name,text:await readAttendancePDFText(file)});
+ return combineDecemberAttendanceReports(reports);
 }

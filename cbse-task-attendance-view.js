@@ -100,10 +100,10 @@ export function attendanceFigures(months,novemberOnly,threshold=75,missingLabel=
 }
 
 export async function openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,back,message,portrait}){
- const card=el('section',undefined,'task-card'),content=el('div'),studentSearch=el('section',undefined,'task-card');
+ const card=el('section',undefined,'task-card'),content=el('div'),studentSearch=el('section',undefined,'task-card'),period=el('p');
  studentSearch.hidden=true;
  host.replaceChildren(button('Back to task list',back),card);
- card.append(el('h2','Task 6 — '+ATTENDANCE_TASK_TITLE),el('p','Cumulative attendance through 31 October and 29 November 2026'),studentSearch);
+ card.append(el('h2','Task 6 — '+ATTENDANCE_TASK_TITLE),period,studentSearch);
  const send=(operation,values={})=>request({action:principal?'task-principal':'task-read',operation,...values},principal);
  const pinSend=(taskOperation,staffId,pin,values={})=>request({action:'pin-submit',operation:'task-manager',taskOperation,staffId,pin,...values});
  const readStaff=()=>send('attendance6-staff-read');
@@ -116,8 +116,10 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
    portrait:student=>markStudentPhoto(portrait(student.name),student.key,'avatar'),
    detail:student=>student.classId+'-'+student.section,afterStrip:student=>attendanceRemarksBox(student.updates),open:student=>findCase.get(student.key)?.(student.key)});
   evidenceFolderUrl=data.evidenceFolderUrl||(principal&&data.folder?'https://drive.google.com/drive/folders/'+data.folder:null);
-  content.replaceChildren(el('p','Students below '+data.threshold+'% in either report. A dash means the student was not listed in that month’s low-attendance report.'));
+  period.textContent=data.december?'Cumulative attendance through 7 December 2026':'Cumulative attendance through 31 October and 29 November 2026';
+  content.replaceChildren(el('p',data.december?'Students below 75% in the Class X and XII KVS reports.':'Students below '+data.threshold+'% in either report. A dash means the student was not listed in that month’s low-attendance report.'));
   for(const [title,classes] of [['Part A · Classes X and XII',['X','XII']],['Part B · Classes IX and XI',['IX','XI']]]){
+   if(data.december&&classes.includes('IX'))continue;
    const group=el('details'),rows=data.rows.filter(row=>classes.includes(row.classId));group.open=rows.length>0;
    group.append(el('summary',title+' · '+rows.length+' students'));content.append(group);
    if(!rows.length)group.append(el('p','No students in this view.'));
@@ -141,12 +143,12 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
       if(key==='missing'&&!trend.missing)continue;
       comparison.append(el('span',label+' '+trend[key],'task6-trend-'+key));
      }
-     strip.append(comparison);
+     if(!data.december)strip.append(comparison);
      sectionGroup.append(strip);
      function loadStudents(){
       if(sectionGroup.childElementCount>1)return;
       const list=el('div');
-      if(principal){
+      if(principal&&!data.december){
        const advisory=el('details',undefined,'task-card');
        advisory.prepend(el('summary','Advisory letter for CT and Co-CT'));
        advisory.append(button('View / download advisory PDF',async()=>{
@@ -179,7 +181,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   function drawStudent(student,threshold){
     const record=el('details',undefined,'task6-student'),strip=el('summary',undefined,'portfolio-student-strip'),copy=el('span',undefined,'portfolio-student-copy');
     copy.append(el('strong',student.name),el('small',student.classId+'-'+student.section+' · Roll '+student.roll),
-     el('small','Cumulative · '+student.months.map((value,index)=>ATTENDANCE_MONTHS[index]+' '+(value===null?'—':value+'%')).join(' · ')));
+     el('small',Number.isFinite(student.decemberPercentage)?'Through 7 December 2026 · '+student.decemberPercentage+'%':'Cumulative · '+student.months.map((value,index)=>ATTENDANCE_MONTHS[index]+' '+(value===null?'—':value+'%')).join(' · ')));
     const remarks=attendanceRemarksBox(student.updates);
     if(remarks)copy.append(remarks);
     strip.append(markStudentPhoto(portrait(student.name),student.key,'avatar'),copy,el('span','›','portfolio-student-arrow'));
@@ -196,9 +198,10 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      driveUpload.target='_blank';driveUpload.rel='noopener noreferrer';
      noticeActions.append(driveUpload);
     }
-    record.append(strip,attendanceFigures(student.months,student.novemberOnly,threshold));
+    record.append(strip);
+    if(!Number.isFinite(student.decemberPercentage))record.append(attendanceFigures(student.months,student.novemberOnly,threshold));
     const savedAttendance=savedAcademicAttendanceText(student.savedAttendance);
-    if(savedAttendance)record.append(el('p',savedAttendance));
+    if(savedAttendance&&!Number.isFinite(student.decemberPercentage))record.append(el('p',savedAttendance));
     record.append(noticeActions);
     for(const update of student.updates){
      const attachments=Array.isArray(update.evidence)?update.evidence:update.evidence?[update.evidence]:[];
@@ -279,6 +282,14 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
   file.accept='.csv,text/csv';
   const pdfs=field(settings,'KVS low-attendance reports (all eight PDFs)','attendance6-pdfs','file');
   pdfs.accept='.pdf,application/pdf';pdfs.multiple=true;
+  const decemberPDFs=field(settings,'7 December 2026 · Class X and XII KVS PDFs','attendance6-december-pdfs','file');
+  decemberPDFs.accept='.pdf,application/pdf';decemberPDFs.multiple=true;
+  settings.append(button('Import 7 December attendance PDFs',async()=>{
+   const {readDecemberAttendanceReports}=await import('./cbse-task-attendance-pdf.js');
+   const csv=await readDecemberAttendanceReports(decemberPDFs.files);
+   await update('attendance6-december-import',{csv});
+   message('Task 6 now shows the 7 December attendance report.');
+  }));
   const threshold=field(settings,'Low attendance threshold (%)','attendance6-threshold','number',String(state.threshold));
   threshold.min='0.01';threshold.max='100';threshold.step='0.01';
   const drive=field(settings,'Attendance evidence Google Drive folder link','attendance6-folder','url',state.folder?'https://drive.google.com/drive/folders/'+state.folder:'');
