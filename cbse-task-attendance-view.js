@@ -3,7 +3,7 @@ import {renderTaskStudentSearch} from './cbse-task-student-search.js';
 import {markStudentPhoto,observeStudentPhotos} from './cbse-student-photo.js';
 import {el,options} from './cbse-ui.js';
 import {rollTimestamp} from './cbse-roll-call-time.js';
-import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,ATTENDANCE_EVIDENCE_LIMIT,ATTENDANCE_EVIDENCE_MB,ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,attendanceChangeCounts,novemberAttendanceText,savedAcademicAttendanceText} from './cbse-task-attendance-model.js';
+import {ATTENDANCE_COMMENT_WORD_LIMIT,attendanceCommentWords,ATTENDANCE_EVIDENCE_LIMIT,ATTENDANCE_EVIDENCE_MB,ATTENDANCE_TASK_TITLE,ATTENDANCE_MONTHS,novemberAttendanceText,savedAcademicAttendanceText} from './cbse-task-attendance-model.js';
 
 async function showPDFPages(dialog,preview,blob,name){
  const status=el('p','Loading PDF…'),pages=el('div',undefined,'task6-document-toolbar');
@@ -104,6 +104,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
  studentSearch.hidden=true;
  host.replaceChildren(button('Back to task list',back),card);
  card.append(el('h2','Task 6 — '+ATTENDANCE_TASK_TITLE),period,studentSearch);
+ period.textContent='Cumulative attendance through 7 December 2026';
  const send=(operation,values={})=>request({action:principal?'task-principal':'task-read',operation,...values},principal);
  const pinSend=(taskOperation,staffId,pin,values={})=>request({action:'pin-submit',operation:'task-manager',taskOperation,staffId,pin,...values});
  const readStaff=()=>send('attendance6-staff-read');
@@ -111,15 +112,19 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
  observeStudentPhotos(card,()=>({enabled:card.isConnected,revision:0,
   fetch:studentKeys=>send('attendance6-photos',{studentKeys})}));
  function draw(data){
+  if(!data.december){
+   studentSearch.hidden=true;
+   studentSearch.replaceChildren();
+   content.replaceChildren(el('p',principal?'The 7 December report is awaiting import. Select both KVS PDFs above.':'The 7 December report is awaiting Principal import.'));
+   return;
+  }
   const findCase=new Map();
   renderTaskStudentSearch(studentSearch,data.rows,{field,button,
    portrait:student=>markStudentPhoto(portrait(student.name),student.key,'avatar'),
    detail:student=>student.classId+'-'+student.section,afterStrip:student=>attendanceRemarksBox(student.updates),open:student=>findCase.get(student.key)?.(student.key)});
   evidenceFolderUrl=data.evidenceFolderUrl||(principal&&data.folder?'https://drive.google.com/drive/folders/'+data.folder:null);
-  period.textContent=data.december?'Cumulative attendance through 7 December 2026':'Cumulative attendance through 31 October and 29 November 2026';
-  content.replaceChildren(el('p',data.december?'Students below 75% in the Class X and XII KVS reports.':'Students below '+data.threshold+'% in either report. A dash means the student was not listed in that month’s low-attendance report.'));
-  for(const [title,classes] of [['Part A · Classes X and XII',['X','XII']],['Part B · Classes IX and XI',['IX','XI']]]){
-   if(data.december&&classes.includes('IX'))continue;
+  content.replaceChildren(el('p','Students below 75% in the Class X and XII KVS reports.'));
+  for(const [title,classes] of [['Classes X and XII',['X','XII']]]){
    const group=el('details'),rows=data.rows.filter(row=>classes.includes(row.classId));group.open=rows.length>0;
    group.append(el('summary',title+' · '+rows.length+' students'));content.append(group);
    if(!rows.length)group.append(el('p','No students in this view.'));
@@ -137,27 +142,10 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
      strip.append(el('strong','Class '+classId+'-'+section+' · '+inSection.length+' students'),
       el('small','CT · '+(classTeachers.join(' / ')||'Assignment pending')),
       el('small','Co-CT · '+(coClassTeachers.join(' / ')||'Assignment pending')));
-     const trend=attendanceChangeCounts(inSection),comparison=el('span',undefined,'task6-section-trend');
-     comparison.append(el('strong','Cumulative change · November vs October'));
-     for(const [key,label] of [['improved','Improved'],['decreased','Decreased'],['unchanged','Unchanged'],['missing','One figure missing']]){
-      if(key==='missing'&&!trend.missing)continue;
-      comparison.append(el('span',label+' '+trend[key],'task6-trend-'+key));
-     }
-     if(!data.december)strip.append(comparison);
      sectionGroup.append(strip);
      function loadStudents(){
       if(sectionGroup.childElementCount>1)return;
       const list=el('div');
-      if(principal&&!data.december){
-       const advisory=el('details',undefined,'task-card');
-       advisory.prepend(el('summary','Advisory letter for CT and Co-CT'));
-       advisory.append(button('View / download advisory PDF',async()=>{
-        const {createAttendanceAdvisoryPDF}=await import('./cbse-task-report-pdf.js');
-        showDocument(await createAttendanceAdvisoryPDF({classSection:classId+'-'+section,classTeachers,coClassTeachers,
-         students:inSection,trend,threshold:data.threshold}));
-       }));
-       list.append(advisory);
-      }
       for(const student of inSection)list.append(drawStudent(student,data.threshold));
       sectionGroup.append(list);
      }
@@ -278,10 +266,7 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
  }
  if(principal){
   const state=await send('attendance6-read');
-  const settings=form(),file=field(settings,'October and November attendance CSV','attendance6-csv','file');
-  file.accept='.csv,text/csv';
-  const pdfs=field(settings,'KVS low-attendance reports (all eight PDFs)','attendance6-pdfs','file');
-  pdfs.accept='.pdf,application/pdf';pdfs.multiple=true;
+  const settings=form();
   const decemberPDFs=field(settings,'7 December 2026 · Class X and XII KVS PDFs','attendance6-december-pdfs','file');
   decemberPDFs.accept='.pdf,application/pdf';decemberPDFs.multiple=true;
   settings.append(button('Import 7 December attendance PDFs',async()=>{
@@ -290,6 +275,10 @@ export async function openAttendanceTask(host,{principal,request,button,field,fo
    await update('attendance6-december-import',{csv});
    message('Task 6 now shows the 7 December attendance report.');
   }));
+  const file=field(settings,'October and November attendance CSV','attendance6-csv','file');
+  file.accept='.csv,text/csv';
+  const pdfs=field(settings,'KVS low-attendance reports (all eight PDFs)','attendance6-pdfs','file');
+  pdfs.accept='.pdf,application/pdf';pdfs.multiple=true;
   const threshold=field(settings,'Low attendance threshold (%)','attendance6-threshold','number',String(state.threshold));
   threshold.min='0.01';threshold.max='100';threshold.step='0.01';
   const drive=field(settings,'Attendance evidence Google Drive folder link','attendance6-folder','url',state.folder?'https://drive.google.com/drive/folders/'+state.folder:'');
