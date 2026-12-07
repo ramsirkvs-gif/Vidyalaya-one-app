@@ -357,6 +357,21 @@ async function showReport(id,principal=false){
  content.append(el('h3','Staff attendance'),table);
  if(report.writers?.length)content.append(el('p','Assigned writers: '+report.writers.map(writer=>writer.name+' ('+(writer.language==='hi'?'Hindi':'English')+')').join(', ')));
  content.append(reportSignatures('Attendance taker / SMT / HM',report.attendanceTakenBy));
+ if(report.attachedStaffList?.length){
+  const appendix=el('section');
+  appendix.append(el('h3','Attached staff list · Both wings'));
+  for(const [wing,label] of [['primary','Primary wing'],['secondary','Secondary wing']]){
+   const teachers=report.attachedStaffList.filter(person=>person.wing===wing);
+   const {table,rows}=attendanceTable(['No.','Name','Designation']);
+   teachers.forEach((person,index)=>{
+    const row=el('tr');
+    row.append(el('td',String(index+1)),el('td',person.name),el('td',person.designation||'—'));
+    rows.append(row);
+   });
+   appendix.append(el('h4',label+' · '+teachers.length),table);
+  }
+  content.append(appendix);
+ }
  const actions=el('div',undefined,'meeting-actions no-print');
  actions.append(button('Print / Save as PDF',async()=>{await Promise.allSettled([...document.querySelectorAll('.meeting-letterhead img')].map(img=>img.decode()));window.print();}),button('Back to meeting register',()=>adminMode?drawPrincipal():showStaff()));
  content.append(actions);
@@ -518,6 +533,14 @@ async function drawPrincipal(){
    if(!canLeave())return;
    saved(await principalRequest({meetingOperation:'publish',meetingId:entry.id,expectedRevision:entry.revision}));
    await drawPrincipal();message('Report published to staff view.');
+  }));
+  reportActions.append(button(entry.staffListAttached?'Remove attached staff list':'Attach staff list · Both wings',async()=>{
+   if(!canLeave())return;
+   const meetingOperation=entry.staffListAttached?'staff-list-remove':'staff-list-attach';
+   saved(await principalRequest({meetingOperation,meetingId:entry.id,expectedRevision:entry.revision}));
+   await drawPrincipal();
+   message((entry.staffListAttached?'Staff list removed from the report draft.':'Full staff list attached to the report draft.')+
+    (entry.published?' Use Update published report to share the change.':''));
   }));
   if(entry.published)reportActions.append(button(entry.signedMinutesRevision?'Replace signed PDF link':'Upload signed PDF',()=>{
    if(canLeave())showSignedUpload(entry,true,drawPrincipal);

@@ -174,3 +174,23 @@ test('active rosters list the seven shared Primary Wing staff once and use Baman
  }
  assert.ok(meetingAttendanceRoster(meeting).some(row=>row.id==='s0'&&row.wing==='primary'));
 });
+
+test('the Principal can attach both wings independently of selected attendance',async()=>{
+ const {applyStaffMeeting,meetingReport}=await import('../cbse-staff-meetings-model.js');
+ const id='a'.repeat(32),staff={
+  pri:{name:'Primary Teacher',status:'active',wing:'primary',designation:'PRT'},
+  sec:{name:'Secondary Teacher',status:'active',wing:'secondary',designation:'TGT'},
+  other:{name:'Unassigned Teacher',status:'inactive',wing:'secondary',designation:'TGT'}
+ };
+ const before={[id]:{id,revision:1,createdAt:1,roster:[{...staff.sec,id:'sec'}],
+  attendanceWing:'secondary',expectedAttendees:['sec'],hasAttendanceSelection:true,attendance:{sec:'absent'}}};
+ const input={meetingOperation:'staff-list-attach',meetingId:id,expectedRevision:1};
+ assert.throws(()=>applyStaffMeeting(before,input,{staffId:'sec'},staff,2),/Only the Principal/);
+ const after=applyStaffMeeting(before,input,{principal:true},staff,2);
+ assert.deepEqual(after[id].attendance,before[id].attendance);
+ const report=meetingReport(after[id],staff);
+ assert.deepEqual(report.attachedStaffList.map(({name,wing})=>[name,wing]),[
+  ['Secondary Teacher','secondary'],['Primary Teacher','primary']
+ ]);
+ assert.equal(report.absent.length,1);
+});
