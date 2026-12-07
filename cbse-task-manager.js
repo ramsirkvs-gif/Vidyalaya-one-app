@@ -1328,7 +1328,7 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
   }:undefined});
   return;
  }
- if(!asPrincipal&&!entryOnly&&!remedial&&!classIX){
+ if(!asPrincipal&&!entryOnly&&!remedial){
   const read=named=>request({action:'task-read',operation:named?'pb1-named':'pb1-public',exam:examId});
   let data,publicView=classIX;
   try{data=await read(!classIX);}catch(error){
@@ -1406,12 +1406,12 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
  if(asPrincipal){await open();return;}
  const {teachers,paperCount}=await request({action:'task-read',operation:'pb1-directory',exam:examId});
  const login=form(),card=el('section',undefined,'task-card pb1-marks-login');
- card.append(el('h2',classIX?(entryOnly?'Enter Pre-Annual Marks':'Class IX Wisdom Analyser'):'Update '+exam.short+' marks'));
+ card.append(el('h2',classIX?'Enter Pre-Annual Marks':'Update '+exam.short+' marks'));
  if(teachers.length){
   const person=field(login,classIX?'Select your name':'Evaluator or cross-checker','pb1-teacher','select'),pin=field(login,'Personal PIN','pb1-pin','password');
   options(person,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])],'');
   person.required=pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
-  login.append(el('button',classIX&&!entryOnly?'Open Wisdom Analyser':'Open marks entry'));
+  login.append(el('button','Open marks entry'));
   login.onsubmit=event=>{event.preventDefault();const secret=pin.value;pin.value='';run(()=>open(person.value,secret));};
   card.append(login);
  }else if(paperCount===0){
