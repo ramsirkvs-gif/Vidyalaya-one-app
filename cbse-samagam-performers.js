@@ -1,7 +1,7 @@
 import {el} from './cbse-ui.js';
 import {renderPrincipalLogin} from './cbse-principal-login.js';
 import {readStaffResponse} from './cbse-service-response.js';
-import {parseSamagamPerformersWorkbook,samagamDuration,perfectAttendanceSnapshot} from './cbse-samagam-performers-model.js';
+import {parseSamagamPerformersWorkbook,samagamDuration,perfectAttendanceSnapshot,parsePerfectAttendanceWorkbook} from './cbse-samagam-performers-model.js';
 
 const access=document.getElementById('access'),report=document.getElementById('report');
 const results=document.getElementById('results'),status=document.getElementById('status');
@@ -42,6 +42,12 @@ function loadExcel(){
    script.onerror=()=>reject(Error('The Excel reader could not load. Try again.'));
    document.head.append(script);
   }))).catch(error=>{excel=null;throw error;});
+}
+async function workbookSheet(source){
+ const [[ExcelJS,JSZip],{loadTaskWorkbook}]=await Promise.all([loadExcel(),import('./cbse-task-manager-import.js')]);
+ const book=await loadTaskWorkbook(await source.arrayBuffer(),ExcelJS,JSZip);
+ if(!book.worksheets.length)throw Error('The workbook has no worksheet.');
+ return book.worksheets[0];
 }
 async function request(action,values={},user){
  const token=user?await user.getIdToken():'';
@@ -122,24 +128,22 @@ async function openPrincipal(){
   formAction(form,async()=>{
    const source=file.files[0];
    if(!source||source.size>1_000_000)throw Error('Choose a Samagam workbook under 1 MB.');
-   const [[ExcelJS,JSZip],{loadTaskWorkbook}]=await Promise.all([loadExcel(),import('./cbse-task-manager-import.js')]);
-   const book=await loadTaskWorkbook(await source.arrayBuffer(),ExcelJS,JSZip);
-   if(!book.worksheets.length)throw Error('The workbook has no worksheet.');
-   const input=parseSamagamPerformersWorkbook(book.worksheets[0]);
+   const input=parseSamagamPerformersWorkbook(await workbookSheet(source));
    const saved=await request('samagam-performers-import',input,user);
    file.value='';
    draw(saved.snapshot);
    selectSlide('time');
    status.textContent='Samagam performers report saved.';
   });
-  const attendanceForm=el('form'),attendanceLabel=el('label','November 100% attendance list (JSON)'),attendanceFile=el('input');
-  attendanceFile.type='file';attendanceFile.accept='.json';attendanceFile.required=true;
+  const attendanceForm=el('form'),attendanceLabel=el('label','November 100% attendance list (Excel or JSON)'),attendanceFile=el('input');
+  attendanceFile.type='file';attendanceFile.accept='.xlsx,.json';attendanceFile.required=true;
   attendanceLabel.append(attendanceFile);
   attendanceForm.append(attendanceLabel,el('button','Import November attendance list'));
   formAction(attendanceForm,async()=>{
    const source=attendanceFile.files[0];
-   if(!source||source.size>30000)throw Error('Choose the prepared November attendance JSON.');
-   const employees=perfectAttendanceSnapshot(JSON.parse(await source.text()));
+   if(!source||source.size>1_000_000)throw Error('Choose a November attendance file under 1 MB.');
+   const employees=/\.xlsx$/i.test(source.name)?parsePerfectAttendanceWorkbook(await workbookSheet(source)):
+    perfectAttendanceSnapshot(JSON.parse(await source.text()));
    const saved=await request('samagam-performers-import',{attendance:true,employees},user);
    attendanceFile.value='';
    drawAttendance(saved.attendance);

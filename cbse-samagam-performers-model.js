@@ -62,3 +62,20 @@ export function perfectAttendanceSnapshot(input){
  const order=({designation})=>/^principal$/i.test(designation)?0:/^head ?master\b|^hm$/i.test(designation)?1:2;
  return roster.sort((a,b)=>order(a)-order(b));
 }
+
+export function parsePerfectAttendanceWorkbook(sheet){
+ const text=(row,column)=>sheet.getCell(row,column).text.trim();
+ if(!/EMPLOYEES WITH 100% ATTENDANCE \(NOVEMBER 2026\)/i.test(text(1,1))||
+    !['Name','Designation','Marked days','Present','%'].every((title,index)=>text(3,[2,3,5,6,10][index])===title))
+  throw Error('Choose the November 2026 employees with 100% attendance workbook.');
+ const employees=[];
+ for(let row=4;row<=sheet.rowCount;row++){
+  const name=text(row,2),designation=text(row,3),days=Number(text(row,5));
+  if(!name&&!designation&&!days)continue;
+  const percentage=sheet.getCell(row,10).value;
+  if(days!==Number(text(row,6))||(percentage!==1&&!/^100(?:\.0+)?%$/.test(text(row,10))))
+   throw Error('Row '+row+' does not show 100% attendance.');
+  employees.push({name:/^ROTHASH$/i.test(name)?'Rohtas':name,designation,days});
+ }
+ return perfectAttendanceSnapshot({employees});
+}
