@@ -22,14 +22,19 @@
     <div id="slides" class="recognition-slides" aria-label="Recognition slides" hidden>
       <button type="button" data-slide="time" aria-pressed="true">1. Samagam Hours</button>
       <button type="button" data-slide="attendance" aria-pressed="false">2. 100% Attendance of Employees · Nov 2026 😊</button>
+      <button type="button" data-slide="red-zone" aria-pressed="false">3. Employee Attendance Red Zone · Nov 2026 😟</button>
     </div>
-    <section id="report" aria-labelledby="trail-title" hidden>
+    <section data-slide-panel="time" id="report" aria-labelledby="trail-title" hidden>
       <h2 id="trail-title">Maximum Samagam Hours · Trail Record <span aria-hidden="true">😊</span></h2>
       <div id="results"></div>
     </section>
-    <section id="attendance" class="attendance-slide" aria-labelledby="attendance-title" hidden>
+    <section data-slide-panel="attendance" id="attendance" class="attendance-slide" aria-labelledby="attendance-title" hidden>
       <h2 id="attendance-title">Employees with 100% attendance, November 2026 <span aria-hidden="true">😊</span></h2>
       <div id="attendance-results"></div>
+    </section>
+    <section data-slide-panel="red-zone" class="attendance-slide attendance-red-zone" aria-labelledby="red-zone-title" hidden>
+      <h2 id="red-zone-title">Employees in the Red Zone · Attendance Below Standard · Nov 2026 <span aria-hidden="true">😟</span></h2>
+      <p>The verified November red-zone list is pending.</p>
     </section>
   </main>
 </body>

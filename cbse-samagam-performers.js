@@ -3,12 +3,12 @@ import {renderPrincipalLogin} from './cbse-principal-login.js';
 import {readStaffResponse} from './cbse-service-response.js';
 import {parseSamagamPerformersWorkbook,samagamDuration,perfectAttendanceSnapshot,parsePerfectAttendanceWorkbook} from './cbse-samagam-performers-model.js';
 
-const access=document.getElementById('access'),report=document.getElementById('report');
+const access=document.getElementById('access');
 const results=document.getElementById('results'),status=document.getElementById('status');
-const slides=document.getElementById('slides'),attendanceSlide=document.getElementById('attendance');
+const slides=document.getElementById('slides');
+const slidePanels=document.querySelectorAll('[data-slide-panel]');
 function selectSlide(slide){
- report.hidden=slide!=='time';
- attendanceSlide.hidden=slide!=='attendance';
+ for(const panel of slidePanels)panel.hidden=panel.dataset.slidePanel!==slide;
  for(const button of slides.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.slide===slide));
 }
 for(const button of slides.querySelectorAll('button'))button.onclick=()=>selectSlide(button.dataset.slide);
