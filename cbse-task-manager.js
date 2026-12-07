@@ -88,10 +88,10 @@ function catalogue(parent){
   open:()=>openPrincipalTask(id,t),
  }));
  list.push({title:'Task 4 — '+RETEST_TITLE,updatedAt:0,state:store.retestPublished?'High priority · Published':'High priority · Draft',open:openRetest});
- list.push({title:'Task 3 — Class IX Pre-Annual Exam',updatedAt:0,state:'Published',open:drawClassIXExam});
  list.push({title:MONITORING_TITLE,updatedAt:store.monitoringUpdatedAt||0,state:'Monitoring',open:openMonitoring});
  list.sort((a,b)=>b.updatedAt-a.updatedAt);
- list.unshift({title:'Task 5 — '+PB1_CONFERENCE_TITLE+' · '+PB1_CONFERENCE_DATES,
+ list.unshift({title:'Task 3 — Class IX Pre-Annual Exam',state:'Published',open:drawClassIXExam},
+  {title:'Task 5 — '+PB1_CONFERENCE_TITLE+' · '+PB1_CONFERENCE_DATES,
   state:store.portfolioPublished?'Published':'Draft',open:openSupportPortfolio},
   {title:'Task 6 — '+ATTENDANCE_TASK_TITLE,state:'October and November',open:openTask6},
   {title:XI_HALF_YEARLY_TASK_TITLE,state:'Performance overview',open:openXIHalfYearlyTask});
@@ -2390,10 +2390,10 @@ function drawStaff(){
   .sort(([,a],[,b])=>TASK_PRIORITIES.indexOf(a.priority)-TASK_PRIORITIES.indexOf(b.priority));
  const list=el('ol',undefined,'task-stage-list');
  for(const [number,title,status,style,open] of [
+  ['Task 3','Class IX Pre-Annual Exam','Running','upcoming',drawClassIXExam],
   ['Task 5',PB1_CONFERENCE_TITLE,store.portfolioPublished?'Running':'Awaiting publication',store.portfolioPublished?'running':'upcoming',openSupportPortfolio],
   ['Task 6',ATTENDANCE_TASK_TITLE,'October and November','upcoming',openTask6],
   ...(store.monitoringPublishedAt?[['Task 2','Pre-Samagam Evaluation Monitoring','Running','running',drawStaffTask2]]:[]),
-  ['Task 3','Class IX Pre-Annual Exam','Running','upcoming',drawClassIXExam],
   ['Task 4',RETEST_TITLE,'High priority','priority',openRetest],
  ]){
   const item=el('li'),strip=button('',open);

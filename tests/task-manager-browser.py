@@ -176,8 +176,8 @@ try:
         strips.last.wait_for()
         assert strips.count()==4
         assert teacher.get_by_text('HQ Survey',exact=True).count()==0
-        assert strips.nth(1).inner_text().splitlines()[:2]==['Task 3','Class IX Pre-Annual Exam']
-        assert 'Running' in strips.nth(1).inner_text()
+        assert strips.first.inner_text().splitlines()[:2]==['Task 3','Class IX Pre-Annual Exam']
+        assert 'Running' in strips.first.inner_text()
         assert teacher.locator('.task-public-list').count()==0
         assert teacher.locator('button.task-stage-strip').count()==4
         for width in [320,390,768,1440]:
