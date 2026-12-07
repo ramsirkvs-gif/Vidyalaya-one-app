@@ -249,3 +249,8 @@ body.mission-app.mission-home-view #mission-nav{display:grid;grid-template-colum
 .remedial-report-table caption{text-align:left;font-weight:700;padding:.3rem}
 .remedial-report-table :is(th,td){padding:.4rem .5rem;border:1px solid var(--line);text-align:left;vertical-align:top}
 .remedial-report-table ul{padding-left:1rem;margin:0}
+
+.study-material-table { margin-block: .75rem; }
+.study-material-table table { min-width: 590px; }
+.study-material-table :is(select,input) { min-width: 7rem; }
+.study-material-table td:first-child { font-weight: 650; }

@@ -1,3 +1,4 @@
+import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
 import {mcqTeacherSessionRows,missionWithMCQReportResults} from '../cbse-mcq-participation.js';
 import {pb1Under15Rows} from '../cbse-pb1-under-15.js';
@@ -1331,6 +1332,30 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(input.operation==='seen'){if(!/^[a-f0-9]{64}$/.test(input.key||'')||!/^[a-f0-9]{64}$/.test(input.version||''))throw new AccessError('Refresh notifications before marking Seen.',400);const item=[...summary.pending,...summary.recent,...summary.news].find(i=>i.key===input.key&&i.version===input.version);if(!item)throw new AccessError('This notification changed or is no longer active. Refresh and review the latest update.',409);const saved=await db.ref(seenPath+'/'+item.key).transaction(current=>applyNotificationSeen(current,item,generatedAt));if(!saved.committed||!Object.hasOwn(saved.snapshot?.val()?.versions||{},item.version))throw new AccessError('Seen status could not be confirmed. Please retry.',409);return {ok:true,key:item.key,version:item.version,seen:true};}
    return {ok:true,...summary};
   }
+  if(action==='study-material-read'){
+   if(token)await principal(token);
+   else{
+    const view=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
+    if(view?.error){const error=new AccessError(view.error,view.status);error.curtainRequired=view.curtainRequired;throw error;}
+   }
+   const {classId,subject}=input;
+   let groups;
+   try{groups=studyMaterialSubjects(await read('cbse/draft'),classId);}
+   catch(e){throw new AccessError(e.message,400);}
+   const subjects=[...groups].map(([key,{name}])=>[key,name]).sort((a,b)=>a[1].localeCompare(b[1]));
+   if(!subject)return {subjects};
+   const group=groups.get(subject);
+   if(!group)throw new AccessError('Choose a subject offered in this class.',400);
+   const scope=createHash('sha256').update(subject).digest('hex');
+   const [records,staff,access]=await Promise.all([read('cbse/studyMaterialDistribution/'+classId+'/'+scope),directoryStaff(),read('cbse/staffAccess')]);
+   const teachers=Object.entries(staff).filter(([id,person])=>person.status==='active'&&access?.[id]?.enabled&&
+    ['primary','secondary'].includes(rollWing(person))).map(([id,person])=>({id,name:rollDisplayName(person.name)}))
+    .sort((a,b)=>a.name.localeCompare(b.name));
+   const students=[...group.students.values()].sort((a,b)=>a.section.localeCompare(b.section)||
+    String(a.roll||'').localeCompare(String(b.roll||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
+   return {subjects,students,teachers,today:examCentreToday(now()),
+    records:Object.fromEntries(students.filter(({key})=>records?.[key]).map(({key})=>[key,records[key]]))};
+  }
   if(action==='exam-attendance-read'){
    let admin=false;if(token){await principal(token);admin=true;}else{const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}}
    if(!['X','XII'].includes(input.classId))throw new AccessError('Choose Class X or XII.',400);const classDraft=await read('cbse/draft/classes/'+input.classId),draft={classes:{[input.classId]:classDraft}};let paper;try{paper=examCentrePaper(draft,input);}catch(e){throw new AccessError(e.message,400);}if(input.exam==='preboard1'||input.exam==='preboard2'){let source;try{source=matchVemsAttendance(await readVemsAttendance({displayKey}),paper,draft);}catch(e){throw new AccessError(e.message,503);}if(paper.date>examCentreToday(now())){source.records={};source.note='Attendance opens on the scheduled exam date. Submit in VEMS on that day.';}const {records,...vems}=source,revision='vems_'+createHash('sha256').update(JSON.stringify(source)).digest('hex').slice(0,20);if(input.attendanceOnly===true)return revision===input.revision?{ok:true,unchanged:true,revision,serverDate:examCentreToday(now())}:{ok:true,records,revision,vems,serverDate:examCentreToday(now())};const contacts=await read('cbse/mission/students');return {ok:true,paper,students:examCentreRoster(draft,contacts,paper),records,revision,vems,serverDate:examCentreToday(now()),serverTime:now(),principal:admin};}if(input.attendanceOnly===true){const revision=await read('cbse/examCentreAttendance/'+paper.storeKey+'/revision')||0;if(revision===input.revision)return {ok:true,unchanged:true,revision,serverDate:examCentreToday(now())};const students=await read('cbse/examCentreAttendance/'+paper.storeKey+'/students')||{};return {ok:true,records:examCentreRecords({students},admin),revision,serverDate:examCentreToday(now())};}const [contacts,value]=await Promise.all([read('cbse/mission/students'),read('cbse/examCentreAttendance/'+paper.storeKey)]);return {ok:true,revision:value?.revision||0,paper,students:examCentreRoster(draft,contacts,paper),records:examCentreRecords(value||{},admin),serverDate:examCentreToday(now()),serverTime:now(),principal:admin};
@@ -1452,6 +1477,13 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(action==='mcq-principal'){mcqPrincipal=await principal(token);action=String(input.operation||'');if(!['mcq-reset-all-preview','mcq-reset-all','mcq-clear-banks-preview','mcq-clear-banks','mcq-contribution-history','mcq-manage-preview','mcq-contribution-topic','mcq-contribution-credit','mcq-contribution-delete','mcq-contribute','mcq-import-csv','mcq-question-edit','mcq-question-delete','mcq-paper-delete','mcq-paper','mcq-evaluate','mcq-answer-key','mcq-report-publish'].includes(action))throw new AccessError('Unknown Principal MCQ operation.',400);}
   if(action==='pin-submit'){
+   if(input.operation==='study-material-save'){
+    if(token)await principal(token);
+    else{
+     const view=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
+     if(view?.error){const error=new AccessError(view.error,view.status);error.curtainRequired=view.curtainRequired;throw error;}
+    }
+   }
    if(['staff-meetings','podcast-list','podcast-ack','exam-attendance-save'].includes(input.operation)){const access=await sharedView('view-version',{},session.viewerToken||'');if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}}
    if(input.operation==='roll-call'&&input.staffId===NOC_OFFICE_IC.staffId){
     if(!['object','clear','clear-group'].includes(input.rollOperation))throw new AccessError('This office PIN is for Afternoon NOC/Hold tasks.',403);
@@ -1473,7 +1505,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     }
     if(!access?.enabled||person?.status!=='active')throw new AccessError('Choose your name and enter the correct PIN.',401);
     const verified=await verifySubmissionPIN(pinId,input.pin,access,ip,directory[pinId],linkedIds);
-    action=String(input.operation||'comment');if(!['staff-meetings','task-manager','comment','teacher-comment','update-contact','update-task','conversation-start','conversation-reply','news-create','news-comment','credit-claim','mcq-contribute','mcq-import-csv','mcq-question-edit','mcq-question-delete','mcq-paper-delete','mcq-paper','mcq-evaluate','mcq-answer-key','remedial-plan','roll-call','movement','podcast-list','podcast-ack','exam-attendance-save'].includes(action))throw new AccessError('This operation requires Principal access.',403);if(!['staff-meetings','task-manager','roll-call','movement','podcast-list','podcast-ack'].includes(action)&&!missionMemberAllowed(person))throw new AccessError('This staff member is not part of the Mission team.',403);pinIdentity={decoded:{staffId:verified.id},access:verified.access};
+    action=String(input.operation||'comment');if(!['staff-meetings','task-manager','comment','teacher-comment','update-contact','update-task','conversation-start','conversation-reply','news-create','news-comment','credit-claim','mcq-contribute','mcq-import-csv','mcq-question-edit','mcq-question-delete','mcq-paper-delete','mcq-paper','mcq-evaluate','mcq-answer-key','remedial-plan','roll-call','movement','podcast-list','podcast-ack','exam-attendance-save','study-material-save'].includes(action))throw new AccessError('This operation requires Principal access.',403);if(!['staff-meetings','task-manager','roll-call','movement','podcast-list','podcast-ack','study-material-save'].includes(action)&&!missionMemberAllowed(person))throw new AccessError('This staff member is not part of the Mission team.',403);pinIdentity={decoded:{staffId:verified.id},access:verified.access};
    }
   }
   if(action==='staff-meetings-principal'||action==='staff-meetings'){
@@ -1655,6 +1687,31 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const access=await read('cbse/staffAccess/'+id);if(!access?.enabled||access.version!==pinIdentity.access.version)throw new AccessError('PIN access changed. Verify again.',403);
    let reason='',claimId='';const result=await mcqTransaction(db,'cbse/contributionCredits',current=>{try{const planned=applyCreditClaim(current||{},{...input,operation:input.claimOperation},{id},data,now());claimId=planned.claimId;reason='';return planned.next;}catch(e){reason=e.message;return;}},{restTransaction});
    if(!result.committed||!result.snapshot?.val())throw new AccessError(reason||'Credit claim was not confirmed. Retry the same claim.',409);return {ok:true,claimId};
+  }
+  if(action==='study-material-save'){
+   if(!pinIdentity)throw new AccessError('Verify your personal PIN.',403);
+   const id=pinIdentity.decoded.staffId,teacher=(await directoryStaff())[id];
+   if(teacher?.status!=='active'||!['primary','secondary'].includes(rollWing(teacher)))
+    throw new AccessError('Choose an active teacher and verify your PIN.',403);
+   const {classId,subject,changes}=input,stamp=now();
+   if(!['X','XII'].includes(classId)||typeof subject!=='string'||!subject)
+    throw new AccessError('Choose a class and subject.',400);
+   const scope=createHash('sha256').update(subject).digest('hex');
+   let reason='';
+   const result=await mcqTransaction(db,'cbse',current=>{
+    if(!current)return null;
+    const access=current.staffAccess?.[id];
+    if(!access?.enabled||access.version!==pinIdentity.access.version){reason='PIN access changed. Verify again.';return;}
+    try{
+     const group=studyMaterialSubjects(current.draft,classId).get(subject);
+     if(!group)throw Error('Choose a subject offered in this class.');
+     const classes=current.studyMaterialDistribution||{},subjects=classes[classId]||{};
+     const records=applyStudyMaterialChanges(subjects[scope],changes,group.students,rollDisplayName(teacher.name),stamp,examCentreToday(stamp));
+     return {...current,studyMaterialDistribution:{...classes,[classId]:{...subjects,[scope]:records}}};
+    }catch(e){reason=e.message;return;}
+   },{restTransaction});
+   if(!result.committed)throw new AccessError(reason||'Distribution could not be saved. Retry.',409);
+   return {ok:true};
   }
   if(action==='exam-attendance-save'||action==='exam-attendance-principal'){
 
