@@ -1,7 +1,7 @@
 import {el} from './cbse-ui.js';
 import {renderPrincipalLogin} from './cbse-principal-login.js';
 import {readStaffResponse} from './cbse-service-response.js';
-import {parseSamagamPerformersWorkbook,samagamDuration,perfectAttendanceSnapshot,parsePerfectAttendanceWorkbook} from './cbse-samagam-performers-model.js';
+import {parseSamagamPerformersWorkbook,samagamDuration,perfectAttendanceSnapshot,parsePerfectAttendanceWorkbook,parseRedZoneAttendanceWorkbook} from './cbse-samagam-performers-model.js';
 
 const access=document.getElementById('access');
 const results=document.getElementById('results'),status=document.getElementById('status');
@@ -26,9 +26,25 @@ function drawAttendance(attendance=[]){
  }
  target.append(list);
 }
-function showSlides({snapshot,attendance}){
+function drawRedZone(employees=[]){
+ const target=document.getElementById('red-zone-results');
+ target.replaceChildren();
+ if(!employees.length){target.append(el('p','The verified November red-zone list is awaiting Principal import.'));return;}
+ target.append(el('p',employees.length+' employees listed in the November red-zone report.'));
+ const list=el('ol',undefined,'attendance-honorees');
+ for(const {name,designation,days,present,percentage} of employees){
+  const row=el('li'),person=el('div');
+  person.append(el('strong',name),el('small',designation));
+  row.append(person,el('span',present+'/'+days+' days','attendance-days'),
+   el('strong',percentage.toFixed(2)+'%','attendance-percent'));
+  list.append(row);
+ }
+ target.append(list);
+}
+function showSlides({snapshot,attendance,redZone}){
  draw(snapshot);
  drawAttendance(attendance);
+ drawRedZone(redZone);
  slides.hidden=false;
  selectSlide('time');
 }
@@ -150,7 +166,21 @@ async function openPrincipal(){
    selectSlide('attendance');
    status.textContent='November 100% attendance list saved.';
   });
-  access.replaceChildren(form,attendanceForm);
+  const redZoneForm=el('form'),redZoneLabel=el('label','November Red Zone attendance workbook'),redZoneFile=el('input');
+  redZoneFile.type='file';redZoneFile.accept='.xlsx';redZoneFile.required=true;
+  redZoneLabel.append(redZoneFile);
+  redZoneForm.append(redZoneLabel,el('button','Import November Red Zone list'));
+  formAction(redZoneForm,async()=>{
+   const source=redZoneFile.files[0];
+   if(!source||source.size>1_000_000)throw Error('Choose the November Red Zone workbook under 1 MB.');
+   const employees=parseRedZoneAttendanceWorkbook(await workbookSheet(source));
+   const saved=await request('samagam-performers-import',{redZone:true,employees},user);
+   redZoneFile.value='';
+   drawRedZone(saved.redZone);
+   selectSlide('red-zone');
+   status.textContent='November red-zone attendance list saved.';
+  });
+  access.replaceChildren(form,attendanceForm,redZoneForm);
   showSlides(data);
  };
  if(auth.currentUser){await manage(auth.currentUser);return;}

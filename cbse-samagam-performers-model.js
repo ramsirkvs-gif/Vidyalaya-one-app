@@ -79,3 +79,36 @@ export function parsePerfectAttendanceWorkbook(sheet){
  }
  return perfectAttendanceSnapshot({employees});
 }
+
+export function redZoneAttendanceSnapshot(input){
+ const {employees}=input;
+ if(!Array.isArray(employees)||!employees.length||employees.length>150)
+  throw Error('Choose the November employee red-zone attendance workbook.');
+ const seen=new Set();
+ return employees.map(employee=>{
+  const name=clean(employee?.name),designation=clean(employee?.designation),key=name.toUpperCase();
+  const {days,present,percentage}=employee||{};
+  if(!name||name.length>120||!designation||designation.length>120||seen.has(key)||
+     !Number.isInteger(days)||days<1||days>30||!Number.isFinite(present)||present<0||present>=days||
+     !Number.isFinite(percentage)||percentage<0||percentage>=100||Math.abs(percentage-present/days*100)>.011)
+   throw Error('The red-zone list contains a duplicate employee or an invalid attendance figure.');
+  seen.add(key);
+  return {name,designation,days,present,percentage:Number(percentage.toFixed(2))};
+ }).sort((a,b)=>a.percentage-b.percentage);
+}
+
+export function parseRedZoneAttendanceWorkbook(sheet){
+ const text=(row,column)=>sheet.getCell(row,column).text.trim();
+ if(!/EMPLOYEES IN RED ZONE/i.test(text(1,1))||
+    !['Name','Designation','Marked days','Present','%'].every((title,index)=>text(3,[2,3,5,6,10][index])===title))
+  throw Error('Choose the November 2026 Employee Red Zone workbook.');
+ const employees=[];
+ for(let row=4;row<=sheet.rowCount;row++){
+  const name=text(row,2),designation=text(row,3),days=Number(text(row,5));
+  if(!name&&!designation&&!days)continue;
+  const percentage=sheet.getCell(row,10).value;
+  employees.push({name,designation,days,present:sheet.getCell(row,6).value,
+   percentage:typeof percentage==='number'?percentage*100:NaN});
+ }
+ return redZoneAttendanceSnapshot({employees});
+}

@@ -49,3 +49,5 @@ label,input { display:block; max-width:100%; margin-bottom:.6rem; }
 
 .attendance-red-zone { background:#fff5f4; border-color:#e8c9c6; }
 .attendance-red-zone h2 { color:#822e2d; }
+
+.attendance-red-zone .attendance-percent { color:#822e2d; }

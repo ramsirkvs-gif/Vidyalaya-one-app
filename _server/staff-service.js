@@ -1,4 +1,4 @@
-import {samagamPerformersSnapshot,perfectAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
+import {samagamPerformersSnapshot,perfectAttendanceSnapshot,redZoneAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
 import {mcqTeacherSessionRows,missionWithMCQReportResults} from '../cbse-mcq-participation.js';
@@ -1372,11 +1372,18 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const view=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
     if(view?.error){const error=new AccessError(view.error,view.status);error.curtainRequired=view.curtainRequired;throw error;}
    }
-   const [snapshot,attendance]=await Promise.all([read('cbse/chamber/samagamPerformers'),read('cbse/chamber/perfectAttendanceNovember2026')]);
-   return {snapshot:snapshot||null,attendance:attendance||[]};
+   const [snapshot,attendance,redZone]=await Promise.all([read('cbse/chamber/samagamPerformers'),read('cbse/chamber/perfectAttendanceNovember2026'),read('cbse/chamber/redZoneAttendanceNovember2026')]);
+   return {snapshot:snapshot||null,attendance:attendance||[],redZone:redZone||[]};
   }
   if(action==='samagam-performers-import'){
    await principal(token);
+   if(input.redZone===true){
+    let redZone;
+    try{redZone=redZoneAttendanceSnapshot(input);}
+    catch(error){throw new AccessError(error.message,400);}
+    await db.ref('cbse/chamber/redZoneAttendanceNovember2026').set(redZone);
+    return {redZone};
+   }
    if(input.attendance===true){
     let attendance;
     try{attendance=perfectAttendanceSnapshot(input);}
