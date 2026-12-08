@@ -109,7 +109,7 @@ function renderMissionContent(force=false){
   const segments=[
    ['🪙 Team Contribution Credit',{tab:'credits'}],
    ['MCQ महाअभियान',{tab:'mcq'}],['Direct Scan',{tab:'mcq',mcq:'scan'}],['Offline MCQ Marks Entry',{tab:'mcq',mcq:'offline'}],
-   ['Remedial Class Manager',{tab:'remedial'}],['Completed Remedial Classes',{tab:'completed-remedial'}],['Winter Break TT & Attendance',{tab:'winter-timetable'}],
+   ['Remedial Class Manager',{tab:'remedial'}],['Completed Remedial Classes',{tab:'completed-remedial'}],['Winter Break TT & Attendance (Upload NOC from Parents)',{tab:'winter-timetable'}],
    ['PB-2 Date Sheet & On-Gate Attendance',{tab:'board-dates',exam:'preboard2'}],['CBSE Date Sheet 2027 & Student Attendance',{tab:'board-dates',exam:'cbse'}],
    ['Study Material Distribution and Print for Sign/Upload',{tab:'study-material'}]
   ];
