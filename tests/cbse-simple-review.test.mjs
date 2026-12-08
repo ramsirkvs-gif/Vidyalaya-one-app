@@ -19,3 +19,20 @@ test('a combined list shows how eighteen selected students split across sections
  const {sectionReviewBreakdown}=await import('../cbse-teacher-review.js'),rows=Array.from({length:62},(_,i)=>({key:String(i),person:{classId:'XII',sectionId:i<31?'d':'e',section:i<31?'D':'E'}})),listed=rows.filter((_,i)=>i<8||i>=31&&i<41),split=sectionReviewBreakdown(rows,listed);
  assert.deepEqual(split,[{section:'XII-D',total:31,listed:8},{section:'XII-E',total:31,listed:10}]);assert.equal(split.reduce((n,g)=>n+g.listed,0),18);
 });
+
+test('Nagendra Rai sees Chemistry progress for XII A and B without changing other papers',()=>{
+ const draft={classes:{XII:{sections:{}}}};
+ for(const section of ['A','B','C'])draft.classes.XII.sections[section.toLowerCase()]={name:section,
+  subjects:{chem:{name:'Chemistry (043)'},physics:{name:'Physics'}},
+  students:{one:{name:'Student '+section,roll:'1',subjects:{chem:true,physics:true}}}};
+ const faculty={classes:{XII:{teachers:{rai:{name:'MR. NAGENDRA RAI',designation:'PGT-Chemistry',status:'active'}}}}},mission=emptyMission();
+ mission.allocations={old:{classId:'XII',sectionId:'a',subjectId:'chem',staffId:'XII:previous'},
+  physics:{classId:'XII',sectionId:'a',subjectId:'physics',staffId:'XII:physics'}};
+ const resolved=resolvedViewingData(draft,faculty,mission);
+ const rows=teacherReviewRows('XII:rai',resolved.faculty,resolved.mission,studentIndex(draft));
+ assert.deepEqual(rows.map(row=>[row.person.section,row.subjects.map(subject=>subject.id)]),[['A',['chem']],['B',['chem']]]);
+ assert.equal(resolved.mission.allocations.physics.staffId,'XII:physics');
+ assert.equal(mission.allocations.old.staffId,'XII:previous');
+ mission.allocations.old.updatedAt=Date.parse('2026-12-09T00:00:00Z');
+ assert.equal(resolvedAllocations(draft,faculty,mission).old.staffId,'XII:previous');
+});
