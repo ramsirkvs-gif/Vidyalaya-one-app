@@ -1,4 +1,5 @@
 import {el,options,head,cell} from './cbse-ui.js';
+import {printStudyMaterialRegister} from './cbse-study-material-print.js';
 
 function control(parent,label,type='select'){
  const wrapper=el('label',label),input=el(type==='select'?'select':'input');
@@ -57,7 +58,16 @@ export function renderStudyMaterial(parent,{read,save}){
   head(thead,['Student','Section / roll','Distributed','Handover date','Saved by']);
   table.append(thead,body);
   scroll.append(table);
-  const tally=el('p');
+  const tally=el('p'),print=el('button','Print student signature sheet / Save PDF');
+  print.type='button';
+  print.onclick=()=>{
+   if(changes().length){status.textContent='Save distribution changes before printing.';return;}
+   const students=data.students.filter(student=>!section.value||student.section===section.value);
+   if(!students.length)return;
+   try{
+    printStudyMaterialRegister({classId,subject:subject.selectedOptions[0].textContent,students,records:data.records});
+   }catch(error){status.textContent=error.message;}
+  };
   const entries=data.students.map(student=>{
    const saved=data.records[student.key]||{},row=body.insertRow();
    cell(row,student.name);
@@ -97,6 +107,7 @@ export function renderStudyMaterial(parent,{read,save}){
     if(!row.hidden){total++;if(state.value==='yes')distributed++;}
    }
    tally.textContent=distributed+' of '+total+' marked distributed';
+   print.disabled=!total;
    form.dataset.portalDirty=String(!!changes().length);
   }
   section.onchange=refresh;
@@ -108,7 +119,7 @@ export function renderStudyMaterial(parent,{read,save}){
   pin.inputMode='numeric';
   pin.autocomplete='off';
   const submit=el('button','Save distribution','primary');
-  form.append(filters,tally,scroll,sign,submit);
+  form.append(filters,tally,print,scroll,sign,submit);
   submit.disabled=!data.teachers.length;
   if(submit.disabled)status.textContent='No enabled teacher PIN is available.';
   content.replaceChildren(form);
