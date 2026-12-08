@@ -20,7 +20,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
  const classControls=el('div',undefined,'winter-shortcuts'),classButtons=new Map();
  let selectedClass=['X','XII'].includes(initialClass)?initialClass:'';
  for(const classId of ['X','XII']){
-  const button=el('button','Winter Break TT – Class '+classId);
+  const button=el('button','Winter Break TT – Class '+classId+' & Take Attendance and Print');
   button.type='button';
   button.setAttribute('aria-controls','winter-class-details');
   button.onclick=()=>{
