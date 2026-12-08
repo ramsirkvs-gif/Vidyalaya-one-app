@@ -123,7 +123,7 @@ export function renderStudyMaterial(parent,{read,save}){
   upload.href='https://drive.google.com/drive/folders/1OhWmofbDO02G8kaSnZu41PdSGQMOLl22?usp=sharing';
   upload.target='_blank';
   upload.rel='noopener noreferrer';
-  const reportActions=el('div',undefined,'actions');
+  const reportActions=el('div',undefined,'study-material-report-actions');
   reportActions.append(print,upload);
   form.append(filters,tally,reportActions,scroll,sign,submit);
   submit.disabled=!data.teachers.length;

@@ -258,3 +258,28 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
 @media(max-width:480px) {
  .winter-shortcuts {grid-template-columns:1fr}
 }
+
+.study-material-report-actions {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:12px;
+ margin:12px 0;
+}
+.mission-app .study-material-report-actions > :is(button,a.button) {
+ display:grid;
+ place-items:center;
+ min-height:64px;
+ padding:12px 16px;
+ border:1px solid transparent;
+ border-radius:12px;
+ background:#244f9b;
+ color:#fff;
+ font-size:15px;
+ font-weight:800;
+ text-align:center;
+}
+.mission-app .study-material-report-actions > a.button {background:#17654d}
+.mission-app .study-material-report-actions > :is(button:enabled,a.button):hover {filter:brightness(1.12)}
+@media(max-width:600px) {
+ .study-material-report-actions {grid-template-columns:1fr}
+}
