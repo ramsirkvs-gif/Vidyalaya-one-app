@@ -6,7 +6,7 @@ import {boardDateLabel} from './cbse-board-datesheet-model.js';
 export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
  parent.dataset.winterTimetable='true';
  parent.append(el('h2',WINTER_TITLE),el('p','23 December 2026–1 January 2027'));
- const controls=el('div',undefined,'board-date-controls');
+ const controls=el('div',undefined,'winter-shortcuts');
  for(const [label,url] of [
   ['Upload signed NOC PDF in Google Drive','https://drive.google.com/drive/folders/1PN9fdvW9ELW2ZBaHyqVrTCHbIkInXrL9?usp=sharing'],
   ['Upload signed attendance in Google Drive','https://drive.google.com/drive/folders/1ql2NNQjiUS15UWkn6PtWwE9VXMTolBoE?usp=sharing']
@@ -17,14 +17,15 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
  }
  parent.append(controls);
 
- const classControls=el('div',undefined,'board-date-controls'),classButtons=new Map();
- let selectedClass=initialClass==='XII'?'XII':'X';
+ const classControls=el('div',undefined,'winter-shortcuts'),classButtons=new Map();
+ let selectedClass=['X','XII'].includes(initialClass)?initialClass:'';
  for(const classId of ['X','XII']){
   const button=el('button','Winter Break TT – Class '+classId);
   button.type='button';
+  button.setAttribute('aria-controls','winter-class-details');
   button.onclick=()=>{
-   if(classId===selectedClass||!canChange())return;
-   selectedClass=classId;
+   if(!canChange())return;
+   selectedClass=classId===selectedClass?'':classId;
    draw();
   };
   classButtons.set(classId,button);
@@ -37,17 +38,23 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
  label.append(day);
  const tableHost=el('section');
  let attendanceHost=el('section');
- parent.append(label,tableHost,attendanceHost);
+ const details=el('section');
+ details.id='winter-class-details';
+ details.append(label,tableHost,attendanceHost);
+ parent.append(details);
 
  function canChange(){
   if(document.documentElement.dataset.portalBusy==='true')return false;
   return !parent.querySelector('[data-portal-dirty="true"]')||window.confirm('Discard unsaved attendance and change the register?');
  }
  function draw(){
-  for(const [classId,button] of classButtons)button.setAttribute('aria-pressed',String(classId===selectedClass));
+  for(const [classId,button] of classButtons)button.setAttribute('aria-expanded',String(classId===selectedClass));
+  details.hidden=!selectedClass;
+  attendanceHost.remove();
+  tableHost.replaceChildren();
+  if(!selectedClass)return;
   attendance.state.winterDay=Number(day.value);
   const d=WINTER_DAYS[attendance.state.winterDay-1];
-  tableHost.replaceChildren();
   if(selectedClass==='X'){
    const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table winter-period-table'),head=el('thead'),row=el('tr');
    table.append(el('caption','Class X · Day '+d.day+' · '+boardDateLabel(d.date)+' · Break 11:00–11:30 a.m. IST'));
@@ -67,9 +74,8 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
   }else{
    tableHost.append(el('p','The Class XII period timetable is awaiting the school’s update.'));
   }
-  const nextHost=el('section');
-  attendanceHost.replaceWith(nextHost);
-  attendanceHost=nextHost;
+  attendanceHost=el('section');
+  details.append(attendanceHost);
   renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',row:winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+d.day})});
  }
  day.onchange=()=>{

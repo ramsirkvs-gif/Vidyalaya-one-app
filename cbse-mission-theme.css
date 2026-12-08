@@ -232,3 +232,32 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
 }
 .mission-home-view .master-zones .overview-choice {min-height:82px}
 #mission-summary:empty {display:none}
+
+.winter-shortcuts {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:12px;
+ margin:12px 0;
+}
+.winter-shortcuts > :is(a.button,button) {
+ display:grid;
+ place-items:center;
+ min-width:0;
+ min-height:72px;
+ padding:12px;
+ font-size:16px;
+ font-weight:700;
+ text-align:center;
+ background:#e8f2fc;
+ color:#163f66;
+ border:1px solid #aac8e5;
+ border-radius:12px;
+}
+.winter-shortcuts > button[aria-expanded="true"] {
+ background:#165764;
+ border-color:#165764;
+ color:white;
+}
+@media(max-width:480px) {
+ .winter-shortcuts {grid-template-columns:1fr}
+}
