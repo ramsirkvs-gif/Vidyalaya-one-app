@@ -119,7 +119,13 @@ export function renderStudyMaterial(parent,{read,save}){
   pin.inputMode='numeric';
   pin.autocomplete='off';
   const submit=el('button','Save distribution','primary');
-  form.append(filters,tally,print,scroll,sign,submit);
+  const upload=el('a','Upload signed distribution PDF in Google Drive','button');
+  upload.href='https://drive.google.com/drive/folders/1OhWmofbDO02G8kaSnZu41PdSGQMOLl22?usp=sharing';
+  upload.target='_blank';
+  upload.rel='noopener noreferrer';
+  const reportActions=el('div',undefined,'actions');
+  reportActions.append(print,upload);
+  form.append(filters,tally,reportActions,scroll,sign,submit);
   submit.disabled=!data.teachers.length;
   if(submit.disabled)status.textContent='No enabled teacher PIN is available.';
   content.replaceChildren(form);
