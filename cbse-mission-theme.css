@@ -216,3 +216,19 @@ body.mission-app:is(.mission-home-view,.mission-detail-view) #mission-nav button
 
 body.mission-app #mission-nav button[data-master-segment=offline-mcq]{background:#246354;color:#fff;border-color:#246354}
 .mcq-offline-only [hidden]{display:none!important}
+
+body.mission-app.mission-home-view #mission-nav {
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:8px;
+ overflow:visible;
+ white-space:normal;
+}
+body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
+ min-height:64px;
+ padding:8px 5px;
+ white-space:normal;
+ overflow-wrap:anywhere;
+}
+.mission-home-view .master-zones .overview-choice {min-height:82px}
+#mission-summary:empty {display:none}

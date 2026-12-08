@@ -106,7 +106,13 @@ function renderMissionContent(force=false){
  const active=canBrowse(),r=route();if(!active)for(const dialog of document.querySelectorAll('dialog[data-mcq-answer-key],dialog[data-credit-review]'))dialog.close();document.body.classList.toggle('mission-detail-view',r.size>0);document.body.classList.toggle('mission-home-view',!r.size);document.body.classList.toggle('mission-teacher-profile',r.has('staff'));document.body.classList.toggle('mission-mcq-view',r.get('tab')==='mcq');document.title=r.get('tab')==='mcq'?'MCQ महाअभियान | Vidyalaya One':'Mission Perfect 100 | CBSE X & XII';$('mission-tools').hidden=!editable();$('mission-signout').hidden=!principal;$('mission-manage').hidden=!editable();$('mission-principal-entry').hidden=!!editable();$('mission-view-exit').hidden=!viewer||!!principal;$('mission-principal-entry').textContent=user?'My workspace':'Principal';$('mission-principal-entry').setAttribute('aria-label',user?'Principal workspace':'Principal login');
  const nav=$('mission-nav'),navigationZone=r.get('zone')||(r.has('staff')||r.get('tab')==='teachers'||r.has('reviewStaff')?'teachers':'students');nav.replaceChildren();
  if(!r.size){
-  const segments=[['🪙 Team Contribution Credit',{tab:'credits'}],['Overview',{}],['Teacher-wise overview',{zone:'teachers'}],['Student-wise overview',{zone:'students'}],['Conversations',{tab:'conversations'}],['Team News',{tab:'news'}],['MCQs महाअभियान',{tab:'mcq'}],['Direct Scan for student specific QP',{tab:'mcq',mcq:'scan'}],['Offline MCQ Marks Entry',{tab:'mcq',mcq:'offline'}],['Remedial Class Manager',{tab:'remedial'}],['Study Material Distribution',{tab:'study-material'}],...(canBrowse()?[['PB-1 · Below 15 marks',{tab:'pb1-under-15'}]]:[]),['Weekly Updated Timetable — Team X',{tab:'team-x-timetable'}],['CBSE Date Sheet 2027 & Student Attendance',{tab:'board-dates',exam:'cbse'}],['Preboard 1 Date Sheet & Student Attendance',{tab:'board-dates',exam:'preboard1'}],['Preboard 2 Date Sheet & Student Attendance',{tab:'board-dates',exam:'preboard2'}],['Winter break TT with daily attendance report',{tab:'winter-timetable'}],['Holidays & Winter Break · Nov–Jan',{tab:'holidays'}]];
+  const segments=[
+   ['🪙 Team Contribution Credit',{tab:'credits'}],
+   ['MCQ महाअभियान',{tab:'mcq'}],['Direct Scan',{tab:'mcq',mcq:'scan'}],['Offline MCQ Marks Entry',{tab:'mcq',mcq:'offline'}],
+   ['Remedial Class Manager',{tab:'remedial'}],['Completed Remedial Classes',{tab:'completed-remedial'}],['Winter Break TT & Attendance',{tab:'winter-timetable'}],
+   ['PB-2 Date Sheet & Attendance',{tab:'board-dates',exam:'preboard2'}],['CBSE Date Sheet 2027 & Student Attendance',{tab:'board-dates',exam:'cbse'}],
+   ['Study Material Distribution',{tab:'study-material'}]
+  ];
   for(const[label,values]of segments){const item=button(label,()=>go(values));if(values.tab==='credits'){item.replaceChildren(el('span','🪙','mission-credit-coin'),el('strong','Team Contribution Credit · Merit List'));item.querySelector('.mission-credit-coin').setAttribute('aria-hidden','true');item.setAttribute('aria-label','🪙 Team Contribution Credit');}item.dataset.masterSegment=values.mcq==='scan'?'direct-scan':values.mcq==='offline'?'offline-mcq':values.tab||values.zone||'overview';if(!Object.keys(values).length)item.setAttribute('aria-current','page');nav.append(item);}
  }else{
  const back=button('← Back',navigateBack);back.disabled=!r.size;nav.append(back);
@@ -117,7 +123,8 @@ function renderMissionContent(force=false){
  }
  if(r.size){nav.append(button('Remedial Class Manager',()=>go({tab:'remedial'})));const direct=button('Direct Scan for student specific QP',()=>go({tab:'mcq',mcq:'scan'}));direct.dataset.masterSegment='direct-scan';if(r.get('tab')==='mcq'&&r.get('mcq')==='scan')direct.setAttribute('aria-current','page');nav.append(direct);}
  if(r.size){const links=[...nav.children],back=links.shift(),menu=el('details',undefined,'mission-switch-menu');menu.append(el('summary','Switch section'),...links);nav.replaceChildren(back,button('⌂ Home',()=>go({})),menu);nav.classList.add('mission-compact-nav');}else nav.classList.remove('mission-compact-nav');
- if(r.get('tab')==='mcq')$('mission-summary').replaceChildren();else renderSummary();
+ const summary=$('mission-summary');
+ if(r.size)summary.replaceChildren();else renderSummary();
  $('mission-search-input').placeholder=active?'Find a student, faculty or phone number…':'Find a student, roll number or section…';
  if(document.activeElement!==$('mission-search-input'))$('mission-search-input').value=r.get('q')||'';
  for(const[id,selected]of [['mobile-mission-home',!r.size],['mobile-mission-x',r.get('class')==='X'&&!r.has('q')],['mobile-mission-xii',r.get('class')==='XII'&&!r.has('q')],['mobile-mission-search',r.has('q')]]){if(selected)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}
@@ -126,7 +133,7 @@ function renderMissionContent(force=false){
  if(tab==='completed-remedial'){
   showCompletedRemedial(view);return;
  }
- if(!active||!r.size){
+ if(!active&&r.size){
   const completed=el('a','Completed remedial classes','button');
   completed.href='#tab=completed-remedial';view.append(completed);
  }
@@ -138,10 +145,10 @@ function renderMissionContent(force=false){
  if(tab&&active){if(!editable()&&!['teachers','academics','conversations','mcq','news','study-material','subject-students','remedial','timetable','board-dates','team-x-timetable','winter-timetable','holidays','credits'].includes(tab)){renderTeacherDirectory();return;}renderArea(tab);return;}
  if(tab&&(MONITOR_AREAS[tab]||tab==='timetable')){const area=MONITOR_AREAS[tab]||{title:'Break / remedial timetable',description:'Teacher, class, time, room and purpose for planned support sessions.'},p=panel(area.title);p.append(el('p',area.description),el('p',user?'Your Principal session is active. Complete Mission activation to open private monitoring records.':'Principal access opens feeding and reviews. Staff PIN access opens authorised student support information.','muted'));p.append(Object.assign(el('a','Open Principal workspace','button'),{href:'cbse-admin.html'}),Object.assign(el('a','Faculty PIN access','button'),{href:'cbse-staff.html'}));if(tab==='teachers')renderMonitoringTiles();return;}
  if(!cl){
-  const zone=r.get('zone'),heading=el('div',undefined,'mission-heading');heading.append(el('h2',zone==='teachers'?'Teacher-wise overview':zone==='students'?'Student-wise overview':'Overview'));view.append(heading);
-  if(editable()&&!zone)renderUpcomingRemedialClasses(view,mission,{principal:true});
+  const zone=r.get('zone');
+  if(zone){const heading=el('div',undefined,'mission-heading');heading.append(el('h2',zone==='teachers'?'Teacher-wise overview':'Student-wise overview'));view.append(heading);}
   const zones=el('div',undefined,'zone-grid master-zones');
-  if(!zone){for(const[label,value,description]of [['Teacher-wise overview','teachers','Choose X or XII, then a teacher and their students.'],['Student-wise overview','students','Choose X or XII, then a section or student.']]){const tile=button('',()=>go({zone:value}));tile.className='overview-choice';tile.append(el('strong',label),el('span',description));zones.append(tile);}}
+  if(!zone){for(const[label,value]of [['Teacher-wise overview','teachers'],['Student-wise overview','students']]){const tile=button('',()=>go({zone:value}));tile.className='overview-choice';tile.append(el('strong',label));zones.append(tile);}}
   else for(const c of ['X','XII']){const total=viewPrivate()?listPeople(c).length:entries(published?.sections).filter(([,s])=>s.classId===c).reduce((n,[,s])=>n+(Number(s.count)||0),0);zones.append(zoneCard(c,classSections(c).length,total,()=>go({zone,...(zone==='teachers'?{tab:'teachers'}:{}),class:c})));}
   for(const tile of zones.children)if(zone){const c=tile.classList.contains('class-xii')?'XII':'X';tile.append(el('small','Sections: '+classSections(c).map(([,s])=>s.name).join(', '),'zone-sections'));}view.append(zones);return;
  }
