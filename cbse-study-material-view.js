@@ -18,7 +18,7 @@ export function renderStudyMaterial(parent,{read,save}){
  const status=el('p');
  status.setAttribute('role','status');
  const content=el('div');
- parent.append(el('h2','Study Material Distribution'),filters,status,content);
+ parent.append(el('h2','Study Material Distribution and Print for Sign/Upload'),filters,status,content);
  let sequence=0;
  async function load(){
   const ticket=++sequence,classId=classInput.value,subjectKey=subject.value;
