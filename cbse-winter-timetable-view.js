@@ -2,8 +2,79 @@ import {el,options} from './cbse-ui.js';
 import {WINTER_TITLE,WINTER_PERIODS,WINTER_TIMETABLE,WINTER_DAYS,winterAttendanceDay} from './cbse-winter-timetable.js';
 import {renderExamCentreAttendance} from './cbse-exam-centre-view.js';
 import {boardDateLabel} from './cbse-board-datesheet-model.js';
-export function renderWinterTimetable(parent,{draft,attendance}){
- parent.dataset.winterTimetable='true';parent.append(el('h2',WINTER_TITLE));const banner=el('section',undefined,'preboard-date-banner');banner.append(el('h3','Class X · Sections A, B, C & D'),el('p','23 December 2026–1 January 2027 · First 10 calendar days of the saved 20-day winter break'),el('strong','8:00 a.m.–2:30 p.m. IST · Break: 11:00–11:30 a.m.'));parent.append(banner);
- const label=el('label','Choose teaching day'),day=el('select');day.name='winter-day';options(day,WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)]),String(attendance.state.winterDay||1));label.append(day);parent.append(label);const tableHost=el('section'),attendanceHost=el('section');parent.append(tableHost,attendanceHost);
- const draw=()=>{attendance.state.winterDay=Number(day.value);tableHost.replaceChildren();const d=WINTER_DAYS[Number(day.value)-1],scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table winter-period-table'),head=el('thead'),row=el('tr');table.append(el('caption','Day '+d.day+' · '+boardDateLabel(d.date)+' · '+(d.pattern==='odd'?'Days 1, 3, 5, 7, 9':'Days 2, 4, 6, 8, 10')));for(const title of ['Class',...WINTER_PERIODS])row.append(el('th',title));head.append(row);table.append(head);const body=el('tbody');for(const [section,lessons]of Object.entries(WINTER_TIMETABLE[d.pattern])){const tr=el('tr');tr.append(el('th','X-'+section));lessons.forEach(text=>tr.append(el('td',text)));body.append(tr);}table.append(body);scroll.append(table);tableHost.append(scroll);renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',row:winterAttendanceDay(draft,{classId:'X',paperId:'winter|X|'+d.day})});};day.onchange=()=>{if(document.documentElement.dataset.portalBusy==='true'){day.value=String(attendance.state.winterDay);return;}if(parent.querySelector('[data-portal-dirty="true"]')&&!window.confirm('Discard unsaved attendance and change day?')){day.value=String(attendance.state.winterDay);return;}draw();};draw();
+
+export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
+ parent.dataset.winterTimetable='true';
+ parent.append(el('h2',WINTER_TITLE),el('p','23 December 2026–1 January 2027'));
+ const controls=el('div',undefined,'board-date-controls');
+ for(const [label,url] of [
+  ['Upload signed NOC PDF in Google Drive','https://drive.google.com/drive/folders/1PN9fdvW9ELW2ZBaHyqVrTCHbIkInXrL9?usp=sharing'],
+  ['Upload signed attendance in Google Drive','https://drive.google.com/drive/folders/1ql2NNQjiUS15UWkn6PtWwE9VXMTolBoE?usp=sharing']
+ ]){
+  const link=el('a',label,'button');
+  Object.assign(link,{href:url,target:'_blank',rel:'noopener noreferrer'});
+  controls.append(link);
+ }
+ parent.append(controls);
+
+ const classControls=el('div',undefined,'board-date-controls'),classButtons=new Map();
+ let selectedClass=initialClass==='XII'?'XII':'X';
+ for(const classId of ['X','XII']){
+  const button=el('button','Winter Break TT – Class '+classId);
+  button.type='button';
+  button.onclick=()=>{
+   if(classId===selectedClass||!canChange())return;
+   selectedClass=classId;
+   draw();
+  };
+  classButtons.set(classId,button);
+  classControls.append(button);
+ }
+ parent.append(classControls);
+ const label=el('label','Choose teaching day'),day=el('select');
+ day.name='winter-day';
+ options(day,WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)]),String(attendance.state.winterDay||1));
+ label.append(day);
+ const tableHost=el('section');
+ let attendanceHost=el('section');
+ parent.append(label,tableHost,attendanceHost);
+
+ function canChange(){
+  if(document.documentElement.dataset.portalBusy==='true')return false;
+  return !parent.querySelector('[data-portal-dirty="true"]')||window.confirm('Discard unsaved attendance and change the register?');
+ }
+ function draw(){
+  for(const [classId,button] of classButtons)button.setAttribute('aria-pressed',String(classId===selectedClass));
+  attendance.state.winterDay=Number(day.value);
+  const d=WINTER_DAYS[attendance.state.winterDay-1];
+  tableHost.replaceChildren();
+  if(selectedClass==='X'){
+   const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table winter-period-table'),head=el('thead'),row=el('tr');
+   table.append(el('caption','Class X · Day '+d.day+' · '+boardDateLabel(d.date)+' · Break 11:00–11:30 a.m. IST'));
+   for(const title of ['Class',...WINTER_PERIODS])row.append(el('th',title));
+   head.append(row);
+   table.append(head);
+   const body=el('tbody');
+   for(const [section,lessons] of Object.entries(WINTER_TIMETABLE[d.pattern])){
+    const tr=el('tr');
+    tr.append(el('th','X-'+section));
+    lessons.forEach(text=>tr.append(el('td',text)));
+    body.append(tr);
+   }
+   table.append(body);
+   scroll.append(table);
+   tableHost.append(scroll);
+  }else{
+   tableHost.append(el('p','The Class XII period timetable is awaiting the school’s update.'));
+  }
+  const nextHost=el('section');
+  attendanceHost.replaceWith(nextHost);
+  attendanceHost=nextHost;
+  renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',row:winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+d.day})});
+ }
+ day.onchange=()=>{
+  if(!canChange()){day.value=String(attendance.state.winterDay);return;}
+  draw();
+ };
+ draw();
 }

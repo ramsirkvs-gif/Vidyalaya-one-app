@@ -110,7 +110,7 @@ function renderMissionContent(force=false){
    ['🪙 Team Contribution Credit',{tab:'credits'}],
    ['MCQ महाअभियान',{tab:'mcq'}],['Direct Scan',{tab:'mcq',mcq:'scan'}],['Offline MCQ Marks Entry',{tab:'mcq',mcq:'offline'}],
    ['Remedial Class Manager',{tab:'remedial'}],['Completed Remedial Classes',{tab:'completed-remedial'}],['Winter Break TT & Attendance',{tab:'winter-timetable'}],
-   ['PB-2 Date Sheet & Attendance',{tab:'board-dates',exam:'preboard2'}],['CBSE Date Sheet 2027 & Student Attendance',{tab:'board-dates',exam:'cbse'}],
+   ['PB-2 Date Sheet & On-Gate Attendance',{tab:'board-dates',exam:'preboard2'}],['CBSE Date Sheet 2027 & Student Attendance',{tab:'board-dates',exam:'cbse'}],
    ['Study Material Distribution',{tab:'study-material'}]
   ];
   for(const[label,values]of segments){const item=button(label,()=>go(values));if(values.tab==='credits'){item.replaceChildren(el('span','🪙','mission-credit-coin'),el('strong','Team Contribution Credit · Merit List'));item.querySelector('.mission-credit-coin').setAttribute('aria-hidden','true');item.setAttribute('aria-label','🪙 Team Contribution Credit');}item.dataset.masterSegment=values.mcq==='scan'?'direct-scan':values.mcq==='offline'?'offline-mcq':values.tab||values.zone||'overview';if(!Object.keys(values).length)item.setAttribute('aria-current','page');nav.append(item);}

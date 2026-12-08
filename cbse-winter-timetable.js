@@ -7,9 +7,12 @@ export const WINTER_TIMETABLE={
 };
 export const WINTER_DAYS=Array.from({length:10},(_,i)=>({day:i+1,date:new Date(Date.UTC(2026,11,23+i)).toISOString().slice(0,10),pattern:i%2?'even':'odd'}));
 export function winterAttendanceDay(draft,input){
- const day=WINTER_DAYS.find(d=>input.paperId==='winter|X|'+d.day);if(input.classId!=='X'||!day)throw Error('Choose a winter-break teaching day for Class X.');
- const sections=Object.entries(draft.classes?.X?.sections||{}).filter(([,s])=>['A','B','C','D'].includes(String(s.name).trim().toUpperCase())),studentKeys=sections.flatMap(([sid,s])=>Object.keys(s.students||{}).map(id=>'X:'+sid+':'+id));
- return {...day,id:input.paperId,name:'Winter break · Day '+day.day,classId:'X',exam:'winter',codes:['WINTER'],codeConfirmed:true,studentKeys,storeKey:'winter_X_'+day.date.replaceAll('-','')+'_WINTER'};
+ const {classId,paperId}=input;
+ const day=WINTER_DAYS.find(d=>paperId==='winter|'+classId+'|'+d.day);
+ if(!['X','XII'].includes(classId)||!day)throw Error('Choose Class X or XII and a winter-break teaching day.');
+ const sections=Object.entries(draft.classes?.[classId]?.sections||{});
+ const studentKeys=sections.flatMap(([sectionId,section])=>Object.keys(section.students||{}).map(id=>classId+':'+sectionId+':'+id));
+ return {...day,id:paperId,name:'Winter break · Class '+classId+' · Day '+day.day,classId,exam:'winter',codes:['WINTER'],codeConfirmed:true,studentKeys,storeKey:'winter_'+classId+'_'+day.date.replaceAll('-','')+'_WINTER'};
 }
 
 // The PDF uses abbreviated names; match only its seven teachers and known
