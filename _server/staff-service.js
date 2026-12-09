@@ -1,5 +1,5 @@
 import {openInspectionTimetable} from './inspection-observation-sealed.js';
-import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations} from './inspection-observation.js';
+import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionObservers,inspectionPlanForView} from './inspection-observation.js';
 import {samagamPerformersSnapshot,perfectAttendanceSnapshot,redZoneAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
@@ -1408,7 +1408,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(input.operation==='read'){
     const value=await read(path);
     const teachers=value?.teachers||[];
-    return {ok:true,teachers,designations:inspectionDesignations(teachers),observers:value?.observers||[],periods:inspectionPeriods,plan:value?.plan||{revision:0}};
+    return {ok:true,teachers,designations:inspectionDesignations(teachers),observers:inspectionObservers,periods:inspectionPeriods,plan:inspectionPlanForView(value?.plan)};
    }
    if(!['save','import'].includes(input.operation))throw new AccessError('Choose read, import or save.',400);
    let failure='';
@@ -1420,7 +1420,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
       return {...inspectionSource(source),plan:{revision:0}};
      }
      if(!current?.teachers?.length)throw Error('Import the Wednesday timetable first.');
-     return {...current,plan:inspectionDraft(current.plan,input,now(),current)};
+     return {...current,plan:inspectionDraft(current.plan,input,now(),{teachers:current.teachers,observers:inspectionObservers})};
     }catch(error){failure=error.message;return;}
    });
    if(!saved.committed)throw new AccessError(failure||'Inspection plan could not be saved.',409);

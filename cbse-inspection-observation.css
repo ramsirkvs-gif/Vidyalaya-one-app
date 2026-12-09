@@ -14,16 +14,22 @@
 .inspection-planner td :is(small,span,select) {display:block}
 .inspection-planner td select {width:100%;margin-top:4px}
 .inspection-planner tbody tr:nth-child(even) {background:#f0f6f6}
-.inspection-planner tbody tr.inspection-absent {background:#fce9e5}
 .inspection-import {display:grid;gap:12px;max-width:660px}
 .inspection-import label {display:grid;gap:4px}
 .inspection-import textarea {width:100%;resize:vertical}
 .inspection-import button {justify-self:start}
-.inspection-targets {display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:14px 0;padding:12px;border:1px solid #b7cdd0;border-radius:10px}
-.inspection-targets label {display:grid;gap:4px;flex:1 1 185px;min-width:0}
-.inspection-targets select {width:100%;min-width:0;padding:8px}
 .inspection-table-actions {
  position:sticky;bottom:0;z-index:2;display:flex;align-items:center;flex-wrap:wrap;gap:12px;
  padding:10px 12px;background:#eef6f5;border:1px solid #b7cdd0;border-radius:0 0 10px 10px;
 }
 .inspection-table-actions button {font-weight:750}
+.inspection-observer-grid {table-layout:fixed;min-width:1870px!important}
+.inspection-observer-grid th[scope="col"]:first-child,.inspection-observer-grid th[scope="row"] {width:170px;left:0;z-index:2}
+.inspection-observer-grid th[scope="row"] {background:#e8f1f3;color:#173646}
+.inspection-observer-grid select {max-width:100%;min-height:42px}
+.inspection-teacher-availability {margin-top:16px}
+.inspection-teacher-availability summary {cursor:pointer;font-weight:700}
+.inspection-teacher-availability input[type="search"] {margin:10px 0}
+.inspection-availability-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px}
+.inspection-availability-list label {display:flex;align-items:start;gap:8px;padding:7px}
+.inspection-availability-list label[hidden] {display:none}

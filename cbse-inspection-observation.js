@@ -19,7 +19,7 @@ async function downloadReport(observer,rows){
  doc.setFontSize(19).text('Classroom Observation Schedule',12,23);
  doc.setFont('helvetica','normal').setFontSize(10).text('Annual Panel Inspection 2026–27  |  '+dateLabel,12,33);
  doc.setTextColor('#173646').setFont('helvetica','bold').setFontSize(12);
- doc.text('Observer: '+observerLabel(observer)+', Principal',12,53);
+ doc.text('Observer: '+observerLabel(observer)+(observer==='Pramod Parashar'?', Headmaster':', Principal'),12,53);
  doc.autoTable({
   startY:59,margin:{left:12,right:12,top:15,bottom:15},
   head:[['Period / time','Teacher / wing','Class / subject','Observation notes']],
@@ -39,149 +39,134 @@ async function downloadReport(observer,rows){
 
 export function renderInspectionObservation(host,{data,save}){
  const {teachers,observers,periods,designations=[]}=data;
- let revision=data.plan.revision,saving=false;
+ let revision=data.plan.revision,saving=false,dirty=false;
  const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]);
- const form=el('form',undefined,'inspection-planner');
- const toolbar=el('div',undefined,'inspection-toolbar'),reports=el('div',undefined,'inspection-report-actions'),status=el('p');
+ const form=el('form',undefined,'inspection-planner'),status=el('p');
  status.setAttribute('role','status');
- const search=el('input');search.type='search';search.placeholder='Find a teacher';search.setAttribute('aria-label','Find a teacher');
- const saveButton=button('Save private plan',savePlan);
- const tableSave=button('Save assignments',savePlan),tableSaveStatus=el('span','All changes saved');
- tableSaveStatus.setAttribute('role','status');
- const tableActions=el('div',undefined,'inspection-table-actions');
- tableActions.append(tableSave,tableSaveStatus);
- const targets=el('fieldset',undefined,'inspection-targets');
- targets.append(el('legend','Select a target teacher for an observer'));
- function targetField(text){
-  const label=el('label',text),select=el('select');
-  label.append(select);
-  targets.append(label);
-  return select;
+ form.onsubmit=event=>event.preventDefault();
+
+ const table=el('table',undefined,'inspection-observer-grid'),head=table.createTHead().insertRow();
+ for(const caption of ['Observer',...periods.map((time,i)=>'P'+(i+1)+' · '+time)]){
+  const title=el('th',caption);title.scope='col';head.append(title);
  }
- const observerPick=targetField('Observer Principal'),teacherPick=targetField('Target teacher'),periodPick=targetField('Observation period');
- options(observerPick,[['','Choose observer'],...observers.map(name=>[name,observerLabel(name)])]);
- const addTarget=button('Assign observation',()=>{
-  if(addTarget.disabled)return;
-  const teacher=Number(teacherPick.value),period=Number(periodPick.value);
-  const select=rowControls[teacher].selects.get(period);
-  select.value=observerPick.value;
-  select.onchange();
- });
- targets.append(addTarget);
- observerPick.onchange=teacherPick.onchange=periodPick.onchange=refreshTargetPicker;
- const table=el('table'),head=table.createTHead().insertRow();
- for(const caption of ['No.','Teacher','Absent',...periods.map((time,i)=>'P'+(i+1)+' · '+time)])head.append(el('th',caption));
- const rows=table.createTBody(),scroll=el('div',undefined,'inspection-table-scroll');
+ const body=table.createTBody(),scroll=el('div',undefined,'inspection-table-scroll');
  scroll.append(table);
+ scroll.tabIndex=0;
+ scroll.setAttribute('aria-label','Observer assignments by period');
+ const controls=[];
+ for(const observer of observers){
+  const row=body.insertRow(),heading=el('th',observerLabel(observer));
+  heading.scope='row';row.append(heading);
+  for(const [period] of periods.entries()){
+   const select=el('select');
+   select.setAttribute('aria-label',observerLabel(observer)+' · Period '+(period+1));
+   select.onchange=()=>assign(observer,period,select.value);
+   row.insertCell().append(select);
+   controls.push({observer,period,select});
+  }
+ }
+
+ const saveButton=button('Save assignments',savePlan);
+ const tableActions=el('div',undefined,'inspection-table-actions');
+ tableActions.append(saveButton,status);
+ const reports=el('div',undefined,'inspection-report-actions');
  const printButtons=observers.map(observer=>button('A4 PDF · '+observerLabel(observer),async()=>{
-  try{
-   const report=periods.flatMap((time,period)=>teachers.flatMap(([name,wing,slots],i)=>
-    !absent.has(i)&&assignments[i+'-'+period]===observer?[[String(period+1)+'\n'+time,[name,designations[i],wing].filter(Boolean).join('\n'),slots[period].replaceAll('📍','Room / note: '),'']]:[]));
-   if(!report.length){status.textContent='Assign at least one classroom to '+observer+' before downloading.';return;}
-   await downloadReport(observer,report);
-  }catch(error){if(host.isConnected)status.textContent=error.message;}
+  const report=periods.flatMap((time,period)=>teachers.flatMap(([name,wing,slots],i)=>
+   !absent.has(i)&&assignments[i+'-'+period]===observer?
+    [[String(period+1)+'\n'+time,[name,designations[i],wing].filter(Boolean).join('\n'),slots[period].replaceAll('📍','Room / note: '),'']]:[]));
+  if(!report.length){status.textContent='Assign a classroom to '+observerLabel(observer)+' before downloading.';return;}
+  try{await downloadReport(observer,report);}
+  catch(error){if(host.isConnected)status.textContent=error.message;}
  }));
  reports.append(...printButtons);
- toolbar.append(search,saveButton);
- form.append(el('h3','Classroom Observation'),el('p',dateLabel+' · Annual Panel Inspection'),targets,toolbar,status,reports,scroll,tableActions);
- form.onsubmit=event=>event.preventDefault();
- host.append(form);
- const rowControls=teachers.map(([name,wing,slots],i)=>{
-  const row=rows.insertRow();
-  row.insertCell().textContent=String(i+1);
-  const teacher=row.insertCell();
-  teacher.append(el('strong',name),el('small',[designations[i],wing].filter(Boolean).join(' · ')));
-  const check=el('input');check.type='checkbox';check.checked=absent.has(i);check.setAttribute('aria-label','Absent: '+name);
-  row.insertCell().append(check);
-  const selects=new Map();
-  for(const [period,lesson] of slots.entries()){
-   const cell=row.insertCell();
-   if(!lesson){cell.textContent='—';continue;}
-   const key=i+'-'+period,select=el('select');
-   options(select,[['','Unassigned'],...observers.map(observer=>[observer,observerLabel(observer)])],assignments[key]||'');
-   select.setAttribute('aria-label',name+' · Period '+(period+1)+' observer');
-   select.onchange=()=>{
-    if(select.value&&hasConflict(i,period,select.value)){
-     const message=observerLabel(select.value)+' already has an observation in Period '+(period+1)+' ('+periods[period]+'). Choose a different observer or period.';
-     select.value=assignments[key]||'';
-     status.textContent=message;
-     window.alert(message);
-     return;
-    }
-    if(select.value)assignments[key]=select.value;
-    else delete assignments[key];
-    markDirty();
-   };
-   cell.append(el('span',lesson),select);
-   selects.set(period,select);
-  }
+
+ const attendance=el('details',undefined,'inspection-teacher-availability');
+ attendance.append(el('summary','Teacher availability · mark last-minute absences'));
+ const search=el('input');search.type='search';search.placeholder='Find a teacher';search.setAttribute('aria-label','Find a teacher');
+ const roster=el('div',undefined,'inspection-availability-list');
+ const checks=teachers.map(([name,wing],i)=>{
+  const row=el('label'),check=el('input');
+  check.type='checkbox';check.checked=absent.has(i);check.setAttribute('aria-label','Absent: '+name);
+  row.append(check,el('span',[name,designations[i],wing].filter(Boolean).join(' · ')));
   check.onchange=()=>{
-   if(check.checked)absent.add(i);
-   else{
-    absent.delete(i);
-    for(let period=0;period<periods.length;period++){
+   if(check.checked){
+    absent.add(i);
+    for(const period of periods.keys()){
      const key=i+'-'+period;
-     if(assignments[key]&&hasConflict(i,period,assignments[key])){
+     if(assignments[key])delete assignments[key];
+    }
+   }else{
+    absent.delete(i);
+    for(const period of periods.keys()){
+     const key=i+'-'+period,observer=assignments[key];
+     if(observer&&Object.entries(assignments).some(([other,name])=>
+      other!==key&&name===observer&&other.endsWith('-'+period)&&!absent.has(Number(other.split('-')[0])))){
       delete assignments[key];
-      selects.get(period).value='';
      }
     }
    }
-   markDirty();
+   change();
   };
-  return {row,check,selects,name};
+  roster.append(row);
+  return {row,check,name};
  });
- function hasConflict(teacher,period,observer){
-  return teachers.some((_,i)=>i!==teacher&&!absent.has(i)&&assignments[i+'-'+period]===observer);
- }
- function refreshTargetPicker(){
-  const observer=observerPick.value;
-  const teacherRows=teachers.flatMap(([name,wing,slots],i)=>
-   !absent.has(i)&&slots.some(Boolean)?[[String(i),[String(i+1)+'. '+name,designations[i],wing].filter(Boolean).join(' · ')]]:[]);
-  options(teacherPick,[['','Choose teacher'],...teacherRows],teacherPick.value);
-  const index=teacherPick.value;
-  const available=observer&&index!==''?teachers[Number(index)][2].flatMap((lesson,period)=>
-   lesson&&!assignments[index+'-'+period]?
-    [[String(period),'P'+(period+1)+' · '+periods[period]+' · '+lesson]]:[]):[];
-  options(periodPick,[['',observer&&index!==''&&!available.length?'No unassigned period available':'Choose period'],...available],periodPick.value);
-  teacherPick.disabled=!observer||saving;
-  periodPick.disabled=!available.length||saving;
-  addTarget.disabled=saving||!observer||index===''||periodPick.value==='';
+ search.oninput=()=>{
+  const query=search.value.trim().toLowerCase();
+  for(const {row,name} of checks)row.hidden=!name.toLowerCase().includes(query);
+ };
+ attendance.append(search,roster);
+
+ form.append(el('h3','Classroom Observation'),el('p',dateLabel+' · Annual Panel Inspection'),scroll,tableActions,reports,attendance);
+ host.append(form);
+
+ function assign(observer,period,key){
+  const previous=Object.keys(assignments).find(id=>id.endsWith('-'+period)&&assignments[id]===observer&&!absent.has(Number(id.split('-')[0])));
+  if(key&&assignments[key]&&assignments[key]!==observer){
+   const message='This teacher is already assigned to '+observerLabel(assignments[key])+' in Period '+(period+1)+'.';
+   refresh();
+   status.textContent=message;
+   window.alert(message);
+   return;
+  }
+  if(previous)delete assignments[previous];
+  if(key)assignments[key]=observer;
+  change();
  }
  function refresh(){
-  const dirty=form.dataset.portalDirty==='true';
-  saveButton.disabled=tableSave.disabled=!dirty||saving;
-  tableSaveStatus.textContent=saving?'Saving assignments…':dirty?'Unsaved assignments':'All changes saved';
-  printButtons.forEach(button=>button.disabled=dirty||saving);
-  refreshTargetPicker();
-  for(const [i,{row,check,selects}] of rowControls.entries()){
-   row.classList.toggle('inspection-absent',absent.has(i));
-   check.disabled=saving;
-   for(const select of selects.values())select.disabled=saving||absent.has(i);
+  for(const {observer,period,select} of controls){
+   const choices=teachers.flatMap(([name,wing,slots],i)=>{
+    const key=i+'-'+period;
+    if(absent.has(i)||!slots[period])return [];
+    const assigned=assignments[key];
+    const text=[name,designations[i],slots[period]].filter(Boolean).join(' · ');
+    return [[key,text+(assigned&&assigned!==observer?' · '+observerLabel(assigned):'')]];
+   });
+   const current=choices.find(([key])=>assignments[key]===observer)?.[0]||'';
+   options(select,[['','Unassigned'],...choices],current);
+   select.disabled=saving;
   }
+  for(const {check} of checks)check.disabled=saving;
+  saveButton.disabled=!dirty||saving;
+  for(const print of printButtons)print.disabled=dirty||saving;
+  status.textContent=saving?'Saving assignments…':dirty?'Unsaved assignments':'All changes saved';
  }
- function markDirty(){
-  form.dataset.portalDirty='true';
-  status.textContent='Save the private plan before downloading the observer PDFs.';
+ function change(){
+  form.dataset.portalDirty='true';dirty=true;
   refresh();
  }
  async function savePlan(){
-  if(saving||form.dataset.portalDirty!=='true')return;
-  saving=true;
-  form.setAttribute('inert','');
-  status.textContent='Saving private plan…';
-  refresh();
+  if(saving||!dirty)return;
+  saving=true;form.setAttribute('inert','');refresh();
+  let failure='';
   try{
    const result=await save({operation:'save',expectedRevision:revision,assignments,absent:[...absent].sort((a,b)=>a-b)});
    revision=result.plan.revision;
-   form.dataset.portalDirty='false';
-   status.textContent='Private plan saved.';
-  }catch(error){status.textContent=error.message;}
-  finally{saving=false;form.removeAttribute('inert');refresh();if(form.dataset.portalDirty==='true')tableSaveStatus.textContent=status.textContent;}
+   form.dataset.portalDirty='false';dirty=false;
+  }catch(error){failure=error.message;}
+  finally{
+   saving=false;form.removeAttribute('inert');refresh();
+   if(failure)status.textContent=failure;
+  }
  }
- search.oninput=()=>{
-  const query=search.value.trim().toLowerCase();
-  for(const {row,name} of rowControls)row.hidden=!name.toLowerCase().includes(query);
- };
  refresh();
 }

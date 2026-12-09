@@ -1,5 +1,11 @@
 import {createHash} from 'node:crypto';
 
+export const inspectionObservers=['Omprakash','Vinay Kumar','Neeraj Singh Meena','Pramod Parashar'];
+const observerAliases={'Om Prakash':'Omprakash','Neeraj Meena':'Neeraj Singh Meena'};
+export function inspectionPlanForView(plan){
+ const assignments=Object.fromEntries(Object.entries(plan?.assignments||{}).map(([key,name])=>[key,observerAliases[name]||name]));
+ return {...plan,revision:plan?.revision||0,assignments};
+}
 export const inspectionPeriods=['08:20–09:00','09:00–09:40','09:40–10:20','10:20–11:00','11:30–12:10','12:10–12:50','12:50–13:30','13:30–14:10'];
 
 const validText=(value,limit)=>typeof value==='string'&&value.trim()===value&&value.length>0&&value.length<=limit;
