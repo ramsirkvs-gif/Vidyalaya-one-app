@@ -66,3 +66,24 @@ test('advance leave caps custom text at 20 characters and preserves earlier type
  },admin,staff,now);
  assert.equal(reviewed.advanceLeaves.custom.leaveKind,state.advanceLeaves.custom.leaveKind);
 });
+
+test('teachers can update or delete their own current leave and restore Roll Call without changing other dates',()=>{
+ const dayNow=Date.parse('2026-11-09T04:00:00Z');
+ const original=applyRollCall({},input,actor,staff,now,'leave');
+ const update={...input,rollOperation:'advance-leave-update',leaveId:'leave',expectedRevision:1,requestId:'staff_update',dates:['2026-11-11']};
+ const other={id:'X:two',name:'Other Teacher'};
+ assert.throws(()=>applyRollCall(original,update,other,staff,dayNow),/concerned employee/);
+ const updated=applyRollCall(original,update,actor,staff,dayNow);
+ assert.equal(activeAdvanceLeave(updated.advanceLeaves,[actor.id],'2026-11-09'),null);
+ assert.ok(activeAdvanceLeave(updated.advanceLeaves,[actor.id],'2026-11-11'));
+ assert.deepEqual(applyRollCall(updated,update,actor,staff,dayNow),updated);
+ const remove={rollOperation:'advance-leave-delete',leaveId:'leave',expectedRevision:2,confirmDelete:true};
+ assert.throws(()=>applyRollCall(updated,remove,other,staff,dayNow),/Only the owner/);
+ const removed=applyRollCall(updated,remove,actor,staff,dayNow);
+ assert.equal(removed.advanceLeaves.leave,undefined);
+ assert.equal(Object.values(removed.deletedRecords)[0].deletedBy,actor.id);
+ assert.throws(()=>applyRollCall(original,{...remove,expectedRevision:1},actor,staff,Date.parse('2026-11-10T04:00:00Z')),/eligible/);
+ const cancelled=applyRollCall(original,{rollOperation:'advance-leave-cancel',leaveId:'leave',expectedRevision:1,dates:['2026-11-09']},actor,staff,dayNow);
+ assert.equal(activeAdvanceLeave(cancelled.advanceLeaves,[actor.id],'2026-11-09'),null);
+ assert.ok(activeAdvanceLeave(cancelled.advanceLeaves,[actor.id],'2026-11-11'));
+});
