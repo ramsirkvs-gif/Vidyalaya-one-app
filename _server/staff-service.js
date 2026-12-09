@@ -1,3 +1,4 @@
+import {openInspectionTimetable} from './inspection-observation-sealed.js';
 import {inspectionDraft,inspectionSource,inspectionPeriods} from './inspection-observation.js';
 import {samagamPerformersSnapshot,perfectAttendanceSnapshot,redZoneAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
@@ -1414,7 +1415,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     try{
      if(input.operation==='import'){
       if(current?.teachers?.length)throw Error('The inspection timetable has already been imported.');
-      return {...inspectionSource(input),plan:{revision:0}};
+      const source=input.setupCode===undefined?input:openInspectionTimetable(input.setupCode);
+      return {...inspectionSource(source),plan:{revision:0}};
      }
      if(!current?.teachers?.length)throw Error('Import the Wednesday timetable first.');
      return {...current,plan:inspectionDraft(current.plan,input,now(),current)};

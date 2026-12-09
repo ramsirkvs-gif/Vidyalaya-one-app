@@ -97,28 +97,41 @@ inspectionButton.onclick=async()=>{
   const data=await request({operation:'read'});
   if(!isCurrent())return;
   if(data.teachers.length){showPlan(data);return;}
-  status.textContent='Choose the timetable JSON file or paste its contents to set up the private plan.';
+  status.textContent='Choose the original Daily Time Table and Arrangement portal PDF, or enter the private setup code.';
   const form=document.createElement('form'),label=document.createElement('label'),file=document.createElement('input'),submit=document.createElement('button');
   form.className='inspection-import';
-  label.textContent='Inspection timetable JSON ';
-  file.type='file';file.accept='.json,application/json';
+  label.textContent='Inspection timetable PDF or JSON ';
+  file.type='file';file.accept='.pdf,application/pdf,.json,application/json';
+  const codeLabel=document.createElement('label'),code=document.createElement('input');
+  codeLabel.textContent='Private setup code';
+  code.type='password';code.autocomplete='off';code.maxLength=43;
+  codeLabel.append(code);
   const pasteLabel=document.createElement('label'),paste=document.createElement('textarea');
   pasteLabel.textContent='Or paste timetable JSON ';
   paste.rows=5;paste.spellcheck=false;
   pasteLabel.append(paste);
   submit.textContent='Import timetable';
-  label.append(file);form.append(label,pasteLabel,submit);inspectionHost.append(form);
+  label.append(file);form.append(label,codeLabel,pasteLabel,submit);inspectionHost.append(form);
   form.onsubmit=async event=>{
    event.preventDefault();
    if(submit.disabled)return;
    submit.disabled=true;status.textContent='Importing timetable…';
    try{
-    const source=paste.value.trim()||(file.files[0]?await file.files[0].text():'');
-    if(!source)throw Error('Choose a file or paste the timetable JSON.');
-    let timetable;
-    try{timetable=JSON.parse(source);}catch{throw Error('Copy the complete timetable JSON and paste it again.');}
-    const {teachers,observers}=timetable;
-    await request({operation:'import',teachers,observers});
+    const selected=file.files[0];
+    let setupCode=code.value.trim();
+    if(!setupCode&&selected?.name.toLowerCase().endsWith('.pdf')){
+     const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await selected.arrayBuffer()));
+     setupCode=btoa(String.fromCharCode(...digest)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+    }
+    if(setupCode)await request({operation:'import',setupCode});
+    else{
+     const source=paste.value.trim()||(selected?await selected.text():'');
+     if(!source)throw Error('Choose the timetable PDF, enter the private setup code, or paste the timetable JSON.');
+     let timetable;
+     try{timetable=JSON.parse(source);}catch{throw Error('Copy the complete timetable JSON and paste it again.');}
+     const {teachers,observers}=timetable;
+     await request({operation:'import',teachers,observers});
+    }
     showPlan(await request({operation:'read'}));
    }catch(error){if(isCurrent())status.textContent=error.message;}
    finally{submit.disabled=false;}
