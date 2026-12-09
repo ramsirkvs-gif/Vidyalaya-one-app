@@ -39,7 +39,7 @@ async function downloadReport(observer,periods,assignments,{date,dateLabel,schoo
  doc.save('Classroom-Observation-'+date+'-'+observer.replaceAll(' ','-')+'.pdf');
 }
 
-async function downloadTeacherReport({teachers,designations,periods,assignments,absent,date,dateLabel,school}){
+async function downloadTeacherReport({teachers,designations,periods,assignments,absent,scheduledLeave=[],date,dateLabel,school}){
  const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
  const width=doc.internal.pageSize.getWidth(),height=doc.internal.pageSize.getHeight();
  doc.setProperties({title:'Classroom Observation — All Teachers'});
@@ -53,7 +53,7 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
    return observer?[[observerLabel(observer),'P'+(period+1)+' · '+time,slots[period].replaceAll('📍','Venue: ')]]:[];
   });
   const details=visits.length?[0,1,2].map(column=>visits.map(visit=>visit[column]).join('\n')):['—','—','—'];
-  const remark=isAbsent?'Absent · no observation':visits.length?'Assigned':'No observation assigned';
+  const remark=isAbsent?(scheduledLeave.includes(i)?'On leave · no observation':'Absent · no observation'):visits.length?'Assigned':'No observation assigned';
   rows.push([String(rows.length+1),name,[designation,wing].filter(Boolean).join(' · '),...details,remark]);
  }
  doc.autoTable({
@@ -79,7 +79,7 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
 }
 
 export function renderInspectionObservation(host,{data,save}){
- const {teachers,observers,periods,designations=[],dateLabel,title}=data;
+ const {teachers,observers,periods,designations=[],scheduledLeave=[],dateLabel,title}=data;
  let revision=data.plan.revision,saving=false,dirty=false;
  const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]);
  const form=el('form',undefined,'inspection-planner'),status=el('p');
@@ -136,7 +136,8 @@ export function renderInspectionObservation(host,{data,save}){
  const checks=teachers.map(([name,wing],i)=>{
   const row=el('label'),check=el('input');
   check.type='checkbox';check.checked=absent.has(i);check.setAttribute('aria-label','Absent: '+name);
-  row.append(check,el('span',[name,designations[i],wing].filter(Boolean).join(' · ')));
+  const leaveLabel=el('small','On leave');
+  row.append(check,el('span',[name,designations[i],wing].filter(Boolean).join(' · ')),leaveLabel);
   check.onchange=()=>{
    if(check.checked){
     absent.add(i);
@@ -157,7 +158,7 @@ export function renderInspectionObservation(host,{data,save}){
    change();
   };
   roster.append(row);
-  return {row,check,name};
+  return {row,check,name,leaveLabel};
  });
  search.oninput=()=>{
   const query=search.value.trim().toLowerCase();
@@ -199,7 +200,10 @@ export function renderInspectionObservation(host,{data,save}){
    options(select,[['','Unassigned'],...choices],current);
    select.disabled=saving;
   }
-  for(const {check} of checks)check.disabled=saving;
+  for(const [i,{check,leaveLabel}] of checks.entries()){
+   check.disabled=saving;
+   leaveLabel.hidden=!scheduledLeave.includes(i)||!absent.has(i);
+  }
   saveButton.disabled=!dirty||saving;
   for(const print of printButtons)print.disabled=dirty||saving;
   status.textContent=saving?'Saving assignments…':dirty?'Unsaved assignments':'All changes saved';

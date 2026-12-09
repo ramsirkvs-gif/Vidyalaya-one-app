@@ -93,10 +93,36 @@ async function openInspection(inspection,inspectionButton){
    return data;
   };
   const isCurrent=()=>generation===inspectionGeneration&&principalSignedIn&&auth.currentUser?.uid===uid;
+  const digestPDF=async file=>{
+   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()));
+   return btoa(String.fromCharCode(...digest)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  };
   const showPlan=data=>{
    if(!isCurrent())return;
    status.remove();
    inspectionHost.querySelector('.inspection-import')?.remove();
+   inspectionHost.querySelector('.inspection-planner')?.remove();
+   if(data.rosterUpdateAvailable){
+    const form=document.createElement('form'),label=document.createElement('label'),file=document.createElement('input'),submit=document.createElement('button'),message=document.createElement('p');
+    form.className='inspection-import';
+    label.textContent='Original Time table Thursday.pdf';
+    file.type='file';file.accept='.pdf,application/pdf';file.required=true;
+    submit.textContent='Apply NERIST roster update';
+    message.setAttribute('role','status');
+    label.append(file);form.append(label,submit,message);inspectionHost.append(form);
+    form.onsubmit=async event=>{
+     event.preventDefault();
+     const planner=inspectionHost.querySelector('.inspection-planner');
+     if(submit.disabled||planner?.hasAttribute('inert'))return;
+     if(planner?.dataset.portalDirty==='true'){message.textContent='Save your assignments before applying the roster update.';return;}
+     submit.disabled=true;planner?.setAttribute('inert','');message.textContent='Updating the private roster…';
+     try{
+      await request({operation:'update-roster',setupCode:await digestPDF(file.files[0])});
+      showPlan(await request({operation:'read'}));
+     }catch(error){if(isCurrent())message.textContent=error.message;}
+     finally{submit.disabled=false;planner?.removeAttribute('inert');}
+    };
+   }
    renderInspectionObservation(inspectionHost,{data,save:request});
   };
   const data=await request({operation:'read'});
@@ -127,8 +153,7 @@ async function openInspection(inspection,inspectionButton){
     const selected=file.files[0];
     let setupCode=code.value.trim();
     if(!setupCode&&selected?.name.toLowerCase().endsWith('.pdf')){
-     const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await selected.arrayBuffer()));
-     setupCode=btoa(String.fromCharCode(...digest)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+     setupCode=await digestPDF(selected);
     }
     if(setupCode)await request({operation:'import',setupCode});
     else{

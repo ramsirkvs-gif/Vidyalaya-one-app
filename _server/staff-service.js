@@ -1411,9 +1411,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(input.operation==='read'){
     const value=await read(path);
     const teachers=value?.teachers||[];
-    return {ok:true,teachers,designations:value?.designations||inspectionDesignations(teachers),...settings,periods:inspectionPeriods,plan:inspectionPlanForView(value?.plan,inspection)};
+    return {ok:true,teachers,rosterUpdateAvailable:inspection==='nerist'&&!!teachers.length&&!value?.rosterUpdated,scheduledLeave:value?.scheduledLeave||[],designations:value?.designations||inspectionDesignations(teachers),...settings,periods:inspectionPeriods,plan:inspectionPlanForView(value?.plan,inspection)};
    }
-   if(!['save','import'].includes(input.operation))throw new AccessError('Choose read, import or save.',400);
+   if(!['save','import','update-roster'].includes(input.operation)||input.operation==='update-roster'&&inspection!=='nerist')throw new AccessError('Choose read, import or save.',400);
    const known=await read(path);
    let failure='';
    const saved=await mcqTransaction(db,path,current=>{
@@ -1424,9 +1424,21 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      if(input.operation==='import'){
       if(current?.teachers?.length)throw Error('The inspection timetable has already been imported.');
       const source=input.setupCode===undefined?input:openInspectionTimetable(input.setupCode,inspection);
-      return {...inspectionSource(source),plan:{revision:0}};
+      const verifiedNerist=inspection==='nerist'&&input.setupCode!==undefined;
+      return {...inspectionSource(source),...(verifiedNerist?{rosterUpdated:true,scheduledLeave:source.initialAbsent}:{}),
+       plan:{revision:0,...(verifiedNerist?{absent:source.initialAbsent}: {})}};
      }
      if(!current?.teachers?.length)throw Error('Import this inspection timetable first.');
+     if(input.operation==='update-roster'){
+      if(current.rosterUpdated)return current;
+      const source=openInspectionTimetable(input.setupCode,inspection),roster=inspectionSource(source);
+      const timetable=teachers=>teachers.map(([,wing,slots])=>[wing,slots]);
+      if(JSON.stringify(timetable(current.teachers))!==JSON.stringify(timetable(roster.teachers)))throw Error('The saved roster differs from the Thursday PDF. The saved plan was kept.');
+      const absent=new Set([...(current.plan?.absent||[]),...source.initialAbsent]);
+      const assignments=Object.fromEntries(Object.entries(current.plan?.assignments||{}).filter(([key])=>!source.initialAbsent.includes(Number(key.split('-')[0]))));
+      const plan={...current.plan,assignments,absent:[...absent].sort((a,b)=>a-b),revision:(current.plan?.revision||0)+1,updatedAt:now()};
+      return {...current,...roster,rosterUpdated:true,scheduledLeave:source.initialAbsent,plan};
+     }
      return {...current,plan:inspectionDraft(current.plan,input,now(),{teachers:current.teachers,observers:settings.observers})};
     }catch(error){failure=error.message;return;}
    },{restTransaction});
