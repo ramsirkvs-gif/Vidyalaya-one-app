@@ -17,7 +17,7 @@ import {createStaffService,hashPIN,verifyPIN} from '../_server/staff-service.js'
 import {emptyDraft} from '../cbse-model.js';
 import {emptyFaculty} from '../cbse-faculty-model.js';
 import {emptyMission} from '../cbse-mission-model.js';
-function fixture({coldMCQ=false}={}){
+function fixture({coldMCQ=false,coldInspection=false}={}){
  const draft=emptyDraft(),faculty=emptyFaculty(),mission=emptyMission();
  draft.classes.X.sections.a.subjects={english:{name:'English',code:''}};draft.classes.X.sections.a.students={one:{name:'Synthetic Student',roll:'001',subjects:{english:true}}};draft.classes.X.sections.b.students={two:{name:'Other Synthetic Student',roll:'002',subjects:{}}};
  faculty.classes.X.teachers.one={name:'Synthetic Teacher',designation:'TGT',subjects:'English',teachingSections:'A',status:'active'};
@@ -27,7 +27,7 @@ function fixture({coldMCQ=false}={}){
  const copy=v=>v===undefined?null:structuredClone(v);
  const at=path=>path.split('/').reduce((value,key)=>value?.[key],data);
  const put=(path,value)=>{const keys=path.split('/');let parent=data;for(const key of keys.slice(0,-1))parent=parent[key]||={};if(value===null)delete parent[keys.at(-1)];else parent[keys.at(-1)]=copy(value);};
- const db={ref:path=>({get:async()=>({val:()=>copy(at(path))}),set:async v=>put(path,v),update:async v=>put(path,{...at(path),...v}),remove:async()=>put(path,null),transaction:async fn=>{if(coldMCQ&&path==='cbse/mcq'){const initial=fn(null);if(initial===undefined)return {committed:false};}const next=fn(copy(at(path)));if(next===undefined)return {committed:false};put(path,next);return {committed:true,snapshot:{val:()=>copy(next)}};}})};
+ const db={ref:path=>({get:async()=>({val:()=>copy(at(path))}),set:async v=>put(path,v),update:async v=>put(path,{...at(path),...v}),remove:async()=>put(path,null),transaction:async fn=>{if((coldMCQ&&path==='cbse/mcq')||(coldInspection&&path==='cbse/chamber/inspectionObservation20261216')){const initial=fn(null);if(initial===undefined)return {committed:false};}const next=fn(copy(at(path)));if(next===undefined)return {committed:false};put(path,next);return {committed:true,snapshot:{val:()=>copy(next)}};}})};
  const auth={verifyIdToken:async token=>token==='principal'?{uid:'principal-uid'}:token==='outsider'?{uid:'not-principal'}:JSON.parse(token),createCustomToken:async(uid,claims)=>JSON.stringify({uid,...claims}),revokeRefreshTokens:async()=>{}};
  return {data,db,auth,service:createStaffService({db,auth,now:()=>1000000,displayKey:Buffer.alloc(32,7),viewSecret})};
 }
@@ -840,4 +840,19 @@ test('Task 6 staff can browse published cases and only assigned teachers can rep
  assert.equal((await service('task-read',read,'','test',session)).rows.find(row=>row.key===studentKey).updates[0].actionTaken,'Follow-up planned');
  await service('task-principal',{operation:'attendance6-unpublish'},'principal');
  await assert.rejects(service('task-read',read,'','test',session),/awaiting publication/);
+});
+
+
+test('inspection assignments save through a cold transaction with an already imported timetable',async()=>{
+ const {service}=fixture({coldInspection:true});
+ const call=input=>service('inspection-observation',input,'principal');
+ const teachers=[['Synthetic Teacher','Primary',['1A English','','','','','','','']]];
+ await call({operation:'import',teachers,observers:['First','Second','Third']});
+ const {plan}=await call({operation:'read'});
+ const input={operation:'save',expectedRevision:plan.revision,assignments:{'0-0':'Omprakash'},absent:[]};
+ assert.deepEqual((await call(input)).plan.assignments,input.assignments);
+ const reopened=await call({operation:'read'});
+ assert.deepEqual(reopened.plan.assignments,input.assignments);
+ assert.deepEqual(reopened.teachers,teachers);
+ await assert.rejects(call(input),/saved plan changed/);
 });

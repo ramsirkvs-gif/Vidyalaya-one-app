@@ -1411,8 +1411,12 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     return {ok:true,teachers,designations:inspectionDesignations(teachers),observers:inspectionObservers,periods:inspectionPeriods,plan:inspectionPlanForView(value?.plan)};
    }
    if(!['save','import'].includes(input.operation))throw new AccessError('Choose read, import or save.',400);
+   const known=await read(path);
    let failure='';
-   const saved=await db.ref(path).transaction(current=>{
+   const saved=await mcqTransaction(db,path,current=>{
+    failure='';
+    // A cold SDK transaction can initially see null before Firebase supplies the existing record.
+    if(current===null&&known!==null)return null;
     try{
      if(input.operation==='import'){
       if(current?.teachers?.length)throw Error('The inspection timetable has already been imported.');
@@ -1422,8 +1426,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      if(!current?.teachers?.length)throw Error('Import the Wednesday timetable first.');
      return {...current,plan:inspectionDraft(current.plan,input,now(),{teachers:current.teachers,observers:inspectionObservers})};
     }catch(error){failure=error.message;return;}
-   });
-   if(!saved.committed)throw new AccessError(failure||'Inspection plan could not be saved.',409);
+   },{restTransaction});
+   if(!saved.committed||!saved.snapshot?.val()?.plan)throw new AccessError(failure||'Inspection plan could not be saved.',409);
    return {ok:true,plan:saved.snapshot.val().plan};
   }
   if(action==='chamber-principal'){
