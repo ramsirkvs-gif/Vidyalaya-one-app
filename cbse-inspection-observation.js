@@ -38,7 +38,7 @@ async function downloadReport(observer,rows){
 }
 
 export function renderInspectionObservation(host,{data,save}){
- const {teachers,observers,periods}=data;
+ const {teachers,observers,periods,designations=[]}=data;
  let revision=data.plan.revision,saving=false;
  const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]);
  const form=el('form',undefined,'inspection-planner');
@@ -46,6 +46,10 @@ export function renderInspectionObservation(host,{data,save}){
  status.setAttribute('role','status');
  const search=el('input');search.type='search';search.placeholder='Find a teacher';search.setAttribute('aria-label','Find a teacher');
  const saveButton=button('Save private plan',savePlan);
+ const tableSave=button('Save assignments',savePlan),tableSaveStatus=el('span','All changes saved');
+ tableSaveStatus.setAttribute('role','status');
+ const tableActions=el('div',undefined,'inspection-table-actions');
+ tableActions.append(tableSave,tableSaveStatus);
  const targets=el('fieldset',undefined,'inspection-targets');
  targets.append(el('legend','Select a target teacher for an observer'));
  function targetField(text){
@@ -72,21 +76,21 @@ export function renderInspectionObservation(host,{data,save}){
  const printButtons=observers.map(observer=>button('A4 PDF · '+observerLabel(observer),async()=>{
   try{
    const report=periods.flatMap((time,period)=>teachers.flatMap(([name,wing,slots],i)=>
-    !absent.has(i)&&assignments[i+'-'+period]===observer?[[String(period+1)+'\n'+time,name+'\n'+wing,slots[period].replaceAll('📍','Room / note: '),'']]:[]));
+    !absent.has(i)&&assignments[i+'-'+period]===observer?[[String(period+1)+'\n'+time,[name,designations[i],wing].filter(Boolean).join('\n'),slots[period].replaceAll('📍','Room / note: '),'']]:[]));
    if(!report.length){status.textContent='Assign at least one classroom to '+observer+' before downloading.';return;}
    await downloadReport(observer,report);
   }catch(error){if(host.isConnected)status.textContent=error.message;}
  }));
  reports.append(...printButtons);
  toolbar.append(search,saveButton);
- form.append(el('h3','Classroom Observation'),el('p',dateLabel+' · Annual Panel Inspection'),targets,toolbar,status,reports,scroll);
+ form.append(el('h3','Classroom Observation'),el('p',dateLabel+' · Annual Panel Inspection'),targets,toolbar,status,reports,scroll,tableActions);
  form.onsubmit=event=>event.preventDefault();
  host.append(form);
  const rowControls=teachers.map(([name,wing,slots],i)=>{
   const row=rows.insertRow();
   row.insertCell().textContent=String(i+1);
   const teacher=row.insertCell();
-  teacher.append(el('strong',name),el('small',wing));
+  teacher.append(el('strong',name),el('small',[designations[i],wing].filter(Boolean).join(' · ')));
   const check=el('input');check.type='checkbox';check.checked=absent.has(i);check.setAttribute('aria-label','Absent: '+name);
   row.insertCell().append(check);
   const selects=new Map();
@@ -133,7 +137,7 @@ export function renderInspectionObservation(host,{data,save}){
  function refreshTargetPicker(){
   const observer=observerPick.value;
   const teacherRows=teachers.flatMap(([name,wing,slots],i)=>
-   !absent.has(i)&&slots.some(Boolean)?[[String(i),String(i+1)+'. '+name+' · '+wing]]:[]);
+   !absent.has(i)&&slots.some(Boolean)?[[String(i),[String(i+1)+'. '+name,designations[i],wing].filter(Boolean).join(' · ')]]:[]);
   options(teacherPick,[['','Choose teacher'],...teacherRows],teacherPick.value);
   const index=teacherPick.value;
   const available=observer&&index!==''?teachers[Number(index)][2].flatMap((lesson,period)=>
@@ -146,7 +150,8 @@ export function renderInspectionObservation(host,{data,save}){
  }
  function refresh(){
   const dirty=form.dataset.portalDirty==='true';
-  saveButton.disabled=!dirty||saving;
+  saveButton.disabled=tableSave.disabled=!dirty||saving;
+  tableSaveStatus.textContent=saving?'Saving assignments…':dirty?'Unsaved assignments':'All changes saved';
   printButtons.forEach(button=>button.disabled=dirty||saving);
   refreshTargetPicker();
   for(const [i,{row,check,selects}] of rowControls.entries()){
@@ -161,7 +166,7 @@ export function renderInspectionObservation(host,{data,save}){
   refresh();
  }
  async function savePlan(){
-  if(saving)return;
+  if(saving||form.dataset.portalDirty!=='true')return;
   saving=true;
   form.setAttribute('inert','');
   status.textContent='Saving private plan…';
@@ -172,7 +177,7 @@ export function renderInspectionObservation(host,{data,save}){
    form.dataset.portalDirty='false';
    status.textContent='Private plan saved.';
   }catch(error){status.textContent=error.message;}
-  finally{saving=false;form.removeAttribute('inert');refresh();}
+  finally{saving=false;form.removeAttribute('inert');refresh();if(form.dataset.portalDirty==='true')tableSaveStatus.textContent=status.textContent;}
  }
  search.oninput=()=>{
   const query=search.value.trim().toLowerCase();

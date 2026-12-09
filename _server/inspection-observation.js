@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+
 export const inspectionPeriods=['08:20–09:00','09:00–09:40','09:40–10:20','10:20–11:00','11:30–12:10','12:10–12:50','12:50–13:30','13:30–14:10'];
 
 const validText=(value,limit)=>typeof value==='string'&&value.trim()===value&&value.length>0&&value.length<=limit;
@@ -27,4 +29,12 @@ export function inspectionDraft(current,input,now,{teachers,observers}){
   bookings.add(booking);
  }
  return {assignments,absent,revision:(current?.revision||0)+1,updatedAt:now};
+}
+
+// Designations follow the original PDF row order. Match the complete roster before applying them.
+const originalRosterHash='4b71d2b02eb73451ffb91e4dc8a1a50d850a05c6d5cffdb46f468a866a3545be';
+const originalDesignations=["PRINCIPAL", "VICE PRINCIPAL", "PGT-ENGLISH", "PGT-ENGLISH", "PGT-HISTORY", "PGT-MATHS", "PGT-GEOGRAPHY", "PGT-COMMERCE", "PGT-HINDI", "PGT-PHYSICS", "PGT-BIOLOGY", "PGT-ECONOMICS", "PGT-COMPUTER SCIENCE", "PGT-CHEMISTRY", "PGT-PHYSICS", "PGT-CHEMISTRY", "PGT-POL.SC.", "PGT-COMPUTER SCIENCE", "TGT-HINDI", "TGT-P&HE", "TGT-WE", "TGT-SANSKRIT", "TGT-ENGLISH", "TGT-ENGLISH", "TGT-ART EDUCATION", "TGT-MATHS", "TGT-SO.SC.", "TGT-HINDI", "TGT-HINDI", "TGT-SO.SC.", "TGT-SO.SC.", "TGT-SCIENCE", "TGT-SCIENCE", "TGT-SO.SC.", "TGT-SCIENCE", "TGT-ENGLISH", "TGT-ENGLISH", "TGT-MATHS", "TGT-MATHS", "TGT-MATHS", "TGT-SANSKRIT", "LIBRARIAN", "SPORTS COACH-1", "SPORTS COACH-2", "YOGA INSTRUCTOR", "COUNSELOR", "SPECIAL EDUCATOR", "NURSE", "PRT", "HEADMASTER (HM)", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT MUSIC", "ART INSTRUCTOR", "COMPUTER INSTRUCTOR-2", "COMPUTER INSTRUCTOR-1", "COMPUTER INSTRUCTOR-2", "VOCATIONAL INSTRUCTOR"];
+export function inspectionDesignations(teachers){
+ const hash=createHash('sha256').update(JSON.stringify(teachers.map(row=>row[0]))).digest('hex');
+ return hash===originalRosterHash?originalDesignations:[];
 }

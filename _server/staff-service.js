@@ -1,5 +1,5 @@
 import {openInspectionTimetable} from './inspection-observation-sealed.js';
-import {inspectionDraft,inspectionSource,inspectionPeriods} from './inspection-observation.js';
+import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations} from './inspection-observation.js';
 import {samagamPerformersSnapshot,perfectAttendanceSnapshot,redZoneAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
@@ -1407,7 +1407,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const path='cbse/chamber/inspectionObservation20261216';
    if(input.operation==='read'){
     const value=await read(path);
-    return {ok:true,teachers:value?.teachers||[],observers:value?.observers||[],periods:inspectionPeriods,plan:value?.plan||{revision:0}};
+    const teachers=value?.teachers||[];
+    return {ok:true,teachers,designations:inspectionDesignations(teachers),observers:value?.observers||[],periods:inspectionPeriods,plan:value?.plan||{revision:0}};
    }
    if(!['save','import'].includes(input.operation))throw new AccessError('Choose read, import or save.',400);
    let failure='';
