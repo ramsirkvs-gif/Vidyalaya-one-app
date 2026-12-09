@@ -1,5 +1,14 @@
 import {createPrincipalNotificationPanel} from './cbse-principal-notifications-view.js';
 const chamber=document.getElementById('principal-chamber'),applications=document.querySelector('section[aria-labelledby="apps-title"]'),hero=document.querySelector('.hero');
+let pendingNeristUpdate='';
+function captureNeristUpdate(){
+ const match=location.hash.match(/^#principal-chamber\?nerist-update=([A-Za-z0-9_-]{43})$/);
+ if(!match)return;
+ pendingNeristUpdate=match[1];
+ history.replaceState(history.state,'',location.pathname+location.search+'#principal-chamber');
+}
+captureNeristUpdate();
+window.addEventListener('hashchange',captureNeristUpdate);
 function renderChamber(){
  const open=location.hash==='#principal-chamber';chamber.hidden=!open;applications.hidden=open;hero.hidden=open;
  document.title=open?'ONLINE -Principal Chamber | Vidyalaya One':'Vidyalaya One | Integrated School Management Portal';
@@ -65,7 +74,15 @@ window.addEventListener('chamber-principal-session',event=>{
  if(!event.detail.signedIn)closeInspection();
 });
 for(const [inspection,button] of Object.entries(inspectionButtons))button.onclick=()=>openInspection(inspection,button);
-async function openInspection(inspection,inspectionButton){
+function applyPendingNeristUpdate(){
+ if(!principalSignedIn||!pendingNeristUpdate)return;
+ const setupCode=pendingNeristUpdate;
+ pendingNeristUpdate='';
+ void openInspection('nerist',inspectionButtons.nerist,setupCode);
+}
+window.addEventListener('chamber-principal-session',applyPendingNeristUpdate);
+window.addEventListener('hashchange',applyPendingNeristUpdate);
+async function openInspection(inspection,inspectionButton,setupCodeFromLink=''){
  if(!principalSignedIn||inspectionHost.querySelector('form[inert]'))return;
  if(inspectionHost.querySelector('[data-portal-dirty="true"]')&&!confirm('Discard your unsaved inspection changes?'))return;
  const generation=++inspectionGeneration;
@@ -125,7 +142,13 @@ async function openInspection(inspection,inspectionButton){
    }
    renderInspectionObservation(inspectionHost,{data,save:request});
   };
-  const data=await request({operation:'read'});
+  let data=await request({operation:'read'});
+  if(!isCurrent())return;
+  if(setupCodeFromLink&&(!data.teachers.length||data.rosterUpdateAvailable)){
+   status.textContent='Applying the NERIST roster update…';
+   await request({operation:data.teachers.length?'update-roster':'import',setupCode:setupCodeFromLink});
+   data=await request({operation:'read'});
+  }
   if(!isCurrent())return;
   if(data.teachers.length){showPlan(data);return;}
   status.textContent=inspection==='nerist'?
