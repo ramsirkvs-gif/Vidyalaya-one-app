@@ -7,6 +7,8 @@ const sealed='f4uniCCP6SWLmdrq/CyCLhV/WhzIlEs7QkdreteqbCbdR2dFOnRt6bT9ETvr5hABxP
 // Accept the later PDF copy without duplicating the encrypted timetable.
 const alternateKeyEnvelope='vTHpMzhMJK5tk6mq+UjQBQHmjsDQV337aUJ3q7fHQyScCMnzreCaEOg/2Hc+NZUnkIOeXOmQcSptXHBa';
 
+const neristSealed='mcynKbqp12vGeqwOa0eVegA+S7TnP6Y6M49qs7Yi3tNGHM7AaE2auc3i+mf6kTmQ0KF/nLXL3BDOgNwXFlaGr3HZaGUzlJ7mlVIXZzAxJUC2qV96e0Ti1ySPVEJTUaGfF8bMzhYH85DcDGBLLqEqP7g9usrgTq/1C+x/EtGvs8LAD5WJqeS48HRnZzPEz5KFo6xvDlMyfPUr6hJrpitJcP9XRukztaNTGlEunTLR9laxFezDdoMoKXBt+zJ2V8lKTlYujxzNx0FZKSgZlFuar2kj7693mLg/zPkFwEeeMjFY50r5qDl2e8U+K45fc+VCYUe3Uz6zEy+J79mBu8AMtZ7YF+e3oO4eONXnVL9sijihwetCRBgndV5SnpGbi75uWNRuWkU1k/VFzB4m7rkn0+xEtVDjiMXbK78hxYAT9Er/65evA4W1qKYszTbr6e3cClpo6p14F73CLxwSsZ0IfCQWGY1UHuRtw+CBclZNTrdNdwaq/MiUsuarUo3XjgUNu1yGgCsixy2iPmfeICZ+L6l3LsC4UmaXnhdX5r40SPHYW/tOmXX8dIh4Q+irmQAnmF2H1X2TQQntDkDx5//7QqbfZ55f94jdP74Fu8nq3JpIW4N6aGt+vIpPj12pYSsBlwlOHcm5ldCzCZ8zGiYfcJylu3ZLcq7FLcKYy2rRz/yT49wGn1ZFx6k37lRzZuRT06UNxFViP2l8ce/O7oOtkcc6LrRDn9gttIpWzTZn4mKLSy9FTlh19y/2JRG991K8soKAPaog0j5j/P0YMmV/qQw1hw6iSIjJBglMJRgvfisw5mSk/ooJkfqjrD0sQOpnfABfnE6SwoB+W5vt1SzsJddrm3DeG6e01e4jXYae9q4roaO3ETR2jvzAkukgfDv8/RSZWb1aHpoHW/Q7Iw0Kr/+pvdwVhm76r2fJgiNclTG6upENFbzwbOnNWhS5s6iBU1Aix1K5yldDxFfXjTCM18sm0PUw46UNjP1ymyI7lYIzDZ8+M76EyD5DQl1pCVpmrD2k6CpFXcceBgXBffB6VMqOu9lU+ciwUPK12KNsjqtyigowgeGt';
+
 function decryptEnvelope(envelope,key){
  const data=Buffer.from(envelope,'base64');
  const decrypt=createDecipheriv('aes-256-gcm',key,data.subarray(0,12));
@@ -14,9 +16,13 @@ function decryptEnvelope(envelope,key){
  return Buffer.concat([decrypt.update(data.subarray(28)),decrypt.final()]);
 }
 
-export function openInspectionTimetable(code){
+export function openInspectionTimetable(code,inspection){
  if(typeof code!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(code))throw Error('Choose the original timetable PDF or enter the private setup code.');
  const key=Buffer.from(code,'base64url');
+ if(inspection==='nerist'){
+  try{return JSON.parse(gunzipSync(decryptEnvelope(neristSealed,key)));}
+  catch{throw Error('Choose the original KV NERIST Thursday timetable PDF.');}
+ }
  let timetable;
  try{timetable=decryptEnvelope(sealed,key);}
  catch{

@@ -1,4 +1,4 @@
-#inspection-observation-workspace[hidden],#open-inspection-observation[hidden] {display:none}
+#inspection-observation-workspace[hidden],#open-inspection-observation[hidden],#open-inspection-nerist[hidden] {display:none}
 #inspection-observation-workspace {margin-top:18px;min-width:0}
 .inspection-planner {color:#173646}
 .inspection-planner h3 {font-size:clamp(1.4rem,3vw,2rem);margin-bottom:.25rem}

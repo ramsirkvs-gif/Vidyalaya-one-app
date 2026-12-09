@@ -2,22 +2,34 @@ import {createHash} from 'node:crypto';
 
 export const inspectionObservers=['Omprakash','Vinay Kumar','Neeraj Singh Meena','Pramod Parashar'];
 const observerAliases={'Om Prakash':'Omprakash','Neeraj Meena':'Neeraj Singh Meena'};
-export function inspectionPlanForView(plan){
- const assignments=Object.fromEntries(Object.entries(plan?.assignments||{}).map(([key,name])=>[key,observerAliases[name]||name]));
+export function inspectionPlanForView(plan,inspection){
+ const assignments=Object.fromEntries(Object.entries(plan?.assignments||{}).map(([key,name])=>[key,inspection==='nerist'?name:observerAliases[name]||name]));
  return {...plan,revision:plan?.revision||0,assignments};
 }
 export const inspectionPeriods=['08:20–09:00','09:00–09:40','09:40–10:20','10:20–11:00','11:30–12:10','12:10–12:50','12:50–13:30','13:30–14:10'];
 
+const inspectionSettings={
+ itanagar:{date:'2026-12-16',dateLabel:'Wednesday, 16 December 2026',title:'Inspection KV 1 Itanagar',
+  school:'PM SHRI Kendriya Vidyalaya No. 1, Itanagar',observers:inspectionObservers,headmaster:'Pramod Parashar'},
+ nerist:{date:'2026-12-17',dateLabel:'Thursday, 17 December 2026',title:'Inspection KV NERIST',
+  school:'Kendriya Vidyalaya NERIST, Nirjuli',observers:['Om Prakash','Ramkumar Singh','Rohtash'],headmaster:'Rohtash'}
+};
+export function inspectionSettingsFor(id='itanagar'){
+ return Object.hasOwn(inspectionSettings,id)?inspectionSettings[id]:null;
+}
+
 const validText=(value,limit)=>typeof value==='string'&&value.trim()===value&&value.length>0&&value.length<=limit;
 export function inspectionSource(input){
- const {teachers,observers}=input;
+ const {teachers,observers,designations}=input;
  if(!Array.isArray(teachers)||!teachers.length||teachers.length>120||teachers.some(row=>
   !Array.isArray(row)||row.length!==3||!validText(row[0],150)||!['Primary','Secondary'].includes(row[1])||
   !Array.isArray(row[2])||row[2].length!==inspectionPeriods.length||
   row[2].some(slot=>slot!==''&&!validText(slot,400))))throw Error('Choose the inspection timetable file with all eight periods.');
  if(!Array.isArray(observers)||observers.length!==3||new Set(observers).size!==3||
   observers.some(name=>!validText(name,80)))throw Error('The timetable file must list three distinct observers.');
- return {teachers,observers};
+ if(designations!==undefined&&(!Array.isArray(designations)||designations.length!==teachers.length||
+  designations.some(value=>value!==''&&!validText(value,100))))throw Error('Check the teacher designations in the timetable.');
+ return {teachers,observers,...(designations?{designations}:{})};
 }
 export function inspectionDraft(current,input,now,{teachers,observers}){
  if(input.expectedRevision!==(current?.revision||0))throw Error('The saved plan changed. Reopen it before saving.');

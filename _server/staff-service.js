@@ -1,5 +1,5 @@
 import {openInspectionTimetable} from './inspection-observation-sealed.js';
-import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionObservers,inspectionPlanForView} from './inspection-observation.js';
+import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionSettingsFor,inspectionPlanForView} from './inspection-observation.js';
 import {samagamPerformersSnapshot,perfectAttendanceSnapshot,redZoneAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
@@ -1404,11 +1404,14 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(action==='inspection-observation'){
    await principal(token);
-   const path='cbse/chamber/inspectionObservation20261216';
+   const inspection=input.inspection;
+   const settings=inspectionSettingsFor(inspection);
+   if(!settings)throw new AccessError('Choose an inspection.',400);
+   const path='cbse/chamber/inspectionObservation'+settings.date.replaceAll('-','');
    if(input.operation==='read'){
     const value=await read(path);
     const teachers=value?.teachers||[];
-    return {ok:true,teachers,designations:inspectionDesignations(teachers),observers:inspectionObservers,periods:inspectionPeriods,plan:inspectionPlanForView(value?.plan)};
+    return {ok:true,teachers,designations:value?.designations||inspectionDesignations(teachers),...settings,periods:inspectionPeriods,plan:inspectionPlanForView(value?.plan,inspection)};
    }
    if(!['save','import'].includes(input.operation))throw new AccessError('Choose read, import or save.',400);
    const known=await read(path);
@@ -1420,11 +1423,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     try{
      if(input.operation==='import'){
       if(current?.teachers?.length)throw Error('The inspection timetable has already been imported.');
-      const source=input.setupCode===undefined?input:openInspectionTimetable(input.setupCode);
+      const source=input.setupCode===undefined?input:openInspectionTimetable(input.setupCode,inspection);
       return {...inspectionSource(source),plan:{revision:0}};
      }
-     if(!current?.teachers?.length)throw Error('Import the Wednesday timetable first.');
-     return {...current,plan:inspectionDraft(current.plan,input,now(),{teachers:current.teachers,observers:inspectionObservers})};
+     if(!current?.teachers?.length)throw Error('Import this inspection timetable first.');
+     return {...current,plan:inspectionDraft(current.plan,input,now(),{teachers:current.teachers,observers:settings.observers})};
     }catch(error){failure=error.message;return;}
    },{restTransaction});
    if(!saved.committed||!saved.snapshot?.val()?.plan)throw new AccessError(failure||'Inspection plan could not be saved.',409);

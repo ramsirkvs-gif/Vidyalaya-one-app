@@ -856,3 +856,25 @@ test('inspection assignments save through a cold transaction with an already imp
  assert.deepEqual(reopened.teachers,teachers);
  await assert.rejects(call(input),/saved plan changed/);
 });
+
+test('NERIST inspection keeps its own timetable, observers and saved assignments',async()=>{
+ const {service}=fixture();
+ const call=(inspection,values)=>service('inspection-observation',{inspection,...values},'principal');
+ const thursday=[['Test NERIST Teacher','Primary',['VA Hindi','','','','','','','']]];
+ const wednesday=[['Test Itanagar Teacher','Secondary',['X Science','','','','','','','']]];
+ await call('itanagar',{operation:'import',teachers:wednesday,observers:['First','Second','Third']});
+ await call('nerist',{operation:'import',teachers:thursday,observers:['Om Prakash','Ramkumar Singh','Rohtash'],designations:['PRT']});
+ const state=await call('nerist',{operation:'read'});
+ assert.equal(state.date,'2026-12-17');
+ assert.deepEqual(state.designations,['PRT']);
+ assert.deepEqual(state.observers,['Om Prakash','Ramkumar Singh','Rohtash']);
+ const input={operation:'save',expectedRevision:0,assignments:{'0-0':'Om Prakash'},absent:[]};
+ await assert.rejects(call('nerist',{...input,assignments:{'0-0':'Vinay Kumar'}}),/listed inspector/);
+ await call('nerist',input);
+ const updated=await call('nerist',{operation:'read'});
+ const original=await call('itanagar',{operation:'read'});
+ assert.deepEqual(updated.plan.assignments,input.assignments);
+ assert.deepEqual(original.plan.assignments,{});
+ assert.deepEqual(original.teachers,wednesday);
+ assert.deepEqual(updated.periods,original.periods);
+});

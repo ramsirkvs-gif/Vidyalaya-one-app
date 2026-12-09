@@ -2,7 +2,6 @@ import {el,options} from './cbse-ui.js';
 import {pdfLibrary} from './cbse-task-report-pdf.js';
 
 const observerLabel=name=>'Sh. '+name;
-const dateLabel='Wednesday, 16 December 2026';
 const button=(text,handler)=>{
  const node=el('button',text);
  node.type='button';
@@ -10,17 +9,17 @@ const button=(text,handler)=>{
  return node;
 };
 
-async function downloadReport(observer,periods,assignments){
+async function downloadReport(observer,periods,assignments,{date,dateLabel,school,headmaster}){
  const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
  const width=doc.internal.pageSize.getWidth(),height=doc.internal.pageSize.getHeight();
  doc.setProperties({title:'Classroom Observation — '+observer});
  doc.setFillColor('#174c58').rect(0,0,width,43,'F');
  doc.setTextColor('#ffffff').setFont('helvetica','bold').setFontSize(12);
- doc.text('PM SHRI Kendriya Vidyalaya No. 1, Itanagar',12,12);
+ doc.text(school,12,12);
  doc.setFontSize(19).text('Classroom Observation Schedule',12,23);
  doc.setFont('helvetica','normal').setFontSize(10).text('Annual Panel Inspection 2026–27  |  '+dateLabel,12,33);
  doc.setTextColor('#173646').setFont('helvetica','bold').setFontSize(12);
- doc.text('Observer: '+observerLabel(observer)+(observer==='Pramod Parashar'?', Headmaster':', Principal'),12,53);
+ doc.text('Observer: '+observerLabel(observer)+(observer===headmaster?', Headmaster':', Principal'),12,53);
  doc.autoTable({
   startY:59,margin:{left:12,right:12,top:15,bottom:15},
   head:[periods.map((time,index)=>'P'+(index+1)+'\n'+time)],
@@ -37,10 +36,10 @@ async function downloadReport(observer,periods,assignments){
   doc.setPage(i).setFontSize(8).setTextColor('#405566');
   doc.text('For inspection use | '+i+' / '+doc.getNumberOfPages(),12,height-11);
  }
- doc.save('Classroom-Observation-2026-12-16-'+observer.replaceAll(' ','-')+'.pdf');
+ doc.save('Classroom-Observation-'+date+'-'+observer.replaceAll(' ','-')+'.pdf');
 }
 
-async function downloadTeacherReport({teachers,designations,periods,assignments,absent}){
+async function downloadTeacherReport({teachers,designations,periods,assignments,absent,date,dateLabel,school}){
  const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
  const width=doc.internal.pageSize.getWidth(),height=doc.internal.pageSize.getHeight();
  doc.setProperties({title:'Classroom Observation — All Teachers'});
@@ -67,7 +66,7 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
   willDrawPage(){
    doc.setFillColor('#174c58').rect(0,0,width,32,'F');
    doc.setTextColor('#ffffff').setFont('helvetica','bold').setFontSize(11);
-   doc.text('PM SHRI Kendriya Vidyalaya No. 1, Itanagar',12,10);
+   doc.text(school,12,10);
    doc.setFontSize(16).text('Classroom Observation · All Teachers',12,19);
    doc.setFont('helvetica','normal').setFontSize(9).text('Annual Panel Inspection 2026–27  |  '+dateLabel,12,27);
   }
@@ -76,11 +75,11 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
   doc.setPage(page).setFont('helvetica','normal').setFontSize(8).setTextColor('#405566');
   doc.text('For inspection use | '+page+' / '+doc.getNumberOfPages(),12,height-8);
  }
- doc.save('Classroom-Observation-2026-12-16-All-Teachers.pdf');
+ doc.save('Classroom-Observation-'+date+'-All-Teachers.pdf');
 }
 
 export function renderInspectionObservation(host,{data,save}){
- const {teachers,observers,periods,designations=[]}=data;
+ const {teachers,observers,periods,designations=[],dateLabel,title}=data;
  let revision=data.plan.revision,saving=false,dirty=false;
  const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]);
  const form=el('form',undefined,'inspection-planner'),status=el('p');
@@ -120,11 +119,11 @@ export function renderInspectionObservation(host,{data,save}){
    return [name,designations[i],wing,slots[period].replaceAll('📍','Room / note: ')].filter(Boolean).join('\n');
   });
   if(!report.some(Boolean)){status.textContent='Assign a classroom to '+observerLabel(observer)+' before downloading.';return;}
-  try{await downloadReport(observer,periods,report);}
+  try{await downloadReport(observer,periods,report,data);}
   catch(error){if(host.isConnected)status.textContent=error.message;}
  }));
  const allTeachersPDF=button('A4 PDF · All teachers',async()=>{
-  try{await downloadTeacherReport({teachers,designations,periods,assignments,absent});}
+  try{await downloadTeacherReport({...data,designations,assignments,absent});}
   catch(error){if(host.isConnected)status.textContent=error.message;}
  });
  printButtons.unshift(allTeachersPDF);
@@ -166,7 +165,7 @@ export function renderInspectionObservation(host,{data,save}){
  };
  attendance.append(search,roster);
 
- form.append(el('h3','Inspection KV 1 Itanagar'),el('p',dateLabel+' · Annual Panel Inspection'),scroll,tableActions,reports,attendance);
+ form.append(el('h3',title),el('p',dateLabel+' · Annual Panel Inspection'),scroll,tableActions,reports,attendance);
  host.append(form);
 
  function assign(observer,period,key){

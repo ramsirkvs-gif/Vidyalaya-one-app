@@ -49,7 +49,10 @@ window.addEventListener('chamber-activity-changed',()=>principalNotificationsPan
 
 window.addEventListener('chamber-principal-session',event=>{const tile=document.getElementById('open-task-manager');tile.href='cbse-task-manager.html'+(event.detail.signedIn?'#principal':'#staff');tile.querySelector('b').textContent=event.detail.signedIn?'Manage tasks and submissions →':'Open task manager →';});
 
-const inspectionButton=document.getElementById('open-inspection-observation');
+const inspectionButtons={
+ itanagar:document.getElementById('open-inspection-observation'),
+ nerist:document.getElementById('open-inspection-nerist')
+};
 const inspectionHost=document.getElementById('inspection-observation-workspace');
 let inspectionGeneration=0;
 function closeInspection(){
@@ -58,11 +61,13 @@ function closeInspection(){
  inspectionHost.replaceChildren();
 }
 window.addEventListener('chamber-principal-session',event=>{
- inspectionButton.hidden=!event.detail.signedIn;
+ for(const button of Object.values(inspectionButtons))button.hidden=!event.detail.signedIn;
  if(!event.detail.signedIn)closeInspection();
 });
-inspectionButton.onclick=async()=>{
- if(!principalSignedIn||!inspectionHost.hidden)return;
+for(const [inspection,button] of Object.entries(inspectionButtons))button.onclick=()=>openInspection(inspection,button);
+async function openInspection(inspection,inspectionButton){
+ if(!principalSignedIn||inspectionHost.querySelector('form[inert]'))return;
+ if(inspectionHost.querySelector('[data-portal-dirty="true"]')&&!confirm('Discard your unsaved inspection changes?'))return;
  const generation=++inspectionGeneration;
  const close=document.createElement('button'),status=document.createElement('p');
  close.type='button';close.textContent='← Back to Chamber';
@@ -82,7 +87,7 @@ inspectionButton.onclick=async()=>{
   const request=async values=>{
    const user=auth.currentUser;
    if(!uid||user?.uid!==uid||generation!==inspectionGeneration)throw Error('Open the planner from your Principal session.');
-   const response=await fetch('/api/staff-access',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action:'inspection-observation',...values})});
+   const response=await fetch('/api/staff-access',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action:'inspection-observation',inspection,...values})});
    const data=await response.json();
    if(!response.ok)throw Error(data.error||'The inspection plan could not be opened.');
    return data;
@@ -97,7 +102,9 @@ inspectionButton.onclick=async()=>{
   const data=await request({operation:'read'});
   if(!isCurrent())return;
   if(data.teachers.length){showPlan(data);return;}
-  status.textContent='Choose the original Daily Time Table and Arrangement portal PDF, or enter the private setup code.';
+  status.textContent=inspection==='nerist'?
+   'Choose the original Time table Thursday.pdf to load the private KV NERIST plan.':
+   'Choose the original Wednesday timetable PDF or enter the private setup code.';
   const form=document.createElement('form'),label=document.createElement('label'),file=document.createElement('input'),submit=document.createElement('button');
   form.className='inspection-import';
   label.textContent='Inspection timetable PDF or JSON ';
@@ -129,8 +136,8 @@ inspectionButton.onclick=async()=>{
      if(!source)throw Error('Choose the timetable PDF, enter the private setup code, or paste the timetable JSON.');
      let timetable;
      try{timetable=JSON.parse(source);}catch{throw Error('Copy the complete timetable JSON and paste it again.');}
-     const {teachers,observers}=timetable;
-     await request({operation:'import',teachers,observers});
+     const {teachers,observers,designations}=timetable;
+     await request({operation:'import',teachers,observers,designations});
     }
     showPlan(await request({operation:'read'}));
    }catch(error){if(isCurrent())status.textContent=error.message;}
@@ -139,4 +146,4 @@ inspectionButton.onclick=async()=>{
  }catch(error){
   if(generation===inspectionGeneration)status.textContent=error.message;
  }
-};
+}
