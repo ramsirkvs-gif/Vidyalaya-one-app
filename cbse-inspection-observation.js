@@ -1,6 +1,7 @@
 import {el,options} from './cbse-ui.js';
 import {pdfLibrary} from './cbse-task-report-pdf.js';
 
+const observerLabel=name=>'Sh. '+name;
 const dateLabel='Wednesday, 16 December 2026';
 const button=(text,handler)=>{
  const node=el('button',text);
@@ -18,7 +19,7 @@ async function downloadReport(observer,rows){
  doc.setFontSize(19).text('Classroom Observation Schedule',12,23);
  doc.setFont('helvetica','normal').setFontSize(10).text('Annual Panel Inspection 2026–27  |  '+dateLabel,12,33);
  doc.setTextColor('#173646').setFont('helvetica','bold').setFontSize(12);
- doc.text('Observer: Shri '+observer+', Principal',12,53);
+ doc.text('Observer: '+observerLabel(observer)+', Principal',12,53);
  doc.autoTable({
   startY:59,margin:{left:12,right:12,top:15,bottom:15},
   head:[['Period / time','Teacher / wing','Class / subject','Observation notes']],
@@ -54,7 +55,7 @@ export function renderInspectionObservation(host,{data,save}){
   return select;
  }
  const observerPick=targetField('Observer Principal'),teacherPick=targetField('Target teacher'),periodPick=targetField('Observation period');
- options(observerPick,[['','Choose observer'],...observers.map(name=>[name,name])]);
+ options(observerPick,[['','Choose observer'],...observers.map(name=>[name,observerLabel(name)])]);
  const addTarget=button('Assign observation',()=>{
   if(addTarget.disabled)return;
   const teacher=Number(teacherPick.value),period=Number(periodPick.value);
@@ -68,7 +69,7 @@ export function renderInspectionObservation(host,{data,save}){
  for(const caption of ['No.','Teacher','Absent',...periods.map((time,i)=>'P'+(i+1)+' · '+time)])head.append(el('th',caption));
  const rows=table.createTBody(),scroll=el('div',undefined,'inspection-table-scroll');
  scroll.append(table);
- const printButtons=observers.map(observer=>button('A4 PDF · '+observer,async()=>{
+ const printButtons=observers.map(observer=>button('A4 PDF · '+observerLabel(observer),async()=>{
   try{
    const report=periods.flatMap((time,period)=>teachers.flatMap(([name,wing,slots],i)=>
     !absent.has(i)&&assignments[i+'-'+period]===observer?[[String(period+1)+'\n'+time,name+'\n'+wing,slots[period].replaceAll('📍','Room / note: '),'']]:[]));
@@ -93,12 +94,14 @@ export function renderInspectionObservation(host,{data,save}){
    const cell=row.insertCell();
    if(!lesson){cell.textContent='—';continue;}
    const key=i+'-'+period,select=el('select');
-   options(select,[['','Unassigned'],...observers.map(observer=>[observer,observer])],assignments[key]||'');
+   options(select,[['','Unassigned'],...observers.map(observer=>[observer,observerLabel(observer)])],assignments[key]||'');
    select.setAttribute('aria-label',name+' · Period '+(period+1)+' observer');
    select.onchange=()=>{
     if(select.value&&hasConflict(i,period,select.value)){
-     status.textContent=select.value+' already has an observation in Period '+(period+1)+'.';
+     const message=observerLabel(select.value)+' already has an observation in Period '+(period+1)+' ('+periods[period]+'). Choose a different observer or period.';
      select.value=assignments[key]||'';
+     status.textContent=message;
+     window.alert(message);
      return;
     }
     if(select.value)assignments[key]=select.value;
@@ -134,7 +137,7 @@ export function renderInspectionObservation(host,{data,save}){
   options(teacherPick,[['','Choose teacher'],...teacherRows],teacherPick.value);
   const index=teacherPick.value;
   const available=observer&&index!==''?teachers[Number(index)][2].flatMap((lesson,period)=>
-   lesson&&!assignments[index+'-'+period]&&!hasConflict(Number(index),period,observer)?
+   lesson&&!assignments[index+'-'+period]?
     [[String(period),'P'+(period+1)+' · '+periods[period]+' · '+lesson]]:[]):[];
   options(periodPick,[['',observer&&index!==''&&!available.length?'No unassigned period available':'Choose period'],...available],periodPick.value);
   teacherPick.disabled=!observer||saving;
