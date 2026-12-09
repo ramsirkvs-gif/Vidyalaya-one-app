@@ -19,3 +19,6 @@
 .inspection-import label {display:grid;gap:4px}
 .inspection-import textarea {width:100%;resize:vertical}
 .inspection-import button {justify-self:start}
+.inspection-targets {display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:14px 0;padding:12px;border:1px solid #b7cdd0;border-radius:10px}
+.inspection-targets label {display:grid;gap:4px;flex:1 1 185px;min-width:0}
+.inspection-targets select {width:100%;min-width:0;padding:8px}

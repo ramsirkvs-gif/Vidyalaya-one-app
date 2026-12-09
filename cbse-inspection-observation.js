@@ -45,6 +45,25 @@ export function renderInspectionObservation(host,{data,save}){
  status.setAttribute('role','status');
  const search=el('input');search.type='search';search.placeholder='Find a teacher';search.setAttribute('aria-label','Find a teacher');
  const saveButton=button('Save private plan',savePlan);
+ const targets=el('fieldset',undefined,'inspection-targets');
+ targets.append(el('legend','Select a target teacher for an observer'));
+ function targetField(text){
+  const label=el('label',text),select=el('select');
+  label.append(select);
+  targets.append(label);
+  return select;
+ }
+ const observerPick=targetField('Observer Principal'),teacherPick=targetField('Target teacher'),periodPick=targetField('Observation period');
+ options(observerPick,[['','Choose observer'],...observers.map(name=>[name,name])]);
+ const addTarget=button('Assign observation',()=>{
+  if(addTarget.disabled)return;
+  const teacher=Number(teacherPick.value),period=Number(periodPick.value);
+  const select=rowControls[teacher].selects.get(period);
+  select.value=observerPick.value;
+  select.onchange();
+ });
+ targets.append(addTarget);
+ observerPick.onchange=teacherPick.onchange=periodPick.onchange=refreshTargetPicker;
  const table=el('table'),head=table.createTHead().insertRow();
  for(const caption of ['No.','Teacher','Absent',...periods.map((time,i)=>'P'+(i+1)+' · '+time)])head.append(el('th',caption));
  const rows=table.createTBody(),scroll=el('div',undefined,'inspection-table-scroll');
@@ -59,7 +78,7 @@ export function renderInspectionObservation(host,{data,save}){
  }));
  reports.append(...printButtons);
  toolbar.append(search,saveButton);
- form.append(el('h3','Classroom Observation'),el('p',dateLabel+' · Annual Panel Inspection'),toolbar,status,reports,scroll);
+ form.append(el('h3','Classroom Observation'),el('p',dateLabel+' · Annual Panel Inspection'),targets,toolbar,status,reports,scroll);
  form.onsubmit=event=>event.preventDefault();
  host.append(form);
  const rowControls=teachers.map(([name,wing,slots],i)=>{
@@ -108,10 +127,25 @@ export function renderInspectionObservation(host,{data,save}){
  function hasConflict(teacher,period,observer){
   return teachers.some((_,i)=>i!==teacher&&!absent.has(i)&&assignments[i+'-'+period]===observer);
  }
+ function refreshTargetPicker(){
+  const observer=observerPick.value;
+  const teacherRows=teachers.flatMap(([name,wing,slots],i)=>
+   !absent.has(i)&&slots.some(Boolean)?[[String(i),String(i+1)+'. '+name+' · '+wing]]:[]);
+  options(teacherPick,[['','Choose teacher'],...teacherRows],teacherPick.value);
+  const index=teacherPick.value;
+  const available=observer&&index!==''?teachers[Number(index)][2].flatMap((lesson,period)=>
+   lesson&&!assignments[index+'-'+period]&&!hasConflict(Number(index),period,observer)?
+    [[String(period),'P'+(period+1)+' · '+periods[period]+' · '+lesson]]:[]):[];
+  options(periodPick,[['',observer&&index!==''&&!available.length?'No unassigned period available':'Choose period'],...available],periodPick.value);
+  teacherPick.disabled=!observer||saving;
+  periodPick.disabled=!available.length||saving;
+  addTarget.disabled=saving||!observer||index===''||periodPick.value==='';
+ }
  function refresh(){
   const dirty=form.dataset.portalDirty==='true';
   saveButton.disabled=!dirty||saving;
   printButtons.forEach(button=>button.disabled=dirty||saving);
+  refreshTargetPicker();
   for(const [i,{row,check,selects}] of rowControls.entries()){
    row.classList.toggle('inspection-absent',absent.has(i));
    check.disabled=saving;
