@@ -48,3 +48,74 @@ document.getElementById('open-short-movement').addEventListener('click',async ev
 window.addEventListener('chamber-activity-changed',()=>principalNotificationsPanel?.refresh());
 
 window.addEventListener('chamber-principal-session',event=>{const tile=document.getElementById('open-task-manager');tile.href='cbse-task-manager.html'+(event.detail.signedIn?'#principal':'#staff');tile.querySelector('b').textContent=event.detail.signedIn?'Manage tasks and submissions →':'Open task manager →';});
+
+const inspectionButton=document.getElementById('open-inspection-observation');
+const inspectionHost=document.getElementById('inspection-observation-workspace');
+let inspectionGeneration=0;
+function closeInspection(){
+ inspectionGeneration++;
+ inspectionHost.hidden=true;
+ inspectionHost.replaceChildren();
+}
+window.addEventListener('chamber-principal-session',event=>{
+ inspectionButton.hidden=!event.detail.signedIn;
+ if(!event.detail.signedIn)closeInspection();
+});
+inspectionButton.onclick=async()=>{
+ if(!principalSignedIn||!inspectionHost.hidden)return;
+ const generation=++inspectionGeneration;
+ const close=document.createElement('button'),status=document.createElement('p');
+ close.type='button';close.textContent='← Back to Chamber';
+ close.onclick=()=>{
+  if(inspectionHost.querySelector('form[inert]'))return;
+  if(inspectionHost.querySelector('[data-portal-dirty="true"]')&&!confirm('Discard your unsaved inspection changes?'))return;
+  closeInspection();
+  inspectionButton.focus();
+ };
+ status.setAttribute('role','status');status.textContent='Loading private inspection plan…';
+ inspectionHost.replaceChildren(close,status);
+ inspectionHost.hidden=false;
+ inspectionHost.scrollIntoView({block:'start'});
+ try{
+  const [{auth},{renderInspectionObservation}]=await Promise.all([import('./firebase-client.js'),import('./cbse-inspection-observation.js')]);
+  const uid=auth.currentUser?.uid;
+  const request=async values=>{
+   const user=auth.currentUser;
+   if(!uid||user?.uid!==uid||generation!==inspectionGeneration)throw Error('Open the planner from your Principal session.');
+   const response=await fetch('/api/staff-access',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action:'inspection-observation',...values})});
+   const data=await response.json();
+   if(!response.ok)throw Error(data.error||'The inspection plan could not be opened.');
+   return data;
+  };
+  const isCurrent=()=>generation===inspectionGeneration&&principalSignedIn&&auth.currentUser?.uid===uid;
+  const showPlan=data=>{
+   if(!isCurrent())return;
+   status.remove();
+   inspectionHost.querySelector('.inspection-import')?.remove();
+   renderInspectionObservation(inspectionHost,{data,save:request});
+  };
+  const data=await request({operation:'read'});
+  if(!isCurrent())return;
+  if(data.teachers.length){showPlan(data);return;}
+  status.textContent='Import the Wednesday timetable to set up the private plan.';
+  const form=document.createElement('form'),label=document.createElement('label'),file=document.createElement('input'),submit=document.createElement('button');
+  form.className='inspection-import';
+  label.textContent='Inspection timetable JSON ';
+  file.type='file';file.accept='.json,application/json';file.required=true;
+  submit.textContent='Import timetable';
+  label.append(file);form.append(label,submit);inspectionHost.append(form);
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(submit.disabled)return;
+   submit.disabled=true;status.textContent='Importing timetable…';
+   try{
+    const {teachers,observers}=JSON.parse(await file.files[0].text());
+    await request({operation:'import',teachers,observers});
+    showPlan(await request({operation:'read'}));
+   }catch(error){if(isCurrent())status.textContent=error.message;}
+   finally{submit.disabled=false;}
+  };
+ }catch(error){
+  if(generation===inspectionGeneration)status.textContent=error.message;
+ }
+};

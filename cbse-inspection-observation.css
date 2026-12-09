@@ -1,0 +1,17 @@
+#inspection-observation-workspace[hidden],#open-inspection-observation[hidden] {display:none}
+#inspection-observation-workspace {margin-top:18px;min-width:0}
+.inspection-planner {color:#173646}
+.inspection-planner h3 {font-size:clamp(1.4rem,3vw,2rem);margin-bottom:.25rem}
+.inspection-toolbar,.inspection-report-actions {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.inspection-toolbar input {flex:1;min-width:150px;padding:10px;border:1px solid #8daeb5;border-radius:8px}
+.inspection-report-actions button,.inspection-toolbar button {padding:10px 14px}
+.inspection-table-scroll {overflow:auto;max-height:65vh;border:1px solid #b7cdd0;border-radius:10px}
+.inspection-planner table {border-collapse:separate;border-spacing:0;width:100%;min-width:1260px}
+.inspection-planner :is(th,td) {padding:8px;border-bottom:1px solid #d2e1e2;vertical-align:top;text-align:left}
+.inspection-planner th {position:sticky;top:0;background:#174c58;color:white;z-index:1}
+.inspection-planner td:nth-child(2) {min-width:175px}
+.inspection-planner td:nth-child(n+4) {min-width:114px}
+.inspection-planner td :is(small,span,select) {display:block}
+.inspection-planner td select {width:100%;margin-top:4px}
+.inspection-planner tbody tr:nth-child(even) {background:#f0f6f6}
+.inspection-planner tbody tr.inspection-absent {background:#fce9e5}

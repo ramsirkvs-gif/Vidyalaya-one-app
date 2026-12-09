@@ -1,3 +1,4 @@
+import {inspectionDraft,inspectionSource,inspectionPeriods} from './inspection-observation.js';
 import {samagamPerformersSnapshot,perfectAttendanceSnapshot,redZoneAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
@@ -1399,6 +1400,28 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(action==='chamber-read'){
    if(token)await principal(token);else{const access=await sharedView('view-version',{},session.viewerToken||'');if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}}const [reporting,podcasts,staff]=await Promise.all([read('cbse/chamber/reporting'),read('cbse/chamber/podcasts'),directoryStaff()]);return {reporting:publishedReporting(reporting),videos:podcastCatalogue(podcasts,staff)};
+  }
+  if(action==='inspection-observation'){
+   await principal(token);
+   const path='cbse/chamber/inspectionObservation20261216';
+   if(input.operation==='read'){
+    const value=await read(path);
+    return {ok:true,teachers:value?.teachers||[],observers:value?.observers||[],periods:inspectionPeriods,plan:value?.plan||{revision:0}};
+   }
+   if(!['save','import'].includes(input.operation))throw new AccessError('Choose read, import or save.',400);
+   let failure='';
+   const saved=await db.ref(path).transaction(current=>{
+    try{
+     if(input.operation==='import'){
+      if(current?.teachers?.length)throw Error('The inspection timetable has already been imported.');
+      return {...inspectionSource(input),plan:{revision:0}};
+     }
+     if(!current?.teachers?.length)throw Error('Import the Wednesday timetable first.');
+     return {...current,plan:inspectionDraft(current.plan,input,now(),current)};
+    }catch(error){failure=error.message;return;}
+   });
+   if(!saved.committed)throw new AccessError(failure||'Inspection plan could not be saved.',409);
+   return {ok:true,plan:saved.snapshot.val().plan};
   }
   if(action==='chamber-principal'){
    await principal(token);const operation=input.operation,staff=await directoryStaff();if(operation==='read'){const value=await read('cbse/chamber')||{};return {reporting:value.reporting||{revision:0,draft:defaultReporting(),published:publishedReporting(null)},podcasts:value.podcasts||{},staff:Object.fromEntries(entries(staff).map(([id,p])=>[id,{name:p.name,designation:p.designation,wing:rollWing(p),status:p.status,classTeacher:p.classTeacher,coClassTeacher:p.coClassTeacher}]))};}

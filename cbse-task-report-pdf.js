@@ -3,7 +3,7 @@ import {RETEST_TITLE,RETEST_HEADERS,RETEST_FIELDS} from './cbse-task-retest-mode
 import {rollDateText} from './cbse-roll-call-time.js';
 
 let library;
-function pdfLibrary(){
+export function pdfLibrary(){
  const load=path=>new Promise((resolve,reject)=>{
   const url=new URL(path,import.meta.url);
   url.search=new URL(import.meta.url).search;
