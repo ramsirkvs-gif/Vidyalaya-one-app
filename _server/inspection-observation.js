@@ -24,12 +24,15 @@ export function inspectionDraft(current,input,now,{teachers,observers}){
  const {assignments,absent}=input;
  if(!assignments||typeof assignments!=='object'||Array.isArray(assignments)||!Array.isArray(absent)||
   new Set(absent).size!==absent.length||absent.some(index=>!Number.isInteger(index)||!teachers[index]))throw Error('Invalid inspection plan.');
- const absentTeachers=new Set(absent),bookings=new Set();
+ const absentTeachers=new Set(absent),bookings=new Set(),assignedTeachers=new Map();
  for(const [key,observer] of Object.entries(assignments)){
   if(!/^(?:0|[1-9]\d{0,2})-[0-7]$/.test(key))throw Error('Choose a timetable period.');
   const [teacher,period]=key.split('-').map(Number);
   if(!teachers[teacher]?.[2]?.[period]||!observers.includes(observer))throw Error('Choose a listed inspector and a scheduled period.');
   if(absentTeachers.has(teacher))continue;
+  const earlier=assignedTeachers.get(teacher);
+  if(earlier)throw Error(teachers[teacher][0]+' is already assigned to Sh. '+earlier.observer+' in Period '+(earlier.period+1)+'. Remove the duplicate before saving.');
+  assignedTeachers.set(teacher,{observer,period});
   const booking=period+':'+observer;
   if(bookings.has(booking))throw Error(observer+' is already assigned to another teacher in Period '+(period+1)+'.');
   bookings.add(booking);

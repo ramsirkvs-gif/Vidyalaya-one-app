@@ -127,8 +127,11 @@ export function renderInspectionObservation(host,{data,save}){
 
  function assign(observer,period,key){
   const previous=Object.keys(assignments).find(id=>id.endsWith('-'+period)&&assignments[id]===observer&&!absent.has(Number(id.split('-')[0])));
-  if(key&&assignments[key]&&assignments[key]!==observer){
-   const message='This teacher is already assigned to '+observerLabel(assignments[key])+' in Period '+(period+1)+'.';
+  const teacher=key.split('-')[0];
+  const duplicate=key&&Object.keys(assignments).find(id=>id!==previous&&id.split('-')[0]===teacher);
+  if(duplicate){
+   const takenPeriod=Number(duplicate.split('-')[1])+1;
+   const message=teachers[Number(teacher)][0]+' is already assigned to '+observerLabel(assignments[duplicate])+' in Period '+takenPeriod+'. Choose another teacher.';
    refresh();
    status.textContent=message;
    window.alert(message);
@@ -143,9 +146,11 @@ export function renderInspectionObservation(host,{data,save}){
    const choices=teachers.flatMap(([name,wing,slots],i)=>{
     const key=i+'-'+period;
     if(absent.has(i)||!slots[period])return [];
-    const assigned=assignments[key];
+    const booked=Object.keys(assignments).find(id=>id.startsWith(i+'-'));
     const text=[name,designations[i],slots[period]].filter(Boolean).join(' · ');
-    return [[key,text+(assigned&&assigned!==observer?' · '+observerLabel(assigned):'')]];
+    const taken=booked&&!(booked===key&&assignments[key]===observer)?
+     ' · Assigned: '+observerLabel(assignments[booked])+', P'+(Number(booked.split('-')[1])+1):'';
+    return [[key,text+taken]];
    });
    const current=choices.find(([key])=>assignments[key]===observer)?.[0]||'';
    options(select,[['','Unassigned'],...choices],current);
