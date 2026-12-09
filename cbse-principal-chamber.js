@@ -97,19 +97,27 @@ inspectionButton.onclick=async()=>{
   const data=await request({operation:'read'});
   if(!isCurrent())return;
   if(data.teachers.length){showPlan(data);return;}
-  status.textContent='Import the Wednesday timetable to set up the private plan.';
+  status.textContent='Choose the timetable JSON file or paste its contents to set up the private plan.';
   const form=document.createElement('form'),label=document.createElement('label'),file=document.createElement('input'),submit=document.createElement('button');
   form.className='inspection-import';
   label.textContent='Inspection timetable JSON ';
-  file.type='file';file.accept='.json,application/json';file.required=true;
+  file.type='file';file.accept='.json,application/json';
+  const pasteLabel=document.createElement('label'),paste=document.createElement('textarea');
+  pasteLabel.textContent='Or paste timetable JSON ';
+  paste.rows=5;paste.spellcheck=false;
+  pasteLabel.append(paste);
   submit.textContent='Import timetable';
-  label.append(file);form.append(label,submit);inspectionHost.append(form);
+  label.append(file);form.append(label,pasteLabel,submit);inspectionHost.append(form);
   form.onsubmit=async event=>{
    event.preventDefault();
    if(submit.disabled)return;
    submit.disabled=true;status.textContent='Importing timetable…';
    try{
-    const {teachers,observers}=JSON.parse(await file.files[0].text());
+    const source=paste.value.trim()||(file.files[0]?await file.files[0].text():'');
+    if(!source)throw Error('Choose a file or paste the timetable JSON.');
+    let timetable;
+    try{timetable=JSON.parse(source);}catch{throw Error('Copy the complete timetable JSON and paste it again.');}
+    const {teachers,observers}=timetable;
     await request({operation:'import',teachers,observers});
     showPlan(await request({operation:'read'}));
    }catch(error){if(isCurrent())status.textContent=error.message;}
