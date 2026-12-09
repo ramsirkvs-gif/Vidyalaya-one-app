@@ -166,7 +166,7 @@ export function renderInspectionObservation(host,{data,save}){
  };
  attendance.append(search,roster);
 
- form.append(el('h3','Classroom Observation'),el('p',dateLabel+' · Annual Panel Inspection'),scroll,tableActions,reports,attendance);
+ form.append(el('h3','Inspection KV 1 Itanagar'),el('p',dateLabel+' · Annual Panel Inspection'),scroll,tableActions,reports,attendance);
  host.append(form);
 
  function assign(observer,period,key){
