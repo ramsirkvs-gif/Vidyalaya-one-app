@@ -44,7 +44,10 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
  const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
  const width=doc.internal.pageSize.getWidth(),height=doc.internal.pageSize.getHeight();
  doc.setProperties({title:'Classroom Observation — All Teachers'});
- const rows=teachers.map(([name,wing,slots],i)=>{
+ const rows=[];
+ for(const [i,[name,wing,slots]] of teachers.entries()){
+  const designation=designations[i]?.trim()||'';
+  if(/\bvacant\b/i.test(name)||/^(principal|vice[ -]principal|vp|nurse)$/i.test(designation))continue;
   const isAbsent=absent.has(i);
   const visits=isAbsent?[]:periods.flatMap((time,period)=>{
    const observer=assignments[i+'-'+period];
@@ -52,8 +55,8 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
   });
   const details=visits.length?[0,1,2].map(column=>visits.map(visit=>visit[column]).join('\n')):['—','—','—'];
   const remark=isAbsent?'Absent · no observation':visits.length?'Assigned':'No observation assigned';
-  return [String(i+1),name,[designations[i],wing].filter(Boolean).join(' · '),...details,remark];
- });
+  rows.push([String(rows.length+1),name,[designation,wing].filter(Boolean).join(' · '),...details,remark]);
+ }
  doc.autoTable({
   margin:{left:12,right:12,top:39,bottom:16},
   head:[['No.','Teacher','Designation / wing','Observer','Period / time','Class / venue','Remark']],
