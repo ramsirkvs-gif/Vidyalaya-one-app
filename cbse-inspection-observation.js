@@ -10,10 +10,11 @@ const button=(text,handler)=>{
  return node;
 };
 
-async function downloadReport(observer,rows){
- const PDF=await pdfLibrary(),doc=new PDF({format:'a4',unit:'mm'});
+async function downloadReport(observer,periods,assignments){
+ const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
+ const width=doc.internal.pageSize.getWidth(),height=doc.internal.pageSize.getHeight();
  doc.setProperties({title:'Classroom Observation — '+observer});
- doc.setFillColor('#174c58').rect(0,0,210,43,'F');
+ doc.setFillColor('#174c58').rect(0,0,width,43,'F');
  doc.setTextColor('#ffffff').setFont('helvetica','bold').setFontSize(12);
  doc.text('PM SHRI Kendriya Vidyalaya No. 1, Itanagar',12,12);
  doc.setFontSize(19).text('Classroom Observation Schedule',12,23);
@@ -22,17 +23,19 @@ async function downloadReport(observer,rows){
  doc.text('Observer: '+observerLabel(observer)+(observer==='Pramod Parashar'?', Headmaster':', Principal'),12,53);
  doc.autoTable({
   startY:59,margin:{left:12,right:12,top:15,bottom:15},
-  head:[['Period / time','Teacher / wing','Class / subject','Observation notes']],
-  body:rows,headStyles:{fillColor:'#174c58'},styles:{fontSize:10,cellPadding:3,minCellHeight:12},
-  alternateRowStyles:{fillColor:'#eef5f6'},columnStyles:{0:{cellWidth:30},1:{cellWidth:46},2:{cellWidth:47}},
+  head:[periods.map((time,index)=>'P'+(index+1)+'\n'+time)],
+  body:[assignments.map(assignment=>assignment||'—')],
+  headStyles:{fillColor:'#174c58'},bodyStyles:{fillColor:'#eef5f6'},
+  styles:{fontSize:9,cellPadding:2.5,minCellHeight:24,overflow:'linebreak'},
+  columnStyles:Object.fromEntries(periods.map((_,index)=>[index,{cellWidth:(width-24)/periods.length}])),
   rowPageBreak:'avoid'
  });
  const y=doc.lastAutoTable.finalY+12;
- if(y>269)doc.addPage();
- doc.setFont('helvetica','normal').setFontSize(10).text('Observer’s signature: __________________________',12,y>269?24:y);
+ if(y>height-20)doc.addPage();
+ doc.setFont('helvetica','normal').setFontSize(10).text('Observer’s signature: __________________________',12,y>height-20?24:y);
  for(let i=1;i<=doc.getNumberOfPages();i++){
   doc.setPage(i).setFontSize(8).setTextColor('#405566');
-  doc.text('For inspection use | '+i+' / '+doc.getNumberOfPages(),12,286);
+  doc.text('For inspection use | '+i+' / '+doc.getNumberOfPages(),12,height-11);
  }
  doc.save('Classroom-Observation-2026-12-16-'+observer.replaceAll(' ','-')+'.pdf');
 }
@@ -71,11 +74,14 @@ export function renderInspectionObservation(host,{data,save}){
  tableActions.append(saveButton,status);
  const reports=el('div',undefined,'inspection-report-actions');
  const printButtons=observers.map(observer=>button('A4 PDF · '+observerLabel(observer),async()=>{
-  const report=periods.flatMap((time,period)=>teachers.flatMap(([name,wing,slots],i)=>
-   !absent.has(i)&&assignments[i+'-'+period]===observer?
-    [[String(period+1)+'\n'+time,[name,designations[i],wing].filter(Boolean).join('\n'),slots[period].replaceAll('📍','Room / note: '),'']]:[]));
-  if(!report.length){status.textContent='Assign a classroom to '+observerLabel(observer)+' before downloading.';return;}
-  try{await downloadReport(observer,report);}
+  const report=periods.map((_,period)=>{
+   const i=teachers.findIndex((_,index)=>!absent.has(index)&&assignments[index+'-'+period]===observer);
+   if(i<0)return '';
+   const [name,wing,slots]=teachers[i];
+   return [name,designations[i],wing,slots[period].replaceAll('📍','Room / note: ')].filter(Boolean).join('\n');
+  });
+  if(!report.some(Boolean)){status.textContent='Assign a classroom to '+observerLabel(observer)+' before downloading.';return;}
+  try{await downloadReport(observer,periods,report);}
   catch(error){if(host.isConnected)status.textContent=error.message;}
  }));
  reports.append(...printButtons);
