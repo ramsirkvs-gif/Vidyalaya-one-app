@@ -60,6 +60,22 @@ function audioFileURL(file){
  });
 }
 
+function bellRecordingStore(mode,operation){
+ return new Promise((resolve,reject)=>{
+  if(!globalThis.indexedDB){reject(Error('This browser cannot save recordings on this device.'));return;}
+  const request=indexedDB.open('vidyalaya-school-bell',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('recordings');
+  request.onerror=()=>reject(Error('Could not open the saved recordings.'));
+  request.onblocked=()=>reject(Error('Close other School Bell System tabs and try again.'));
+  request.onsuccess=()=>{
+   const db=request.result,transaction=db.transaction('recordings',mode);
+   const result=operation(transaction.objectStore('recordings'));
+   transaction.oncomplete=()=>{db.close();resolve(result.result);};
+   transaction.onabort=()=>{db.close();reject(Error('The recording could not be saved or loaded on this device.'));};
+  };
+ });
+}
+
 export function offlineBellHTML(source,schedule,announcements,recordings,savedSchedule=null){
  const data=JSON.stringify({schedule,announcements,recordings}).replaceAll('<','\\u003c');
  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School Bell System · Offline</title><main id="school-bell"></main><script type="module">\n'+source.replaceAll('</script','<\\/script')+'\nrenderSchoolBell(document.getElementById("school-bell"),{...'+data+',offline:true,savedSchedule:/* saved-bell-times */'+JSON.stringify(savedSchedule)+'});\n</script></html>';
@@ -79,7 +95,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  audio.preload='auto';
  const nodes=new Set(),played=new Set(),queue=[];
  const loaded={...recordings};
- let audioContext,controller,manual,wakeLock,releaseLock,starting=false,exporting=false,savingTimes=false;
+ let audioContext,controller,manual,wakeLock,releaseLock,starting=false,exporting=false,savingTimes=false,loadingRecordings=!offline;
  let day='',started=0,draining=false,activeSchedule=[];
  let saved=savedSchedule||{revision:0,times:{}};
  const pendingTimes=new Map();
@@ -166,20 +182,40 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  const fileInputs=[];
  const fileControls=make('div');fileControls.className='bell-controls';fileControls.hidden=offline;
  if(!offline){
+  const savedLabels=new Map();
+  make('p','Uploaded MP3s are saved in this Chrome profile on this device.',fileControls);
   for(const [key,name] of Object.entries(recordingsInfo)){
    const field=make('label',name,fileControls),input=make('input','',field);
+   const savedLabel=make('small','Checking saved recording…',field);
+   savedLabels.set(key,savedLabel);
    input.type='file';input.accept='.mp3,audio/mpeg';
    fileInputs.push(input);
    input.onchange=async()=>{
-    if(!input.files[0])return;
+    const file=input.files[0];
+    if(!file)return;
+    loadingRecordings=true;refreshControls();
     try{
-     loaded[key]=await audioFileURL(input.files[0]);
-     status.textContent=name+' is ready.';
+     const url=await audioFileURL(file);
+     await bellRecordingStore('readwrite',store=>store.put({name:file.name,file},key));
+     loaded[key]=url;
+     savedLabel.textContent='Saved on this device · '+file.name;
+     status.textContent=name+' saved. It will be ready the next time you open the bell system.';
+     navigator.storage?.persist?.().catch(()=>{});
     }catch(error){status.textContent=error.message;}
-    refreshControls();
+    finally{
+     input.value='';loadingRecordings=false;refreshControls();
+    }
    };
   }
-  const download=make('button','Download copy with selected recordings',fileControls);
+  Promise.all(Object.keys(recordingsInfo).map(async key=>{
+   const label=savedLabels.get(key);
+   try{
+    const entry=await bellRecordingStore('readonly',store=>store.get(key));
+    if(entry?.file){loaded[key]=await audioFileURL(entry.file);label.textContent='Saved on this device · '+entry.name;}
+    else label.textContent='Choose an MP3 to save it on this device.';
+   }catch{label.textContent='Saved recording unavailable in this browser.';}
+  })).finally(()=>{loadingRecordings=false;refreshControls();});
+  const download=make('button','Download copy with saved recordings',fileControls);
   download.type='button';
   fileInputs.push(download);
   download.onclick=async()=>{
@@ -238,7 +274,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
   updateClock();
  }
  function refreshControls(){
-  const busy=!!controller||!!manual||starting||exporting||savingTimes,dirty=pendingTimes.size>0;
+  const busy=!!controller||!!manual||starting||exporting||savingTimes||loadingRecordings,dirty=pendingTimes.size>0;
   start.disabled=busy||dirty;
   stop.disabled=!controller&&!manual&&!starting;
   mode.disabled=busy||dirty;
