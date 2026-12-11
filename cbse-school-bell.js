@@ -1,5 +1,5 @@
 const recordingsInfo={subah:'subah.mp3',massPT:'mass PT.mp3'};
-const toneNames={custom_mp3:'Recording',electric_bell:'Electric bell',marching_drum:'Marching drum',assembly_gong:'Assembly gong',period_chime:'Period chime',brass_ghanta:'Brass ghanta',none:'Announcement'};
+const toneNames={custom_mp3:'Recording',electric_bell:'Electric bell',marching_drum:'Marching drum',assembly_gong:'Assembly gong',period_chime:'Period ghanta',brass_ghanta:'Brass ghanta',none:'Announcement'};
 const style=`
 .school-bell{font:16px/1.55 system-ui,sans-serif;color:#173646;background:#f7fbfa;padding:20px;border:1px solid #c6ded9;border-radius:14px}
 .school-bell h2,.school-bell h3{margin:0 0 .45rem}
@@ -263,6 +263,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
     timeInputs.push(time);
    }
    const sound=make('td',event.recording?recordingsInfo[event.recording]:toneNames[event.bellTone],row);
+   if(event.bellTone==='period_chime')make('small',event.bellCount+(event.bellCount==='1'?' strike':' strikes'),sound);
    if(event.pb2)make('small','PB-2',sound);
    make('td',event.announcement||'—',row);
    const ring=make('button','Ring now',make('td','',row));
@@ -300,8 +301,8 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
   await audioContext.resume();
   if(audioContext.state!=='running')throw Error('Chrome did not enable speaker playback. Try Test speaker.');
  }
- function tone(frequency,seconds,type='sine',volume=.12){
-  const oscillator=audioContext.createOscillator(),gain=audioContext.createGain(),at=audioContext.currentTime;
+ function tone(frequency,seconds,type='sine',volume=.12,at=audioContext.currentTime){
+  const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
   oscillator.type=type;oscillator.frequency.value=frequency;
   gain.gain.setValueAtTime(.001,at);
   gain.gain.exponentialRampToValueAtTime(volume,at+.018);
@@ -314,12 +315,24 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  async function playTone(event,signal){
   const toneType=event.bellTone;
   if(toneType==='none')return;
+  if(toneType==='period_chime'){
+   if(signal.aborted)return;
+   const strikes=Number(event.bellCount),gap=1.04,first=audioContext.currentTime+.03;
+   for(let i=0;i<strikes;i++){
+    const at=first+i*gap;
+    tone(392,.68,'sine',.26,at);
+    tone(916,.45,'sine',.13,at);
+    tone(1435,.27,'sine',.08,at);
+    tone(2180,.12,'sine',.05,at);
+   }
+   await sleep((.03+(strikes-1)*gap+.86)*1000,signal);
+   return;
+  }
   const settings={
    electric_bell:[780,.23,'square',.055,280],
    marching_drum:[92,.16,'triangle',.17,350],
    assembly_gong:[262,1.15,'sine',.2,1250],
-   brass_ghanta:[390,1.1,'triangle',.14,1200],
-   period_chime:[660,.32,'sine',.16,450]
+   brass_ghanta:[390,1.1,'triangle',.14,1200]
   }[toneType];
   if(!settings)return;
   const [freq,length,type,volume,interval]=settings;
