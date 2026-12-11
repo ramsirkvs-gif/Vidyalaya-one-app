@@ -96,15 +96,15 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
   const option=make('option',text,mode);option.value=value;
  }
  const voiceLabel=make('label','Announcement voice',modeControls),voiceMode=make('select','',voiceLabel);
- for(const [value,text] of [['browser','PC-style browser voices'],['recorded','Bundled offline recordings']]){
+ for(const [value,text] of [['recorded','Female PA announcements (offline)'],['browser','PC-style browser voices']]){
   make('option',text,voiceMode).value=value;
  }
- voiceMode.value=offline?'recorded':'browser';
+ voiceMode.value='recorded';
  const voiceInfo=make('small');
  const speech=globalThis.speechSynthesis;
  function showVoices(){
   const voices=chooseBellVoices(speech?.getVoices()||[],offline);
-  voiceInfo.textContent=voiceMode.value==='recorded'?'Uses the included Hindi and English audio.':
+  voiceInfo.textContent=voiceMode.value==='recorded'?'Uses the included female Hindi and English recordings, including offline.':
    'English: '+(voices.english?.name||'bundled audio fallback')+' · Hindi: '+(voices.hindi?.name||'bundled audio fallback');
  }
  voiceMode.onchange=showVoices;
