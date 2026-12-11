@@ -1432,7 +1432,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(action==='school-bell-principal'){
    await principal(token);
    if(input.operation==='live')return schoolBellLive(input,{
-    read,now,AccessError,
+    read,now,AccessError,hashPIN,verifyPIN,
     // A fresh Firebase SDK transaction can first see null and abort despite an existing pairing.
     transaction:restTransaction||((path,update)=>db.ref(path).transaction(update))
    });

@@ -892,32 +892,40 @@ test('the public bell schedule only exposes validated times and grants no staff 
  await assert.rejects(service('chamber-read'),{status:401,curtainRequired:true});
 });
 
-test('live bell pairing and signaling require Principal access and the paired device IDs',async()=>{
+test('live bell authorization requires Principal access, the 3-digit passcode and a single-use unlock',async()=>{
  const {service,data}=fixture();
  const receiver='455296bc-dc8d-4a8a-a677-8e80f23990b9';
  const speaker='18b581f9-0b0e-4dd1-b982-3f3a5656d912';
  const other='8cdca242-ed5f-4fb0-b348-ed29e5f531e6';
  const live=(liveOperation,fields,token='principal')=>service('school-bell-principal',{operation:'live',liveOperation,...fields},token);
- await assert.rejects(live('receive',{receiver},'outsider'),{status:403});
- const {code}=await live('receive',{receiver});
- assert.match(code,/^[0-9a-f]{8}$/);
- await assert.rejects(live('offer',{speaker,code:'notacode',sdp:'v=0\r\n'}),{status:400});
- await live('offer',{speaker,code,sdp:'v=0\r\n'});
- await assert.rejects(live('offer',{speaker:other,code,sdp:'v=0\r\n'}),{status:409});
+ await assert.rejects(live('set-passcode',{passcode:'007'},'outsider'),{status:403});
+ await assert.rejects(live('receive',{receiver}),/Set your live announcement passcode first/);
+ await assert.rejects(live('set-passcode',{passcode:'7'}),{status:400});
+ await live('set-passcode',{passcode:'007'});
+ assert.ok(data.cbse.chamber.liveSpeaker.passcode.hash);
+ assert.equal(data.cbse.chamber.liveSpeaker.passcode.value,undefined);
+ await live('receive',{receiver});
+ await live('offer',{speaker,sdp:'v=0\r\n'});
  await assert.rejects(live('status',{receiver},'outsider'),{status:403});
  await assert.rejects(live('status',{speaker:other}),{status:409});
  await assert.rejects(live('answer',{receiver:other,speaker,sdp:'v=0\r\n'}),{status:409});
- assert.deepEqual(await live('status',{receiver}),{ok:true,speaker,offer:'v=0\r\n'});
  await live('answer',{receiver,speaker,sdp:'v=0\r\n'});
- assert.deepEqual(await live('status',{speaker}),{ok:true,answer:'v=0\r\n'});
+ await assert.rejects(live('claim',{receiver,speaker,ticket:'a'.repeat(32)}),{status:409});
+ await assert.rejects(live('authorize',{speaker,passcode:'999'}),/incorrect/);
+ const {ticket}=await live('authorize',{speaker,passcode:'007'});
+ await assert.rejects(live('claim',{receiver:other,speaker,ticket}),{status:409});
+ await live('claim',{receiver,speaker,ticket});
+ await assert.rejects(live('claim',{receiver,speaker,ticket}),{status:409});
+ for(let i=0;i<4;i++)await assert.rejects(live('authorize',{speaker,passcode:'999'}),/incorrect/);
+ await assert.rejects(live('authorize',{speaker,passcode:'999'}),{status:429});
+ await assert.rejects(live('authorize',{speaker,passcode:'007'}),{status:429});
  assert.deepEqual(await service('school-bell-read',{operation:'live'}),{ok:true,revision:0,times:{regular:{},pb2:{}}});
- await live('disconnect',{speaker});
- await assert.rejects(live('status',{speaker}),{status:409});
  await live('disconnect',{receiver});
- assert.equal(data.cbse.chamber.liveSpeaker,undefined);
+ assert.equal(data.cbse.chamber.liveSpeaker.room,null);
+ assert.ok(data.cbse.chamber.liveSpeaker.passcode.hash);
 });
 
-test('live bell signaling uses the authoritative transaction on a cold server',async()=>{
+test('live bell signaling and expired unlocks are checked against authoritative data',async()=>{
  const {db,auth}=fixture();
  const path='cbse/chamber/liveSpeaker';
  const receiver='455296bc-dc8d-4a8a-a677-8e80f23990b9';
@@ -925,22 +933,23 @@ test('live bell signaling uses the authoritative transaction on a cold server',a
  const nativeRef=db.ref;
  const coldDB={ref:key=>{
   const ref=nativeRef(key);
-  if(key===path)ref.transaction=async update=>{
-   if(update(null)===undefined)return {committed:false};
-   throw Error('The live room should use the authoritative transaction.');
-  };
+  if(key===path)ref.transaction=async()=>{throw Error('Live signaling must use the authoritative transaction.');};
   return ref;
  }};
- const clock=()=>1000000;
- const active=createStaffService({db,auth,now:clock,displayKey:Buffer.alloc(32,7),viewSecret});
- const cold=createStaffService({db:coldDB,auth,now:clock,displayKey:Buffer.alloc(32,7),viewSecret,
+ let time=1000000;
+ const active=createStaffService({db,auth,now:()=>time,displayKey:Buffer.alloc(32,7),viewSecret});
+ const cold=createStaffService({db:coldDB,auth,now:()=>time,displayKey:Buffer.alloc(32,7),viewSecret,
   restTransaction:(key,update)=>nativeRef(key).transaction(update)});
  const live=(server,liveOperation,fields)=>server('school-bell-principal',{operation:'live',liveOperation,...fields},'principal');
- await assert.rejects(live(cold,'offer',{speaker,code:'ffffffff',sdp:'v=0\r\n'}),/No speaker PC is ready/);
- const {code}=await live(active,'receive',{receiver});
- const wrongCode=code==='ffffffff'?'00000000':'ffffffff';
- await assert.rejects(live(cold,'offer',{speaker,code:wrongCode,sdp:'v=0\r\n'}),/does not match/);
- await live(cold,'offer',{speaker,code,sdp:'v=0\r\n'});
+ await live(active,'set-passcode',{passcode:'432'});
+ await assert.rejects(live(cold,'offer',{speaker,sdp:'v=0\r\n'}),/No speaker PC is ready/);
+ await live(active,'receive',{receiver});
+ await live(cold,'offer',{speaker,sdp:'v=0\r\n'});
  await live(cold,'answer',{receiver,speaker,sdp:'v=0\r\n'});
- assert.equal((await live(cold,'status',{speaker})).answer,'v=0\r\n');
+ const {ticket}=await live(cold,'authorize',{speaker,passcode:'432'});
+ time+=46000;
+ await assert.rejects(live(cold,'claim',{receiver,speaker,ticket}),/expired/);
+ const retry=await live(cold,'authorize',{speaker,passcode:'432'});
+ await live(cold,'set-passcode',{passcode:'123'});
+ await assert.rejects(live(cold,'claim',{receiver,speaker,ticket:retry.ticket}),/expired/);
 });
