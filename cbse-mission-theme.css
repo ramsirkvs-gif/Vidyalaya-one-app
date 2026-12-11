@@ -305,3 +305,11 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
 }
 .mission-app.mission-pb2-gate .mission-hero {display:none}
 [data-pb2-gate] .board-date-controls {margin-block:12px}
+[data-pb2-gate] .exam-centre-controls {grid-template-columns:1fr}
+.exam-gate-section {
+ margin:12px 0;
+ padding:12px;
+ border:1px solid #bedad5;
+ border-radius:10px;
+}
+.exam-gate-section h4,.exam-gate-section h5 {margin:0 0 6px}
