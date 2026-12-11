@@ -291,7 +291,6 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  }
  const next=make('p');
  const fileInputs=[];
- let restoreVoice;
  if(!offline){
   const recordingsPanel=make('details');
   make('summary','Optional · replace the included MP3s',recordingsPanel);
@@ -321,75 +320,14 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
     }
    };
   }
-  const voicePanel=make('details');
-  make('summary','Use your own announcement recordings',voicePanel);
-  make('p','Upload a recording of the full announcement shown below. Saved recordings stay in this Chrome profile and are included when you download an offline copy.',voicePanel);
-  const announcementPicker=make('select','',make('label','Announcement',voicePanel));
-  announcementPicker.setAttribute('aria-label','Choose announcement');
-  const announcementEvents=schedule.flatMap((event,id)=>event.announcement?[{...event,id}]:[]);
-  for(const event of announcementEvents){
-   const title=event.announcement.split('|')[0].trim();
-   make('option',event.time+' · '+(event.pb2?'PB-2 · ':'')+title,announcementPicker).value=String(event.id);
-  }
-  const preview=make('p','',voicePanel);
-  const voiceInput=make('input','',make('label','Upload announcement audio',voicePanel));
-  voiceInput.type='file';voiceInput.accept='audio/*,.mp3,.wav,.m4a,.ogg,.webm';
-  restoreVoice=make('button','Restore included recording',voicePanel);
-  restoreVoice.type='button';
-  const voiceStatus=make('small','',voicePanel);
-  fileInputs.push(announcementPicker,voiceInput);
-  const customNames=new Map();
-  const voiceKey=id=>'announcement:'+id;
-  function showSelectedAnnouncement(){
-   const event=schedule[Number(announcementPicker.value)];
-   const name=customNames.get(announcementPicker.value);
-   preview.textContent=event.announcement;
-   voiceStatus.textContent=name?'Saved on this device · '+name:'Using included recording.';
-   restoreVoice.hidden=!name;
-  }
-  announcementPicker.onchange=showSelectedAnnouncement;
-  showSelectedAnnouncement();
-  voiceInput.onchange=async()=>{
-   const file=voiceInput.files[0];
-   if(!file)return;
-   const id=announcementPicker.value,key=voiceKey(id);
-   loadingRecordings=true;refreshControls();showSelectedAnnouncement();
-   try{
-    const url=await audioFileURL(file);
-    prepareAudio();
-    await decodeClip(url);
-    await bellRecordingStore('readwrite',store=>store.put({name:file.name,file},key));
-    loaded[key]=url;customNames.set(id,file.name);
-    setStatus('Announcement saved. Download a fresh Chromebook copy to use it offline.');
-   }catch(error){setStatus(error.message);}
-   finally{
-    voiceInput.value='';loadingRecordings=false;refreshControls();showSelectedAnnouncement();
-   }
-  };
-  restoreVoice.onclick=async()=>{
-   const id=announcementPicker.value,key=voiceKey(id);
-   loadingRecordings=true;refreshControls();showSelectedAnnouncement();
-   try{
-    await bellRecordingStore('readwrite',store=>store.delete(key));
-    delete loaded[key];customNames.delete(id);
-    setStatus('Included announcement restored.');
-   }catch(error){setStatus(error.message);}
-   finally{loadingRecordings=false;refreshControls();showSelectedAnnouncement();}
-  };
-  const customReads=announcementEvents.map(async({id})=>{
-   try{
-    const key=voiceKey(id),entry=await bellRecordingStore('readonly',store=>store.get(key));
-    if(entry?.file){loaded[key]=await audioFileURL(entry.file);customNames.set(String(id),entry.name);}
-   }catch{}
-  });
-  Promise.all([...customReads,...Object.keys(recordingsInfo).map(async key=>{
+  Promise.all(Object.keys(recordingsInfo).map(async key=>{
    const label=savedLabels.get(key);
    try{
     const entry=await bellRecordingStore('readonly',store=>store.get(key));
     if(entry?.file){loaded[key]=await audioFileURL(entry.file);label.textContent='Saved on this device · '+entry.name;}
     else label.textContent='Choose an MP3 to save it on this device.';
    }catch{label.textContent='Saved recording unavailable in this browser.';}
-  })]).finally(()=>{loadingRecordings=false;refreshControls();showSelectedAnnouncement();});
+  })).finally(()=>{loadingRecordings=false;refreshControls();});
  }
  const scheduleHeading=make('h3'),timeInputs=[],ringButtons=[];
  const tableBox=make('div');tableBox.className='bell-table';
@@ -442,7 +380,6 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   if(discard)discard.disabled=busy||!dirty;
   if(ready)ready.disabled=busy||dirty;
   for(const input of fileInputs)input.disabled=busy||dirty;
-  if(restoreVoice)restoreVoice.disabled=busy||dirty;
   for(const input of timeInputs)input.disabled=busy;
   for(const ring of ringButtons)ring.disabled=busy||dirty;
  }
@@ -523,16 +460,14 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
    await sleep(Math.min(interval,remaining),signal);
   }
  }
- async function decodeClip(url){
+ async function playClip(url,limit,signal){
+  if(signal.aborted)return;
+  let buffer;
   try{
    const encoded=url.slice(url.indexOf(',')+1);
    const bytes=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
-   return await audioContext.decodeAudioData(bytes.buffer);
+   buffer=await audioContext.decodeAudioData(bytes.buffer);
   }catch{throw Error('The saved audio clip could not be decoded.');}
- }
- async function playClip(url,limit,signal){
-  if(signal.aborted)return;
-  const buffer=await decodeClip(url);
   if(signal.aborted)return;
   await new Promise(resolve=>{
    const source=audioContext.createBufferSource();
@@ -594,8 +529,6 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
    await playClip(loaded[event.recording],Number(event.bellCount.slice(5))*1000,signal);
   }else await playTone(event,signal);
   if(!event.announcement||signal.aborted)return;
-  const custom=loaded['announcement:'+event.id];
-  if(custom){await playClip(custom,90000,signal);return;}
   const spoken=voiceMode.value==='browser'&&await playBrowserAnnouncement(event.announcement,signal);
   if(!spoken&&announcements[event.id]&&!signal.aborted)await playClip(announcements[event.id],90000,signal);
  }
