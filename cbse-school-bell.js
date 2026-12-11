@@ -74,6 +74,44 @@ function makePeriodGhanta(context){
  return buffer;
 }
 
+function makeMechanicalBell(context,type){
+ const drum=type==='marching_drum';
+ const rate=context.sampleRate;
+ const duration=drum?1.92:.36;
+ const loop=context.createBuffer(1,Math.round(rate*duration),rate);
+ const samples=loop.getChannelData(0);
+ const hits=drum?[
+  [0,1],[.24,.37],[.48,.78],[.72,.43],[.96,.90],[1.20,.37],
+  [1.44,.77],[1.56,.31],[1.68,.52],[1.80,.30]
+ ]:[[0,1],[.089,.72],[.18,.92],[.272,.74]];
+ let seed=713,previousNoise=0,peak=0;
+ for(let i=0;i<samples.length;i++){
+  const time=i/rate;
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const noise=seed/2147483648-1,crack=noise-previousNoise;
+  previousNoise=noise;
+  let value=0;
+  for(const [offset,level] of hits){
+   // Wrap the tails across the loop boundary to preserve resonance.
+   const age=(time-offset+duration)%duration;
+   const attack=Math.min(1,age/.002);
+   if(drum){
+    const body=Math.sin(2*Math.PI*(76*age+1.4*(1-Math.exp(-age/.022))));
+    const skin=Math.sin(2*Math.PI*143*age)+.45*Math.sin(2*Math.PI*223*age);
+    value+=level*attack*(.91*body*Math.exp(-age/.09)+.26*skin*Math.exp(-age/.067)+.21*crack*Math.exp(-age/.039));
+   }else{
+    const metal=Math.sin(2*Math.PI*612*age)+.55*Math.sin(2*Math.PI*1151*age)+
+     .27*Math.sin(2*Math.PI*1683*age)+.16*Math.sin(2*Math.PI*2419*age);
+    value+=level*attack*(.69*metal*Math.exp(-age/.13)+.18*crack*Math.exp(-age/.012));
+   }
+  }
+  samples[i]=value;
+  peak=Math.max(peak,Math.abs(value));
+ }
+ if(peak)for(let i=0;i<samples.length;i++)samples[i]*=(drum ? .63 : .44)/peak;
+ return loop;
+}
+
 function audioFileURL(file){
  return new Promise((resolve,reject)=>{
   const reader=new FileReader();
@@ -144,6 +182,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  audio.preload='auto';
  const nodes=new Set(),played=new Set(),queue=[];
  const loaded={...recordings,...recordingOverrides};
+ const mechanicalBells=new Map();
  let audioContext,periodGhanta,controller,manual,wakeLock,releaseLock,starting=false,exporting=false,savingTimes=false,loadingRecordings=!offline;
  let day='',started=0,draining=false,activeSchedule=[];
  let saved=savedSchedule||{revision:0,times:{}};
@@ -381,9 +420,26 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
    await sleep((.03+(strikes-1)*gap+periodGhanta.duration+.2)*1000,signal);
    return;
   }
+  if(toneType==='electric_bell'||toneType==='marching_drum'){
+   if(signal.aborted)return;
+   if(!mechanicalBells.has(toneType))mechanicalBells.set(toneType,makeMechanicalBell(audioContext,toneType));
+   const buffer=mechanicalBells.get(toneType),source=audioContext.createBufferSource(),gain=audioContext.createGain();
+   const seconds=event.bellCount.startsWith('long_')?Number(event.bellCount.slice(5)):Number(event.bellCount)*buffer.duration;
+   const start=audioContext.currentTime+.02,end=start+seconds;
+   source.buffer=buffer;
+   source.loop=true;
+   source.connect(gain).connect(audioContext.destination);
+   gain.gain.setValueAtTime(0,start);
+   gain.gain.linearRampToValueAtTime(1,start+.025);
+   gain.gain.setValueAtTime(1,end-.09);
+   gain.gain.linearRampToValueAtTime(0,end);
+   nodes.add(source);
+   source.onended=()=>{nodes.delete(source);source.disconnect();gain.disconnect();};
+   source.start(start);source.stop(end);
+   await sleep((seconds+.02)*1000,signal);
+   return;
+  }
   const settings={
-   electric_bell:[780,.23,'square',.055,280],
-   marching_drum:[92,.16,'triangle',.17,350],
    assembly_gong:[262,1.15,'sine',.2,1250],
    brass_ghanta:[390,1.1,'triangle',.14,1200]
   }[toneType];
@@ -395,7 +451,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   for(let i=0;i<count&&!signal.aborted;i++){
    const remaining=until-performance.now();
    if(remaining<=0)break;
-   tone(toneType==='marching_drum'&&i%4===0?70:freq,Math.max(.02,Math.min(length,remaining/1000)),type,volume);
+   tone(freq,Math.max(.02,Math.min(length,remaining/1000)),type,volume);
    await sleep(Math.min(interval,remaining),signal);
   }
  }
