@@ -199,17 +199,7 @@ async function openInspection(inspection,inspectionButton,setupCodeFromLink=''){
 
 const bellButton=document.getElementById('open-school-bell');
 const bellWorkspace=document.getElementById('school-bell-workspace');
-let closeBell, bellOpening=0, liveLoginPrompted=false;
-const bellRoute=()=>location.hash==='#principal-chamber'?new URLSearchParams(location.search).get('open'):null;
-function openLinkedBell(){
- const route=bellRoute();
- if(!['school-bell','live-announcement'].includes(route))return;
- if(principalSignedIn)bellButton.click();
- else if(route==='live-announcement'&&!liveLoginPrompted){
-  liveLoginPrompted=true;
-  document.getElementById('chamber-principal-login').click();
- }
-}
+let closeBell, bellOpening=0;
 function hideSchoolBell(){
  bellOpening++;
  closeBell?.();
@@ -220,11 +210,10 @@ function hideSchoolBell(){
 window.addEventListener('chamber-principal-session',event=>{
  bellButton.hidden=!event.detail.signedIn;
  if(!event.detail.signedIn)hideSchoolBell();
- openLinkedBell();
+ else if(location.hash==='#principal-chamber'&&new URLSearchParams(location.search).get('open')==='school-bell')bellButton.click();
 });
 window.addEventListener('hashchange',()=>{
  if(location.hash!=='#principal-chamber')hideSchoolBell();
- else if(principalSignedIn)openLinkedBell();
 });
 bellButton.onclick=async()=>{
  if(!principalSignedIn)return;
@@ -241,14 +230,14 @@ bellButton.onclick=async()=>{
  bellWorkspace.hidden=false;
  bellWorkspace.scrollIntoView({block:'start'});
  try{
-  const [{renderSchoolBell},{bellSchedule,bellAnnouncements},{auth},{mountSchoolBellLive}]=await Promise.all([
-   import('./cbse-school-bell.js'),import('./cbse-school-bell-data.js'),import('./firebase-client.js'),import('./cbse-school-bell-live.js')
+  const [{renderSchoolBell},{bellSchedule,bellAnnouncements},{auth}]=await Promise.all([
+   import('./cbse-school-bell.js'),import('./cbse-school-bell-data.js'),import('./firebase-client.js')
   ]);
   const uid=auth.currentUser?.uid;
   const scheduleRequest=async values=>{
    const user=auth.currentUser;
    if(!uid||user?.uid!==uid||generation!==bellOpening)throw Error('Open School Bell System from your Principal session.');
-   const response=await fetch('/api/staff-access',{method:'POST',signal:AbortSignal.timeout(values.operation==='live'?8000:20000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action:'school-bell-principal',...values})});
+   const response=await fetch('/api/staff-access',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action:'school-bell-principal',...values})});
    const data=await response.json();
    if(!response.ok)throw Error(data.error||'The bell schedule could not be opened.');
    return data;
@@ -256,11 +245,6 @@ bellButton.onclick=async()=>{
   const savedSchedule=await scheduleRequest({operation:'read'});
   if(generation!==bellOpening||!principalSignedIn)return;
   status.remove();
-  const live={active:false};
-  const closeSchedule=renderSchoolBell(bellWorkspace,{schedule:bellSchedule,announcements:bellAnnouncements,savedSchedule,scheduleRequest,live});
-  const directLive=bellRoute()==='live-announcement';
-  const closeLive=mountSchoolBellLive(bellWorkspace,scheduleRequest,live,{open:directLive});
-  if(directLive)bellWorkspace.scrollIntoView({block:'start'});
-  closeBell=()=>{closeLive();closeSchedule();};
+  closeBell=renderSchoolBell(bellWorkspace,{schedule:bellSchedule,announcements:bellAnnouncements,savedSchedule,scheduleRequest});
  }catch(error){if(generation===bellOpening)status.textContent='Could not load the bell system. Close it and try again.';}
 };

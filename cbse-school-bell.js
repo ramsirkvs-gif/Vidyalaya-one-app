@@ -171,7 +171,7 @@ export function offlineBellHTML(source,schedule,announcements,recordings,savedSc
  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School Bell System · Offline</title><main id="school-bell"></main><script type="module">\n'+source.replaceAll('</script','<\\/script')+'\nrenderSchoolBell(document.getElementById("school-bell"),{...'+data+',offline:true,recordingOverrides:/* saved-bell-recordings */{},savedSchedule:/* saved-bell-times */'+JSON.stringify(savedSchedule)+'});\n</script></html>';
 }
 
-export function renderSchoolBell(host,{schedule,announcements,recordings={},recordingOverrides={},offline=false,operator=false,savedSchedule,scheduleRequest,live}){
+export function renderSchoolBell(host,{schedule,announcements,recordings={},recordingOverrides={},offline=false,operator=false,savedSchedule,scheduleRequest}){
  const root=document.createElement('section');
  root.className='school-bell';
  const make=(tag,text,where=root)=>{
@@ -368,11 +368,11 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   updateClock();
  }
  function refreshControls(){
-  const busy=live?.active||draining||!!manual||starting||exporting||savingTimes||loadingRecordings,dirty=pendingTimes.size>0;
+  const busy=draining||!!manual||starting||exporting||savingTimes||loadingRecordings,dirty=pendingTimes.size>0;
   start.hidden=!!controller||starting;
   start.disabled=busy||dirty;
   unlock.hidden=!controller||audioContext?.state==='running';
-  stop.disabled=!controller&&!manual&&!starting&&!live?.active;
+  stop.disabled=!controller&&!manual&&!starting;
   mode.disabled=busy||dirty;
   test.disabled=busy;
   voiceMode.disabled=busy;
@@ -395,7 +395,6 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   prepareAudio();
   await audioContext.resume();
   if(audioContext.state!=='running')throw Error('Chrome did not enable speaker playback. Try Test speaker.');
-  return audioContext;
  }
  function tone(frequency,seconds,type='sine',volume=.12,at=audioContext.currentTime){
   const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
@@ -534,7 +533,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   if(!spoken&&announcements[event.id]&&!signal.aborted)await playClip(announcements[event.id],90000,signal);
  }
  async function ringManually(event){
-  if(live?.active||manual||starting||draining||pendingTimes.size)return;
+  if(manual||starting||draining||pendingTimes.size)return;
   const attempt=new AbortController();
   manual=attempt;refreshControls();
   try{
@@ -545,7 +544,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   finally{if(manual===attempt){manual=null;refreshControls();}}
  }
  async function drain(signal){
-  if(live?.active||draining||manual)return;
+  if(draining||manual)return;
   draining=true;refreshControls();
   try{
    while(queue.length&&!signal.aborted&&audioContext.state==='running'){
@@ -645,12 +644,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  start.onclick=()=>void arm();
  unlock.onclick=requestAudio;
  document.addEventListener('visibilitychange',requestWakeLock);
- stop.onclick=()=>{if(live?.active)live.disconnect?.();stopAll();};
- if(live){
-  live.openAudio=openAudio;
-  live.canSpeak=()=>!manual&&!draining&&!starting&&!queue.length;
-  live.refresh=refreshControls;
- }
+ stop.onclick=()=>stopAll();
  test.onclick=async()=>{
   try{await openAudio();tone(660,.55);refreshControls();status.textContent='Speaker test played.';}
   catch(error){status.textContent=error.message;}
