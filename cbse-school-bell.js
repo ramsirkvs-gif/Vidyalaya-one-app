@@ -184,7 +184,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  const loaded={...recordings,...recordingOverrides};
  const mechanicalBells=new Map();
  let audioContext,periodGhanta,controller,manual,wakeLock,releaseLock,starting=false,exporting=false,savingTimes=false,loadingRecordings=!offline;
- let day='',started=0,draining=false,activeSchedule=[];
+ let day='',started=0,draining=false;
  let saved=savedSchedule||{revision:0,times:{}};
  const pendingTimes=new Map();
  const setStatus=message=>{status.textContent=message;};
@@ -214,12 +214,14 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  voiceMode.onchange=showVoices;
  speech?.addEventListener('voiceschanged',showVoices);
  showVoices();
- const start=make('button','Enable automatic bells for today',modeControls);
+ const start=make('button',offline?'Resume automatic bells':'Start automatic bells',modeControls);
+ const unlock=make('button','Allow sound in Chrome',modeControls);
+ unlock.hidden=true;
  const stop=make('button','Stop bells',modeControls);
  const test=make('button','Test speaker',modeControls);
  start.dataset.arm='true';
- for(const button of [start,stop,test])button.type='button';
- const status=make('p','Automatic bells are off.');status.setAttribute('role','status');
+ for(const button of [start,stop,test,unlock])button.type='button';
+ const status=make('p',offline?'Starting automatic bells…':'Automatic bells are off.');status.setAttribute('role','status');
  const scheduleActions=make('div');scheduleActions.className='bell-controls';
  const saveTimes=offline?null:make('button','Save ring times',scheduleActions);
  const discard=offline?null:make('button','Discard time edits',scheduleActions);
@@ -237,7 +239,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   const steps=make('ol','',setup);
   make('li','Download the file on the Chromebook and open it from Downloads in Chrome.',steps);
   make('li','Connect the school speakers and click Test speaker.',steps);
-  make('li','Choose the bell mode, click Enable automatic bells for today, and keep the Chromebook awake.',steps);
+  make('li','Choose the bell mode and keep the Chromebook awake. Automatic bells start on opening. If Chrome asks to allow sound, click the button shown.',steps);
   make('p',operator?'The download includes both modes, the latest saved ring times and the bundled audio.':'Both modes and all audio are included. Save any ring-time edits here first, then download a fresh copy.',setup);
  }
  for(const control of [saveTimes,discard,ready].filter(Boolean))control.type='button';
@@ -365,8 +367,10 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   updateClock();
  }
  function refreshControls(){
-  const busy=!!controller||!!manual||starting||exporting||savingTimes||loadingRecordings,dirty=pendingTimes.size>0;
+  const busy=draining||!!manual||starting||exporting||savingTimes||loadingRecordings,dirty=pendingTimes.size>0;
+  start.hidden=!!controller||starting;
   start.disabled=busy||dirty;
+  unlock.hidden=!controller||audioContext?.state==='running';
   stop.disabled=!controller&&!manual&&!starting;
   mode.disabled=busy||dirty;
   test.disabled=busy;
@@ -522,7 +526,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   if(!spoken&&announcements[event.id]&&!signal.aborted)await playClip(announcements[event.id],90000,signal);
  }
  async function ringManually(event){
-  if(controller||manual||starting||draining||pendingTimes.size)return;
+  if(manual||starting||draining||pendingTimes.size)return;
   const attempt=new AbortController();
   manual=attempt;refreshControls();
   try{
@@ -534,26 +538,32 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  }
  async function drain(signal){
   if(draining)return;
-  draining=true;
+  draining=true;refreshControls();
   try{
    while(queue.length&&!signal.aborted){
-    const event=activeSchedule[queue.shift()];
+    const event=queue.shift();
     try{
      await playEvent(event,signal);
      if(!signal.aborted)setStatus('Automatic bells enabled · last event '+event.time+'.');
     }catch(error){if(!signal.aborted)setStatus(error.message);}
    }
-  }finally{draining=false;}
+  }finally{draining=false;refreshControls();}
  }
  function updateClock(){
   const now=new Date();
   clock.textContent=timeText(now);
   system.textContent=now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if(controller&&day!==localDay(now)){stopAll('The day ended. Enable today’s bells when ready.');}
   if(controller){
-   const due=dueBells(activeSchedule,now,started,true,played);
-   for(const id of due){played.add(id);queue.push(id);}
-   if(queue.length)void drain(controller.signal);
+   if(day!==localDay(now)){day=localDay(now);played.clear();queue.length=0;}
+   if(audioContext?.state==='running'&&!manual){
+    const activeSchedule=currentSchedule();
+    const playedPositions=new Set(activeSchedule.flatMap((event,index)=>played.has(event.id)?[index]:[]));
+    for(const index of dueBells(activeSchedule,now,started,true,playedPositions)){
+     const event=activeSchedule[index];
+     played.add(event.id);queue.push(event);
+    }
+    if(queue.length)void drain(controller.signal);
+   }
   }
   const upcoming=currentSchedule().find(event=>bellTime(now,event.time)>now);
   next.textContent=upcoming?'Next scheduled time today · '+upcoming.time:'No more scheduled times today.';
@@ -570,13 +580,33 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   status.textContent=message;
   refreshControls();
  }
- async function arm(){
+ let requestingWakeLock=false;
+ function requestWakeLock(){
+  if(!controller||document.hidden||wakeLock&&!wakeLock.released||requestingWakeLock||!navigator.wakeLock)return;
+  const armed=controller;
+  requestingWakeLock=true;
+  navigator.wakeLock.request('screen').then(lock=>{
+   if(controller===armed)wakeLock=lock;
+   else void lock.release().catch(()=>{});
+  }).catch(()=>{}).finally(()=>{requestingWakeLock=false;});
+ }
+ function showAudioStatus(){
+  if(!controller)return;
+  status.textContent=audioContext?.state==='running'?
+   'Automatic bells are on.':'Automatic bells are on. Allow sound if Chrome is blocking playback.';
+  refreshControls();
+ }
+ function requestAudio(){
+  audioContext||=new AudioContext();
+  void audioContext.resume().then(showAudioStatus).catch(showAudioStatus);
+ }
+ async function arm(autoStart=false){
   if(controller||manual||starting||draining||pendingTimes.size)return;
   const missing=Object.entries(recordingsInfo).find(([key])=>!loaded[key]);
   if(missing){status.textContent='Choose '+missing[1]+' before enabling automatic bells.';return;}
   starting=true;refreshControls();
   try{
-   await openAudio();
+   if(!autoStart)await openAudio();
    if(!starting||!root.isConnected)return;
    if(navigator.locks?.request){
     const available=await new Promise((resolve,reject)=>{
@@ -589,29 +619,32 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
    }
    if(!starting||!root.isConnected){releaseLock?.();releaseLock=null;return;}
    controller=new AbortController();
-   played.clear();day=localDay(new Date());started=Date.now();activeSchedule=currentSchedule();
-   status.textContent='Automatic bells enabled for today.';
-   const armed=controller;
-   navigator.wakeLock?.request('screen').then(lock=>{
-    if(controller===armed)wakeLock=lock;
-    else void lock.release().catch(()=>{});
-   }).catch(()=>{});
+   const today=localDay(new Date());
+   if(day!==today)played.clear();
+   day=today;started=Date.now();
+   if(autoStart)requestAudio();
+   showAudioStatus();
+   requestWakeLock();
    updateClock();
   }catch(error){stopAll(error.message);}
   finally{starting=false;refreshControls();}
  }
- start.onclick=arm;
+ start.onclick=()=>void arm();
+ unlock.onclick=requestAudio;
+ document.addEventListener('visibilitychange',requestWakeLock);
  stop.onclick=()=>stopAll();
  test.onclick=async()=>{
-  try{await openAudio();tone(660,.55);status.textContent='Speaker test played.';}
+  try{await openAudio();tone(660,.55);refreshControls();status.textContent='Speaker test played.';}
   catch(error){status.textContent=error.message;}
  };
  mode.onchange=()=>{drawSchedule();refreshControls();};
  drawSchedule();
  refreshControls();
  const timer=setInterval(updateClock,500);
+ if(offline)void arm(true);
  return ()=>{
   clearInterval(timer);
+  document.removeEventListener('visibilitychange',requestWakeLock);
   speech?.removeEventListener('voiceschanged',showVoices);
   stopAll();
   if(audioContext)void audioContext.close().catch(()=>{});
