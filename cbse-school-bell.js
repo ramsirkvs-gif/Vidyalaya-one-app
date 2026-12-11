@@ -78,10 +78,10 @@ function bellRecordingStore(mode,operation){
 
 export function offlineBellHTML(source,schedule,announcements,recordings,savedSchedule=null){
  const data=JSON.stringify({schedule,announcements,recordings}).replaceAll('<','\\u003c');
- return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School Bell System · Offline</title><main id="school-bell"></main><script type="module">\n'+source.replaceAll('</script','<\\/script')+'\nrenderSchoolBell(document.getElementById("school-bell"),{...'+data+',offline:true,savedSchedule:/* saved-bell-times */'+JSON.stringify(savedSchedule)+'});\n</script></html>';
+ return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School Bell System · Offline</title><main id="school-bell"></main><script type="module">\n'+source.replaceAll('</script','<\\/script')+'\nrenderSchoolBell(document.getElementById("school-bell"),{...'+data+',offline:true,recordingOverrides:/* saved-bell-recordings */{},savedSchedule:/* saved-bell-times */'+JSON.stringify(savedSchedule)+'});\n</script></html>';
 }
 
-export function renderSchoolBell(host,{schedule,announcements,recordings={},offline=false,savedSchedule,scheduleRequest}){
+export function renderSchoolBell(host,{schedule,announcements,recordings={},recordingOverrides={},offline=false,savedSchedule,scheduleRequest}){
  const root=document.createElement('section');
  root.className='school-bell';
  const make=(tag,text,where=root)=>{
@@ -94,7 +94,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  const audio=new Audio();
  audio.preload='auto';
  const nodes=new Set(),played=new Set(),queue=[];
- const loaded={...recordings};
+ const loaded={...recordings,...recordingOverrides};
  let audioContext,controller,manual,wakeLock,releaseLock,starting=false,exporting=false,savingTimes=false,loadingRecordings=!offline;
  let day='',started=0,draining=false,activeSchedule=[];
  let saved=savedSchedule||{revision:0,times:{}};
@@ -136,6 +136,18 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  const saveTimes=offline?null:make('button','Save ring times',scheduleActions);
  const discard=offline?null:make('button','Discard time edits',scheduleActions);
  const ready=offline?null:make('button','Download updated Chromebook copy',scheduleActions);
+ if(ready){
+  const setup=make('section');
+  root.insertBefore(setup,clock);
+  make('h3','Chromebook setup',setup);
+  ready.dataset.arm='true';
+  setup.append(ready);
+  const steps=make('ol','',setup);
+  make('li','Download the file on the Chromebook and open it from Downloads in Chrome.',steps);
+  make('li','Connect the school speakers and click Test speaker.',steps);
+  make('li','Choose the bell mode, click Enable automatic bells for today, and keep the Chromebook awake.',steps);
+  make('p','Both modes and all audio are included. Save any ring-time edits here first, then download a fresh copy.',setup);
+ }
  for(const control of [saveTimes,discard,ready].filter(Boolean))control.type='button';
  if(saveTimes)saveTimes.onclick=async()=>{
   if(saveTimes.disabled)return;
@@ -164,10 +176,14 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
     scheduleRequest({operation:'read'})
    ]);
    if(!response.ok)throw Error('Could not download the offline bell file. Try again.');
-   const template=await response.text(),marker='/* saved-bell-times */null',index=template.lastIndexOf(marker);
-   if(index<0)throw Error('The offline copy is updating. Reload and try again.');
-   const safe=JSON.stringify(current).replaceAll('<','\\u003c');
-   downloadHTML(template.slice(0,index)+safe+template.slice(index+marker.length));
+   let template=await response.text();
+   for(const [marker,value] of [['/* saved-bell-times */null',current],['/* saved-bell-recordings */{}',loaded]]){
+    const index=template.lastIndexOf(marker);
+    if(index<0)throw Error('The offline copy is updating. Reload and try again.');
+    const safe=JSON.stringify(value).replaceAll('<','\\u003c');
+    template=template.slice(0,index)+safe+template.slice(index+marker.length);
+   }
+   downloadHTML(template);
    saved=current;drawSchedule();
    setStatus('Downloaded both modes with the saved ring times and recordings.');
   }catch(error){setStatus(error.message);}
@@ -180,8 +196,10 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  }
  const next=make('p');
  const fileInputs=[];
- const fileControls=make('div');fileControls.className='bell-controls';fileControls.hidden=offline;
  if(!offline){
+  const recordingsPanel=make('details');
+  make('summary','Optional · replace the included MP3s',recordingsPanel);
+  const fileControls=make('div','',recordingsPanel);fileControls.className='bell-controls';
   const savedLabels=new Map();
   make('p','Uploaded MP3s are saved in this Chrome profile on this device.',fileControls);
   for(const [key,name] of Object.entries(recordingsInfo)){
@@ -215,26 +233,6 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
     else label.textContent='Choose an MP3 to save it on this device.';
    }catch{label.textContent='Saved recording unavailable in this browser.';}
   })).finally(()=>{loadingRecordings=false;refreshControls();});
-  const download=make('button','Download copy with saved recordings',fileControls);
-  download.type='button';
-  fileInputs.push(download);
-  download.onclick=async()=>{
-   if(exporting||controller)return;
-   if(Object.keys(recordingsInfo).some(key=>!loaded[key])){
-    status.textContent='Choose both MP3 files before exporting the complete offline copy.';
-    return;
-   }
-   exporting=true;refreshControls();
-   try{
-    const response=await fetch(import.meta.url);
-    if(!response.ok)throw Error('Could not prepare the offline copy. Try again.');
-    const source=await response.text();
-    const latest=await scheduleRequest({operation:'read'});
-    downloadHTML(offlineBellHTML(source,schedule,announcements,loaded,latest));
-    status.textContent='Offline copy prepared with both recordings and spoken announcements.';
-   }catch(error){status.textContent=error.message;}
-   finally{exporting=false;refreshControls();}
-  };
  }
  const scheduleHeading=make('h3'),timeInputs=[],ringButtons=[];
  const tableBox=make('div');tableBox.className='bell-table';
