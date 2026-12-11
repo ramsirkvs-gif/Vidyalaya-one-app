@@ -40,11 +40,9 @@ export function chooseBellVoices(voices,localOnly=false){
  const lang=voice=>voice.lang.replaceAll('_','-').toLowerCase();
  const name=voice=>voice.name.toLowerCase();
  return {
-  english:available.find(voice=>lang(voice)==='en-in'&&/ravi|heera|google/.test(name(voice)))||
+  english:available.find(voice=>lang(voice)==='en-in'&&/neerja|heera|priya|female/.test(name(voice)))||
    available.find(voice=>lang(voice)==='en-in')||
-   available.find(voice=>name(voice).includes('india'))||
-   available.find(voice=>lang(voice).startsWith('en-gb'))||
-   available.find(voice=>lang(voice).startsWith('en')),
+   available.find(voice=>lang(voice).startsWith('en')&&name(voice).includes('india')),
   hindi:available.find(voice=>lang(voice)==='hi-in')||
    available.find(voice=>name(voice).includes('hindi'))||
    available.find(voice=>lang(voice).startsWith('hi'))
@@ -163,7 +161,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   const option=make('option',text,mode);option.value=value;
  }
  const voiceLabel=make('label','Announcement voice',modeControls),voiceMode=make('select','',voiceLabel);
- for(const [value,text] of [['recorded','Female PA announcements (offline)'],['browser','PC-style browser voices']]){
+ for(const [value,text] of [['recorded','Female PA announcements (offline)'],['browser','Device voices if available']]){
   make('option',text,voiceMode).value=value;
  }
  voiceMode.value='recorded';
@@ -171,7 +169,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  const speech=globalThis.speechSynthesis;
  function showVoices(){
   const voices=chooseBellVoices(speech?.getVoices()||[],offline);
-  voiceInfo.textContent=voiceMode.value==='recorded'?'Uses the included female Hindi and Indian English recordings, including offline.':
+  voiceInfo.textContent=voiceMode.value==='recorded'?'Uses the included female Hindi and formal Indian English announcements, including offline.':
    'English: '+(voices.english?.name||'bundled audio fallback')+' · Hindi: '+(voices.hindi?.name||'bundled audio fallback');
  }
  voiceMode.onchange=showVoices;
