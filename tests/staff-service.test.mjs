@@ -891,3 +891,28 @@ test('the public bell schedule only exposes validated times and grants no staff 
  await assert.rejects(service('view-data'),{status:401,curtainRequired:true});
  await assert.rejects(service('chamber-read'),{status:401,curtainRequired:true});
 });
+
+test('live bell pairing and signaling require Principal access and the paired device IDs',async()=>{
+ const {service,data}=fixture();
+ const receiver='455296bc-dc8d-4a8a-a677-8e80f23990b9';
+ const speaker='18b581f9-0b0e-4dd1-b982-3f3a5656d912';
+ const other='8cdca242-ed5f-4fb0-b348-ed29e5f531e6';
+ const live=(liveOperation,fields,token='principal')=>service('school-bell-principal',{operation:'live',liveOperation,...fields},token);
+ await assert.rejects(live('receive',{receiver},'outsider'),{status:403});
+ const {code}=await live('receive',{receiver});
+ assert.match(code,/^[0-9a-f]{8}$/);
+ await assert.rejects(live('offer',{speaker,code:'notacode',sdp:'v=0\r\n'}),{status:400});
+ await live('offer',{speaker,code,sdp:'v=0\r\n'});
+ await assert.rejects(live('offer',{speaker:other,code,sdp:'v=0\r\n'}),{status:409});
+ await assert.rejects(live('status',{receiver},'outsider'),{status:403});
+ await assert.rejects(live('status',{speaker:other}),{status:409});
+ await assert.rejects(live('answer',{receiver:other,speaker,sdp:'v=0\r\n'}),{status:409});
+ assert.deepEqual(await live('status',{receiver}),{ok:true,speaker,offer:'v=0\r\n'});
+ await live('answer',{receiver,speaker,sdp:'v=0\r\n'});
+ assert.deepEqual(await live('status',{speaker}),{ok:true,answer:'v=0\r\n'});
+ assert.deepEqual(await service('school-bell-read',{operation:'live'}),{ok:true,revision:0,times:{regular:{},pb2:{}}});
+ await live('disconnect',{speaker});
+ await assert.rejects(live('status',{speaker}),{status:409});
+ await live('disconnect',{receiver});
+ assert.equal(data.cbse.chamber.liveSpeaker,undefined);
+});

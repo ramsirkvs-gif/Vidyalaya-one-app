@@ -48,6 +48,7 @@ import {creditSummary,applyCreditClaim} from '../cbse-contribution-credit-model.
 import {decoratePrincipalNotifications,notificationAccountKey,applyNotificationSeen} from './principal-notification-state.js';
 import {principalNotifications} from '../cbse-principal-notifications.js';
 import {isWinterTimetableTeacher} from '../cbse-winter-timetable.js';
+import {schoolBellLive} from './school-bell-live.js';
 import {mcqEvaluationTransaction,mcqTransaction} from './mcq-transaction.js';
 import {readPublishedVemsAttendance} from './vems-attendance.js';
 import {matchVemsAttendance} from '../cbse-vems-attendance.js';
@@ -1430,6 +1431,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(action==='school-bell-principal'){
    await principal(token);
+   if(input.operation==='live')return schoolBellLive(input,{
+    read,now,AccessError,transaction:(path,update)=>mcqTransaction(db,path,update,{restTransaction})
+   });
    const path='cbse/chamber/schoolBellTimes';
    const saved=await read(path);
    if(input.operation==='read')return {ok:true,revision:saved?.revision||0,times:saved?.times||{}};
