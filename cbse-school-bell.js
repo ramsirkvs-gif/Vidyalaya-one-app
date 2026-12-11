@@ -28,10 +28,13 @@ const bellTime=(now,time)=>{
  return new Date(now.getFullYear(),now.getMonth(),now.getDate(),hours,minutes).getTime();
 };
 
+// Recover short timer delays without replaying a long backlog after sleep.
+const catchUpWindowMs=120000;
+
 export function dueBells(schedule,now,started,withPB2,played){
  return schedule.flatMap((event,id)=>{
   const stamp=bellTime(now,event.time);
-  return (!event.pb2||withPB2)&&!played.has(id)&&stamp>=started&&now-stamp>=0&&now-stamp<15000?[id]:[];
+  return (!event.pb2||withPB2)&&!played.has(id)&&stamp>=started&&now-stamp>=0&&now-stamp<catchUpWindowMs?[id]:[];
  });
 }
 
@@ -178,8 +181,6 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   return element;
  };
  const css=make('style',style);
- const audio=new Audio();
- audio.preload='auto';
  const nodes=new Set(),played=new Set(),queue=[];
  const loaded={...recordings,...recordingOverrides};
  const mechanicalBells=new Map();
@@ -391,7 +392,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   });
  }
  async function openAudio(){
-  audioContext||=new AudioContext();
+  prepareAudio();
   await audioContext.resume();
   if(audioContext.state!=='running')throw Error('Chrome did not enable speaker playback. Try Test speaker.');
  }
@@ -459,23 +460,29 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
    await sleep(Math.min(interval,remaining),signal);
   }
  }
- function playClip(url,limit,signal){
-  return new Promise((resolve,reject)=>{
-   if(signal.aborted){resolve();return;}
-   const finish=error=>{
-    clearTimeout(timer);
-    audio.onended=audio.onerror=null;
+ async function playClip(url,limit,signal){
+  if(signal.aborted)return;
+  let buffer;
+  try{
+   const encoded=url.slice(url.indexOf(',')+1);
+   const bytes=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
+   buffer=await audioContext.decodeAudioData(bytes.buffer);
+  }catch{throw Error('The saved audio clip could not be decoded.');}
+  if(signal.aborted)return;
+  await new Promise(resolve=>{
+   const source=audioContext.createBufferSource();
+   source.buffer=buffer;
+   source.connect(audioContext.destination);
+   nodes.add(source);
+   const cancel=()=>source.stop();
+   source.onended=()=>{
     signal.removeEventListener('abort',cancel);
-    audio.pause();
-    if(error)reject(error);else resolve();
+    nodes.delete(source);
+    source.disconnect();
+    resolve();
    };
-   const cancel=()=>finish();
-   const timer=setTimeout(cancel,limit);
-   audio.onended=cancel;
-   audio.onerror=()=>finish(Error('An audio clip could not be played.'));
+   source.start(0,0,Math.min(buffer.duration,limit/1000));
    signal.addEventListener('abort',cancel,{once:true});
-   audio.src=url;
-   audio.play().catch(()=>{if(!signal.aborted)finish(Error('Chrome blocked the audio. Stop and enable bells again from the page.'));});
   });
  }
  function speakSegment(text,language,voice,signal){
@@ -540,13 +547,13 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   if(draining||manual)return;
   draining=true;refreshControls();
   try{
-   while(queue.length&&!signal.aborted){
+   while(queue.length&&!signal.aborted&&audioContext.state==='running'){
     const event=queue.shift();
     try{
      await playEvent(event,signal);
      if(!signal.aborted)setStatus('Automatic bells enabled · last event '+event.time+'.');
      if(queue.length)await sleep(250,signal);
-    }catch(error){if(!signal.aborted)setStatus(error.message);}
+    }catch(error){if(!signal.aborted)setStatus('Could not play the '+event.time+' event. '+error.message);}
    }
   }finally{draining=false;refreshControls();}
  }
@@ -574,7 +581,6 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   controller?.abort();controller=null;
   manual?.abort();manual=null;
   queue.length=0;
-  audio.pause();
   for(const node of nodes){try{node.stop();}catch{}}
   releaseLock?.();releaseLock=null;
   if(wakeLock){void wakeLock.release().catch(()=>{});wakeLock=null;}
@@ -597,8 +603,13 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
    'Automatic bells are on.':'Automatic bells are on. Allow sound if Chrome is blocking playback.';
   refreshControls();
  }
+ function prepareAudio(){
+  if(audioContext)return;
+  audioContext=new AudioContext();
+  audioContext.onstatechange=()=>{showAudioStatus();updateClock();};
+ }
  function requestAudio(){
-  audioContext||=new AudioContext();
+  prepareAudio();
   void audioContext.resume().then(showAudioStatus).catch(showAudioStatus);
  }
  async function arm(autoStart=false){
@@ -648,7 +659,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   document.removeEventListener('visibilitychange',requestWakeLock);
   speech?.removeEventListener('voiceschanged',showVoices);
   stopAll();
-  if(audioContext)void audioContext.close().catch(()=>{});
+  if(audioContext){audioContext.onstatechange=null;void audioContext.close().catch(()=>{});}
   css.remove();root.remove();
  };
 }
