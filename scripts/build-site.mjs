@@ -41,6 +41,14 @@ for(const [pkg,source,name] of [
  const bytes=await fs.readFile(path.join(root,'node_modules',pkg,source));
  hash.update(name);hash.update(bytes);await fs.writeFile(path.join(output,'vendor/retest-pdf',name),bytes);
 }
+const gateTitle='PB-2 On-Gate Student Attendance';
+const gateDescription='Class X and XII gate attendance for KV 1 Itanagar. Select the exam date and search by student name or roll number.';
+const missionHTML=await fs.readFile(path.join(output,'cbse-mission.html'),'utf8');
+const gateHTML=missionHTML
+ .replace(/<title>[^<]*<\/title>/,`<title>${gateTitle}</title><meta name="description" content="${gateDescription}"><meta property="og:type" content="website"><meta property="og:title" content="${gateTitle}"><meta property="og:description" content="${gateDescription}">`)
+ .replace('<body class="mission-app"><script>','<body class="mission-app"><script>if(!location.hash){const query=new URLSearchParams(location.search),route=new URLSearchParams({tab:"board-dates",exam:"preboard2",gate:"1"});for(const key of ["class","date","paper"]){if(query.has(key))route.set(key,query.get(key));}history.replaceState(history.state,"","#"+route.toString());}');
+hash.update('cbse-pb2-gate-attendance.html').update(gateHTML);
+await fs.writeFile(path.join(output,'cbse-pb2-gate-attendance.html'),gateHTML);
 const version=hash.digest('hex');
 for(const name of await fs.readdir(output))if(name.endsWith('.html')){
  const p=path.join(output,name);const html=await fs.readFile(p,'utf8');
