@@ -303,3 +303,5 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
 .exam-gate-followup .exam-attendance-row {
  margin:6px 0;
 }
+.mission-app.mission-pb2-gate .mission-hero {display:none}
+[data-pb2-gate] .board-date-controls {margin-block:12px}
