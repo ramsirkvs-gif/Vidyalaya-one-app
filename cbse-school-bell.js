@@ -44,12 +44,12 @@ function audioFileURL(file){
  });
 }
 
-export function offlineBellHTML(source,schedule,announcements,recordings){
+export function offlineBellHTML(source,schedule,announcements,recordings,savedSchedule=null){
  const data=JSON.stringify({schedule,announcements,recordings}).replaceAll('<','\\u003c');
- return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School Bell System · Offline</title><main id="school-bell"></main><script type="module">\n'+source.replaceAll('</script','<\\/script')+'\nrenderSchoolBell(document.getElementById("school-bell"),{...'+data+',offline:true});\n</script></html>';
+ return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School Bell System · Offline</title><main id="school-bell"></main><script type="module">\n'+source.replaceAll('</script','<\\/script')+'\nrenderSchoolBell(document.getElementById("school-bell"),{...'+data+',offline:true,savedSchedule:/* saved-bell-times */'+JSON.stringify(savedSchedule)+'});\n</script></html>';
 }
 
-export function renderSchoolBell(host,{schedule,announcements,recordings={},offline=false}){
+export function renderSchoolBell(host,{schedule,announcements,recordings={},offline=false,savedSchedule,scheduleRequest}){
  const root=document.createElement('section');
  root.className='school-bell';
  const make=(tag,text,where=root)=>{
@@ -63,15 +63,14 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  audio.preload='auto';
  const nodes=new Set(),played=new Set(),queue=[];
  const loaded={...recordings};
- let audioContext,controller,wakeLock,releaseLock,starting=false,exporting=false;
- let day='',started=0,withPB2=false,draining=false;
+ let audioContext,controller,manual,wakeLock,releaseLock,starting=false,exporting=false,savingTimes=false;
+ let day='',started=0,draining=false,activeSchedule=[];
+ let saved=savedSchedule||{revision:0,times:{}};
+ const pendingTimes=new Map();
+ const setStatus=message=>{status.textContent=message;};
+ const currentSchedule=()=>schedule.map((event,id)=>({...event,id,time:saved.times?.[mode.value]?.[id]||event.time}))
+  .filter(event=>mode.value==='pb2'||!event.pb2).sort((a,b)=>a.time.localeCompare(b.time)||a.id-b.id);
  make('h2','School Bell System'+(offline?' · Offline':''));
- if(!offline){
-  const ready=make('a','Download offline Chromebook copy');
-  ready.className='bell-download';
-  ready.href='School-Bell-System-Offline.html';
-  ready.download='School-Bell-System-Offline.html';
- }
  const clock=make('div');clock.className='bell-time';
  const system=make('small');
  make('p','Automatic bells use this device’s system date, time and time zone. Keep Chrome open and the Chromebook awake while connected to the announcement system.');
@@ -86,6 +85,52 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  start.dataset.arm='true';
  for(const button of [start,stop,test])button.type='button';
  const status=make('p','Automatic bells are off.');status.setAttribute('role','status');
+ const scheduleActions=make('div');scheduleActions.className='bell-controls';
+ const saveTimes=offline?null:make('button','Save ring times',scheduleActions);
+ const discard=offline?null:make('button','Discard time edits',scheduleActions);
+ const ready=offline?null:make('button','Download updated Chromebook copy',scheduleActions);
+ for(const control of [saveTimes,discard,ready].filter(Boolean))control.type='button';
+ if(saveTimes)saveTimes.onclick=async()=>{
+  if(saveTimes.disabled)return;
+  const selectedMode=mode.value,times={...saved.times?.[selectedMode]};
+  for(const [id,time] of pendingTimes)times[id]=time;
+  savingTimes=true;refreshControls();
+  try{
+   saved=await scheduleRequest({operation:'save',mode:selectedMode,times,expectedRevision:saved.revision});
+   pendingTimes.clear();
+   root.dataset.portalDirty='false';
+   drawSchedule();
+   setStatus('Ring times saved. Download a fresh copy on each Chromebook.');
+  }catch(error){setStatus(error.message);}
+  finally{savingTimes=false;refreshControls();}
+ };
+ if(discard)discard.onclick=()=>{
+  pendingTimes.clear();root.dataset.portalDirty='false';
+  drawSchedule();refreshControls();setStatus('Unsaved time edits discarded.');
+ };
+ if(ready)ready.onclick=async()=>{
+  if(ready.disabled)return;
+  exporting=true;refreshControls();
+  try{
+   const [response,current]=await Promise.all([
+    fetch('School-Bell-System-Offline.html',{cache:'no-cache'}),
+    scheduleRequest({operation:'read'})
+   ]);
+   if(!response.ok)throw Error('Could not download the offline bell file. Try again.');
+   const template=await response.text(),marker='/* saved-bell-times */null',index=template.lastIndexOf(marker);
+   if(index<0)throw Error('The offline copy is updating. Reload and try again.');
+   const safe=JSON.stringify(current).replaceAll('<','\\u003c');
+   downloadHTML(template.slice(0,index)+safe+template.slice(index+marker.length));
+   saved=current;drawSchedule();
+   setStatus('Downloaded both modes with the saved ring times and recordings.');
+  }catch(error){setStatus(error.message);}
+  finally{exporting=false;refreshControls();}
+ };
+ function downloadHTML(html){
+  const url=URL.createObjectURL(new Blob([html],{type:'text/html'})),link=document.createElement('a');
+  link.href=url;link.download='School-Bell-System-Offline.html';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }
  const next=make('p');
  const fileInputs=[];
  const fileControls=make('div');fileControls.className='bell-controls';fileControls.hidden=offline;
@@ -117,40 +162,62 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
     const response=await fetch(import.meta.url);
     if(!response.ok)throw Error('Could not prepare the offline copy. Try again.');
     const source=await response.text();
-    const url=URL.createObjectURL(new Blob([offlineBellHTML(source,schedule,announcements,loaded)],{type:'text/html'}));
-    const link=document.createElement('a');
-    link.href=url;link.download='School-Bell-System-Offline.html';link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    const latest=await scheduleRequest({operation:'read'});
+    downloadHTML(offlineBellHTML(source,schedule,announcements,loaded,latest));
     status.textContent='Offline copy prepared with both recordings and spoken announcements.';
    }catch(error){status.textContent=error.message;}
    finally{exporting=false;refreshControls();}
   };
  }
- const scheduleHeading=make('h3');
+ const scheduleHeading=make('h3'),timeInputs=[],ringButtons=[];
  const tableBox=make('div');tableBox.className='bell-table';
  const table=make('table','',tableBox),thead=make('thead','',table),head=make('tr','',thead),tbody=make('tbody','',table);
- for(const title of ['Time','Sound','Announcement'])make('th',title,head).scope='col';
+ for(const title of ['Time','Sound','Announcement','Manual ring'])make('th',title,head).scope='col';
  host.append(root);
 
  function drawSchedule(){
-  const rows=schedule.filter(event=>mode.value==='pb2'||!event.pb2);
+  const rows=currentSchedule();
+  timeInputs.length=ringButtons.length=0;
   scheduleHeading.textContent='Schedule · '+rows.length+' events';
   tbody.replaceChildren();
   for(const event of rows){
    const row=make('tr','',tbody);row.dataset.pb2=String(event.pb2);
-   make('td',event.time,row);
+   const timeCell=make('td',offline?event.time:'',row);
+   if(!offline){
+    const time=make('input','',timeCell);
+    time.type='time';time.required=true;time.value=event.time;
+    time.setAttribute('aria-label','Ring time '+event.time+' · '+(event.recording?recordingsInfo[event.recording]:toneNames[event.bellTone]));
+    time.oninput=()=>{
+     if(time.value===event.time)pendingTimes.delete(event.id);
+     else pendingTimes.set(event.id,time.value);
+     root.dataset.portalDirty=String(pendingTimes.size>0);
+     refreshControls();
+    };
+    timeInputs.push(time);
+   }
    const sound=make('td',event.recording?recordingsInfo[event.recording]:toneNames[event.bellTone],row);
    if(event.pb2)make('small','PB-2',sound);
    make('td',event.announcement||'—',row);
+   const ring=make('button','Ring now',make('td','',row));
+   ring.type='button';
+   ring.setAttribute('aria-label','Ring now · '+event.time+' · '+(event.recording?recordingsInfo[event.recording]:toneNames[event.bellTone]));
+   ring.onclick=()=>ringManually(event);
+   ringButtons.push(ring);
   }
   updateClock();
  }
  function refreshControls(){
-  start.disabled=!!controller||starting||exporting;
-  stop.disabled=!controller&&!starting;
-  mode.disabled=!!controller||starting;
-  test.disabled=!!controller||starting||exporting;
-  for(const input of fileInputs)input.disabled=!!controller||starting||exporting;
+  const busy=!!controller||!!manual||starting||exporting||savingTimes,dirty=pendingTimes.size>0;
+  start.disabled=busy||dirty;
+  stop.disabled=!controller&&!manual&&!starting;
+  mode.disabled=busy||dirty;
+  test.disabled=busy;
+  if(saveTimes)saveTimes.disabled=busy||!dirty||[...pendingTimes.values()].some(time=>!time);
+  if(discard)discard.disabled=busy||!dirty;
+  if(ready)ready.disabled=busy||dirty;
+  for(const input of fileInputs)input.disabled=busy||dirty;
+  for(const input of timeInputs)input.disabled=busy;
+  for(const ring of ringButtons)ring.disabled=busy||dirty;
  }
  function sleep(ms,signal){
   return new Promise(resolve=>{
@@ -217,19 +284,36 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
    audio.play().catch(()=>{if(!signal.aborted)finish(Error('Chrome blocked the audio. Stop and enable bells again from the page.'));});
   });
  }
+ async function playEvent(event,signal){
+  const sound=event.recording?recordingsInfo[event.recording]:toneNames[event.bellTone];
+  setStatus('Playing '+event.time+' · '+sound);
+  if(event.recording){
+   if(!loaded[event.recording])throw Error('Choose '+sound+' before ringing it.');
+   await playClip(loaded[event.recording],Number(event.bellCount.slice(5))*1000,signal);
+  }else await playTone(event,signal);
+  if(announcements[event.id]&&!signal.aborted)await playClip(announcements[event.id],90000,signal);
+ }
+ async function ringManually(event){
+  if(controller||manual||starting||draining||pendingTimes.size)return;
+  const attempt=new AbortController();
+  manual=attempt;refreshControls();
+  try{
+   await openAudio();
+   if(!attempt.signal.aborted)await playEvent(event,attempt.signal);
+   if(!attempt.signal.aborted)setStatus('Manual bell completed.');
+  }catch(error){if(!attempt.signal.aborted)setStatus(error.message);}
+  finally{if(manual===attempt){manual=null;refreshControls();}}
+ }
  async function drain(signal){
   if(draining)return;
   draining=true;
   try{
    while(queue.length&&!signal.aborted){
-    const id=queue.shift(),event=schedule[id];
-    status.textContent='Playing '+event.time+' · '+(event.recording?recordingsInfo[event.recording]:toneNames[event.bellTone]);
+    const event=activeSchedule[queue.shift()];
     try{
-     if(event.recording)await playClip(loaded[event.recording],Number(event.bellCount.slice(5))*1000,signal);
-     else await playTone(event,signal);
-     if(announcements[id]&&!signal.aborted)await playClip(announcements[id],90000,signal);
-     if(!signal.aborted)status.textContent='Automatic bells enabled · last event '+event.time+'.';
-    }catch(error){if(!signal.aborted)status.textContent=error.message;}
+     await playEvent(event,signal);
+     if(!signal.aborted)setStatus('Automatic bells enabled · last event '+event.time+'.');
+    }catch(error){if(!signal.aborted)setStatus(error.message);}
    }
   }finally{draining=false;}
  }
@@ -239,16 +323,17 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
   system.textContent=now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+Intl.DateTimeFormat().resolvedOptions().timeZone;
   if(controller&&day!==localDay(now)){stopAll('The day ended. Enable today’s bells when ready.');}
   if(controller){
-   const due=dueBells(schedule,now,started,withPB2,played);
+   const due=dueBells(activeSchedule,now,started,true,played);
    for(const id of due){played.add(id);queue.push(id);}
    if(queue.length)void drain(controller.signal);
   }
-  const upcoming=schedule.find(event=>(mode.value==='pb2'||!event.pb2)&&bellTime(now,event.time)>now);
+  const upcoming=currentSchedule().find(event=>bellTime(now,event.time)>now);
   next.textContent=upcoming?'Next scheduled time today · '+upcoming.time:'No more scheduled times today.';
  }
  function stopAll(message='Automatic bells are off.'){
   starting=false;
   controller?.abort();controller=null;
+  manual?.abort();manual=null;
   queue.length=0;
   audio.pause();
   for(const node of nodes){try{node.stop();}catch{}}
@@ -258,7 +343,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
   refreshControls();
  }
  async function arm(){
-  if(controller||starting||draining)return;
+  if(controller||manual||starting||draining||pendingTimes.size)return;
   const missing=Object.entries(recordingsInfo).find(([key])=>!loaded[key]);
   if(missing){status.textContent='Choose '+missing[1]+' before enabling automatic bells.';return;}
   starting=true;refreshControls();
@@ -276,7 +361,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
    }
    if(!starting||!root.isConnected){releaseLock?.();releaseLock=null;return;}
    controller=new AbortController();
-   played.clear();day=localDay(new Date());started=Date.now();withPB2=mode.value==='pb2';
+   played.clear();day=localDay(new Date());started=Date.now();activeSchedule=currentSchedule();
    status.textContent='Automatic bells enabled for today.';
    const armed=controller;
    navigator.wakeLock?.request('screen').then(lock=>{
@@ -293,7 +378,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
   try{await openAudio();tone(660,.55);status.textContent='Speaker test played.';}
   catch(error){status.textContent=error.message;}
  };
- mode.onchange=drawSchedule;
+ mode.onchange=()=>{drawSchedule();refreshControls();};
  drawSchedule();
  refreshControls();
  const timer=setInterval(updateClock,500);

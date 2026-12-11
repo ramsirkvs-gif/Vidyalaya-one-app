@@ -220,17 +220,30 @@ bellButton.onclick=async()=>{
  const generation=++bellOpening;
  const close=document.createElement('button'),status=document.createElement('p');
  close.type='button';close.textContent='Close School Bell System';
- close.onclick=()=>{hideSchoolBell();bellButton.focus();};
+ close.onclick=()=>{
+  if(bellWorkspace.querySelector('[data-portal-dirty="true"]')&&!confirm('Discard unsaved bell ring times?'))return;
+  hideSchoolBell();bellButton.focus();
+ };
  status.setAttribute('role','status');status.textContent='Loading bell schedule…';
  bellWorkspace.replaceChildren(close,status);
  bellWorkspace.hidden=false;
  bellWorkspace.scrollIntoView({block:'start'});
  try{
-  const [{renderSchoolBell},{bellSchedule,bellAnnouncements}]=await Promise.all([
-   import('./cbse-school-bell.js'),import('./cbse-school-bell-data.js')
+  const [{renderSchoolBell},{bellSchedule,bellAnnouncements},{auth}]=await Promise.all([
+   import('./cbse-school-bell.js'),import('./cbse-school-bell-data.js'),import('./firebase-client.js')
   ]);
+  const uid=auth.currentUser?.uid;
+  const scheduleRequest=async values=>{
+   const user=auth.currentUser;
+   if(!uid||user?.uid!==uid||generation!==bellOpening)throw Error('Open School Bell System from your Principal session.');
+   const response=await fetch('/api/staff-access',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action:'school-bell-principal',...values})});
+   const data=await response.json();
+   if(!response.ok)throw Error(data.error||'The bell schedule could not be opened.');
+   return data;
+  };
+  const savedSchedule=await scheduleRequest({operation:'read'});
   if(generation!==bellOpening||!principalSignedIn)return;
   status.remove();
-  closeBell=renderSchoolBell(bellWorkspace,{schedule:bellSchedule,announcements:bellAnnouncements});
+  closeBell=renderSchoolBell(bellWorkspace,{schedule:bellSchedule,announcements:bellAnnouncements,savedSchedule,scheduleRequest});
  }catch(error){if(generation===bellOpening)status.textContent='Could not load the bell system. Close it and try again.';}
 };

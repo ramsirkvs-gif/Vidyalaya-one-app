@@ -1420,6 +1420,27 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(action==='chamber-read'){
    if(token)await principal(token);else{const access=await sharedView('view-version',{},session.viewerToken||'');if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}}const [reporting,podcasts,staff]=await Promise.all([read('cbse/chamber/reporting'),read('cbse/chamber/podcasts'),directoryStaff()]);return {reporting:publishedReporting(reporting),videos:podcastCatalogue(podcasts,staff)};
   }
+  if(action==='school-bell-principal'){
+   await principal(token);
+   const path='cbse/chamber/schoolBellTimes';
+   const saved=await read(path);
+   if(input.operation==='read')return {ok:true,revision:saved?.revision||0,times:saved?.times||{}};
+   const {mode,times,expectedRevision}=input;
+   if(input.operation!=='save'||!['regular','pb2'].includes(mode)||!times||typeof times!=='object'||Array.isArray(times)||
+    Object.entries(times).some(([id,time])=>!/^(?:[0-9]|[12][0-9]|3[0-3])$/.test(id)||typeof time!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))){
+    throw new AccessError('Choose valid ring times for the selected mode.',400);
+   }
+   let conflict=false;
+   const result=await mcqTransaction(db,path,current=>{
+    if(current===null&&saved!==null)return null;
+    conflict=(current?.revision||0)!==expectedRevision;
+    if(conflict)return;
+    return {revision:expectedRevision+1,times:{...current?.times,[mode]:times}};
+   },{restTransaction});
+   const next=result.snapshot?.val();
+   if(!result.committed||!next)throw new AccessError(conflict?'Another session updated the ring times. Reopen School Bell System and retry.':'Ring times could not be saved.',409);
+   return {ok:true,revision:next.revision,times:next.times||{}};
+  }
   if(action==='inspection-observation'){
    await principal(token);
    const inspection=input.inspection;
