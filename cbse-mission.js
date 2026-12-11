@@ -317,8 +317,39 @@ function editMeeting(key){
 
 function renderTransferRecords(parent,r){
  const section=panel('Transfer Certificate records',parent),classId=r.get('class'),group=r.get('section'),rolls=(r.get('rolls')||'').split(',').filter(Boolean);
- const students=rolls.map(roll=>Object.values(people()).find(student=>student.classId===classId&&student.section===group&&String(student.roll)===roll));
- if(!rolls.length||students.some(student=>!student)){section.append(el('p','Open the student’s Mission profile to record a Transfer Certificate.'));return;}
+ const roster=Object.values(people()),transfers=mission.studentTransfers||{};
+ const students=rolls.map(roll=>roster.find(student=>student.classId===classId&&student.section===group&&String(student.roll)===roll));
+ const openStudent=student=>go({tab:'student-tc',class:student.classId,section:student.section,rolls:String(student.roll),date:transfers[student.key]?.date||today()});
+ const studentLabel=student=>student.name+' · '+student.classId+'-'+student.section+' · Roll '+student.roll;
+ if(!rolls.length||students.some(student=>!student)){
+  if(rolls.length)section.append(el('p','Some students in the link could not be found. Search the current roster below.'));
+  const label=el('label','Search by student name or roll number'),search=el('input'),results=el('div',undefined,'actions');
+  search.type='search';label.append(search);
+  search.oninput=()=>{
+   const query=search.value.trim();
+   results.replaceChildren();
+   if(!query)return;
+   const found=roster.filter(student=>matches(studentLabel(student),query));
+   for(const student of found.slice(0,25))results.append(button(studentLabel(student),()=>openStudent(student)));
+   if(!found.length)results.append(el('p','No matching students.'));
+   else if(found.length>25)results.append(el('p','Showing 25 results. Refine your search.'));
+  };
+  section.append(label,results,el('h3','Saved Transfer Certificates'));
+  const saved=roster.filter(student=>transfers[student.key]?.date);
+  if(!saved.length)section.append(el('p','No Transfer Certificate records saved.'));
+  else{
+   const body=table(section,['Student','Class / roll','Status / reason','Action']);
+   for(const student of saved){
+    const row=body.insertRow();
+    row.insertCell().textContent=student.name;
+    row.insertCell().textContent=student.classId+'-'+student.section+' · '+student.roll;
+    row.insertCell().textContent=transferLabel(transfers[student.key]);
+    row.insertCell().append(button('Edit TC date',()=>openStudent(student)));
+   }
+  }
+  return;
+ }
+ section.append(button('View all TC records',()=>go({tab:'student-tc'})));
  const form=el('form'),label=el('label','TC effective date'),dateInput=el('input'),status=el('p'),submit=el('button','Save TC records','primary');
  dateInput.type='date';dateInput.required=true;dateInput.value=r.get('date')||today();label.append(dateInput);
  status.setAttribute('role','status');
