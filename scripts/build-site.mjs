@@ -49,6 +49,15 @@ const gateHTML=missionHTML
  .replace('<body class="mission-app"><script>','<body class="mission-app"><script>if(!location.hash){const query=new URLSearchParams(location.search),route=new URLSearchParams({tab:"board-dates",exam:"preboard2",gate:"1"});for(const key of ["class","date","paper"]){if(query.has(key))route.set(key,query.get(key));}history.replaceState(history.state,"","#"+route.toString());}');
 hash.update('cbse-pb2-gate-attendance.html').update(gateHTML);
 await fs.writeFile(path.join(output,'cbse-pb2-gate-attendance.html'),gateHTML);
+const [{offlineBellHTML},{bellSchedule,bellAnnouncements}]=await Promise.all([
+ import('../cbse-school-bell.js'),import('../cbse-school-bell-data.js')
+]);
+const bellSource=await fs.readFile(path.join(root,'cbse-school-bell.js'),'utf8');
+const [subah,massPT]=await Promise.all(['subah.mp3','mass-pt.mp3'].map(name=>fs.readFile(path.join(root,'school-bell-media',name))));
+const audioURI=bytes=>'data:audio/mpeg;base64,'+bytes.toString('base64');
+const offlineBell=offlineBellHTML(bellSource,bellSchedule,bellAnnouncements,{subah:audioURI(subah),massPT:audioURI(massPT)});
+hash.update('School-Bell-System-Offline.html').update(offlineBell);
+await fs.writeFile(path.join(output,'School-Bell-System-Offline.html'),offlineBell);
 const version=hash.digest('hex');
 for(const name of await fs.readdir(output))if(name.endsWith('.html')){
  const p=path.join(output,name);const html=await fs.readFile(p,'utf8');

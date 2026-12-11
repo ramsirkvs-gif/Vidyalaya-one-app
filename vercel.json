@@ -6,6 +6,13 @@
   },
   "headers": [
     {
+      "source": "/School-Bell-System-Offline.html",
+      "headers": [
+        {"key": "Content-Disposition", "value": "attachment; filename=School-Bell-System-Offline.html"},
+        {"key": "X-Robots-Tag", "value": "noindex, nofollow"}
+      ]
+    },
+    {
       "source": "/cbse-admin.html",
       "headers": [
         {

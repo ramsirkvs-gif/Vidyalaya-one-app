@@ -8,7 +8,8 @@ const style=`
 .school-bell button,.school-bell select,.school-bell input{font:inherit;max-width:100%}
 .school-bell button,.school-bell select{padding:8px 12px;border:1px solid #b5d6d1;border-radius:8px;background:#fff;color:#163f43}
 .school-bell button:disabled,.school-bell select:disabled{opacity:.55}
-.school-bell button[data-arm]{background:#145d50;color:white;font-weight:750}
+.school-bell a.bell-download,.school-bell button[data-arm]{background:#145d50;color:white;font-weight:750}
+.school-bell a.bell-download{display:inline-block;padding:9px 14px;border-radius:8px;text-decoration:none}
 .school-bell [role=status]{font-weight:700;min-height:1.5em}
 .school-bell .bell-time{font-size:clamp(1.3rem,4vw,2.3rem);font-weight:800;font-variant-numeric:tabular-nums}
 .school-bell .bell-table{overflow:auto;max-height:55vh}
@@ -65,6 +66,12 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  let audioContext,controller,wakeLock,releaseLock,starting=false,exporting=false;
  let day='',started=0,withPB2=false,draining=false;
  make('h2','School Bell System'+(offline?' · Offline':''));
+ if(!offline){
+  const ready=make('a','Download offline Chromebook copy');
+  ready.className='bell-download';
+  ready.href='School-Bell-System-Offline.html';
+  ready.download='School-Bell-System-Offline.html';
+ }
  const clock=make('div');clock.className='bell-time';
  const system=make('small');
  make('p','Automatic bells use this device’s system date, time and time zone. Keep Chrome open and the Chromebook awake while connected to the announcement system.');
@@ -96,7 +103,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
     refreshControls();
    };
   }
-  const download=make('button','Download offline Chromebook copy',fileControls);
+  const download=make('button','Download copy with selected recordings',fileControls);
   download.type='button';
   fileInputs.push(download);
   download.onclick=async()=>{
