@@ -4,9 +4,59 @@ import {renderExamCentreAttendance} from './cbse-exam-centre-view.js';
 import {el,options} from './cbse-ui.js';
 import {CBSE_2027_SOURCE} from './cbse-board-datesheet-data.js';
 import {schoolBoardDateSheet,boardDateLabel,boardTimeLabel} from './cbse-board-datesheet-model.js';
-export function renderBoardDateSheet(parent,{draft,initialClass='',exam='cbse',onClass,attendance}){
+const gateURL='cbse-mission.html#tab=board-dates&exam=preboard2&gate=1';
+function renderGateAttendance(parent,{draft,initialClass,attendance}){
+ parent.dataset.boardDatesheet='true';
+ parent.dataset.pb2Gate='true';
+ parent.append(el('h2','PB-2 On-Gate Student Attendance'));
+ const classes=el('div',undefined,'actions'),papers=el('select'),paperLabel=el('label','Exam paper');
+ const workspace=el('section',undefined,'exam-centre-panel'),buttons=new Map();
+ let classId=['X','XII'].includes(initialClass)?initialClass:'',selectedPaper='',rows=[];
+ paperLabel.append(papers);
+ parent.append(classes,paperLabel,workspace);
+ function canSwitch(){
+  if(document.documentElement.dataset.portalBusy==='true'||document.querySelector('dialog.exam-centre-pin[open]'))return false;
+  return !workspace.querySelector('[data-portal-dirty="true"]')||confirm('Discard unsaved attendance and switch the register?');
+ }
+ for(const standard of ['X','XII']){
+  const item=el('button','Class '+standard,'primary');
+  item.type='button';
+  item.onclick=()=>{if(standard!==classId&&canSwitch()){classId=standard;chooseClass();}};
+  buttons.set(standard,item);
+  classes.append(item);
+ }
+ function chooseClass(){
+  for(const [standard,item] of buttons)item.setAttribute('aria-pressed',String(standard===classId));
+  paperLabel.hidden=!classId;
+  rows=classId?schoolPreboard2DateSheet(draft,classId).rows.filter(row=>row.codeConfirmed):[];
+  const today=new Date(Date.now()+19800000).toISOString().slice(0,10);
+  const todayRows=rows.filter(row=>row.date===today);
+  options(papers,[['','Select exam paper'],...rows.map(row=>[row.id,boardDateLabel(row.date)+' · '+row.name])],todayRows.length===1?todayRows[0].id:'');
+  selectedPaper=papers.value;
+  showPaper();
+ }
+ function showPaper(){
+  workspace.replaceChildren();
+  const row=rows.find(item=>item.id===selectedPaper);
+  if(!row){
+   workspace.append(el('p',classId?(rows.length?'Select the paper for Class '+classId+'.':'No mapped PB-2 papers for Class '+classId+'.'):'Select Class X or XII.'));
+   return;
+  }
+  const host=el('section');
+  workspace.append(host);
+  renderExamCentreAttendance(host,{...attendance,exam:'preboard2',row,gate:true});
+ }
+ papers.onchange=()=>{
+  if(!canSwitch()){papers.value=selectedPaper;return;}
+  selectedPaper=papers.value;
+  showPaper();
+ };
+ chooseClass();
+}
+export function renderBoardDateSheet(parent,{draft,initialClass='',exam='cbse',onClass,attendance,gate=false}){
+ if(exam==='preboard2'&&gate&&attendance){renderGateAttendance(parent,{draft,initialClass,attendance});return;}
  parent.dataset.boardDatesheet='true';const title=exam==='preboard1'?'Preboard 1 Date Sheet & Student Attendance':exam==='preboard2'?'Preboard 2 Date Sheet & On-Gate Student Attendance':'CBSE Date Sheet 2027 & Student Attendance';parent.append(el('h2',title));
- const pb2=exam==='preboard2',preboard=exam==='preboard1'||pb2;if(preboard){const banner=el('section',undefined,'preboard-date-banner');banner.append(el('strong',pb2?PREBOARD2_SOURCE.authority:PREBOARD1_SOURCE.school),el('h3',pb2?PREBOARD2_SOURCE.title:'Preboard 1 · November 2026'),el('p',pb2?'Classes X & XII · Session 2026–27 · RO date sheet':'Classes X & XII · Published 27 October 2026'),el('strong','Exam centre: KV-1 Itanagar · School’s own centre'),el('strong',pb2?'Reading: 9:15–9:30 a.m. · Exam: 9:30 a.m.–12:30 p.m. IST · 3 hours':'Report by 8:30 a.m. · Reading: 9:15–9:30 a.m. · Exams start: 9:30 a.m. IST'),...(pb2?[el('p','January papers: 12 and 14 January 2027. RO lists maximum marks as 80/70; reporting time is not specified.')]:[]));parent.append(banner);}
+ const pb2=exam==='preboard2',preboard=exam==='preboard1'||pb2;if(pb2){const link=el('a','Open shareable gate attendance','button primary');link.href=gateURL;parent.append(link);}if(preboard){const banner=el('section',undefined,'preboard-date-banner');banner.append(el('strong',pb2?PREBOARD2_SOURCE.authority:PREBOARD1_SOURCE.school),el('h3',pb2?PREBOARD2_SOURCE.title:'Preboard 1 · November 2026'),el('p',pb2?'Classes X & XII · Session 2026–27 · RO date sheet':'Classes X & XII · Published 27 October 2026'),el('strong','Exam centre: KV-1 Itanagar · School’s own centre'),el('strong',pb2?'Reading: 9:15–9:30 a.m. · Exam: 9:30 a.m.–12:30 p.m. IST · 3 hours':'Report by 8:30 a.m. · Reading: 9:15–9:30 a.m. · Exams start: 9:30 a.m. IST'),...(pb2?[el('p','January papers: 12 and 14 January 2027. RO lists maximum marks as 80/70; reporting time is not specified.')]:[]));parent.append(banner);}
  const sheet=el('section',undefined,'board-formal-sheet');sheet.append(el('h3','Date sheet · Classes X & XII'));const table=el('table',undefined,'board-formal-table'),head=el('thead'),tr=el('tr');for(const label of ['Date / day','Class X','Class XII'])tr.append(el('th',label));head.append(tr);table.append(el('caption','School subjects only · Examination times in IST'),head);const tbody=el('tbody'),all=['X','XII'].flatMap(cl=>(pb2?schoolPreboard2DateSheet:preboard?schoolPreboard1DateSheet:schoolBoardDateSheet)(draft,cl).rows),dates=[...new Set(all.map(r=>r.date))].sort();for(const date of dates){const line=el('tr');line.dataset.formalDate=date;line.append(el('th',boardDateLabel(date)));for(const cl of ['X','XII']){const cell=el('td'),papers=all.filter(r=>r.date===date&&r.classId===cl);if(!papers.length)cell.textContent='—';for(const paper of papers){const entry=el('div',undefined,'board-formal-subject');entry.append(el('strong',paper.name),el('small',paper.start+'–'+paper.end));cell.append(entry);}line.append(cell);}tbody.append(line);}table.append(tbody);sheet.append(table);if(!dates.length)sheet.append(el('p','No school subjects are mapped yet.'));parent.append(sheet,el('h3',pb2?'On-gate student attendance':'Student attendance','board-attendance-heading'));
  const controls=el('div',undefined,'board-date-controls'),label=el('label','Choose standard'),standard=el('select');standard.name='board-standard';options(standard,[['','Choose Class X or XII'],['X','Class X'],['XII','Class XII']],initialClass);label.append(standard);controls.append(label);const subjectLabel=el('label','Subject'),subject=el('select');subject.name='board-subject';subjectLabel.append(subject);controls.append(subjectLabel);parent.append(el('p',preboard?(pb2?'RO Preboard 2 date sheet · Only our school’s mapped subjects. All times are IST.':'School examination-cell date sheet · Select Class X or XII. All times are IST.'):'Only subjects in the school’s saved section mappings are shown. Theory-paper times are in IST.'),controls);const output=el('section');parent.append(output);let result;
  const draw=()=>{output.replaceChildren();if(!standard.value){subjectLabel.hidden=true;output.append(el('p','Choose a standard to see its relevant papers.'));return;}subjectLabel.hidden=false;const rows=result.rows.filter(r=>!subject.value||r.id===subject.value);output.append(el('p',rows.length+(preboard?' subject papers · ':' mapped subject papers · ')+new Set(rows.map(r=>r.date)).size+' exam dates','board-date-total'));

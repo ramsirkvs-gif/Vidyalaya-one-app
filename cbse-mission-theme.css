@@ -283,3 +283,23 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
 @media(max-width:600px) {
  .study-material-report-actions {grid-template-columns:1fr}
 }
+
+[data-pb2-gate] .actions > button {
+ min-width:124px;
+ min-height:48px;
+}
+[data-pb2-gate] .actions > button[aria-pressed="true"] {
+ background:#17665c;
+ color:#fff;
+}
+[data-pb2-gate] [name="exam-attendance-search"] {
+ min-height:48px;
+}
+.exam-gate-followup {
+ margin-top:24px;
+ padding-top:12px;
+ border-top:1px solid #bedad5;
+}
+.exam-gate-followup .exam-attendance-row {
+ margin:6px 0;
+}
