@@ -210,6 +210,7 @@ function hideSchoolBell(){
 window.addEventListener('chamber-principal-session',event=>{
  bellButton.hidden=!event.detail.signedIn;
  if(!event.detail.signedIn)hideSchoolBell();
+ else if(location.hash==='#principal-chamber'&&new URLSearchParams(location.search).get('open')==='school-bell')bellButton.click();
 });
 window.addEventListener('hashchange',()=>{
  if(location.hash!=='#principal-chamber')hideSchoolBell();
