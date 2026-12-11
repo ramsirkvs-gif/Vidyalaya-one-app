@@ -1420,6 +1420,14 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(action==='chamber-read'){
    if(token)await principal(token);else{const access=await sharedView('view-version',{},session.viewerToken||'');if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}}const [reporting,podcasts,staff]=await Promise.all([read('cbse/chamber/reporting'),read('cbse/chamber/podcasts'),directoryStaff()]);return {reporting:publishedReporting(reporting),videos:podcastCatalogue(podcasts,staff)};
   }
+  if(action==='school-bell-read'){
+   const saved=await read('cbse/chamber/schoolBellTimes');
+   const times=Object.fromEntries(['regular','pb2'].map(mode=>[mode,Object.fromEntries(
+    Object.entries(saved?.times?.[mode]||{}).filter(([id,time])=>/^(?:[0-9]|[12][0-9]|3[0-3])$/.test(id)&&
+     typeof time==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))
+   )]));
+   return {ok:true,revision:Number.isSafeInteger(saved?.revision)?saved.revision:0,times};
+  }
   if(action==='school-bell-principal'){
    await principal(token);
    const path='cbse/chamber/schoolBellTimes';

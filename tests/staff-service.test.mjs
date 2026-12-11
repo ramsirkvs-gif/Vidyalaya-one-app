@@ -878,3 +878,16 @@ test('NERIST inspection keeps its own timetable, observers and saved assignments
  assert.deepEqual(original.teachers,wednesday);
  assert.deepEqual(updated.periods,original.periods);
 });
+
+test('the public bell schedule only exposes validated times and grants no staff access',async()=>{
+ const {data,service}=fixture();
+ data.cbse.chamber={schoolBellTimes:{revision:2,times:{regular:{0:'07:36',1:'invalid'},pb2:{3:'08:10'},private:{0:'09:00'}},internal:'private'}};
+ assert.deepEqual(await service('school-bell-read',{operation:'save',times:{0:'07:00'}}),{
+  ok:true,revision:2,times:{regular:{0:'07:36'},pb2:{3:'08:10'}}
+ });
+ assert.equal(data.cbse.chamber.schoolBellTimes.times.regular[0],'07:36');
+ await assert.rejects(service('school-bell-principal',{operation:'save'},'outsider'),{status:403});
+ await assert.rejects(service('remember-view',{},'outsider'),{status:403});
+ await assert.rejects(service('view-data'),{status:401,curtainRequired:true});
+ await assert.rejects(service('chamber-read'),{status:401,curtainRequired:true});
+});

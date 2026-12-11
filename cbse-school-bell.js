@@ -101,12 +101,38 @@ function bellRecordingStore(mode,operation){
  });
 }
 
+async function readOperatorSchedule(){
+ const response=await fetch('/api/staff-access',{
+  method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({action:'school-bell-read'}),signal:AbortSignal.timeout(15000)
+ });
+ if(!response.ok)throw Error('The saved bell schedule is unavailable.');
+ const result=await response.json();
+ if(!result.ok)throw Error('The saved bell schedule is unavailable.');
+ return result;
+}
+
+export function operatorBellHTML(source,schedule,announcements,recordings){
+ const data=JSON.stringify({schedule,announcements,recordings}).replaceAll('<','\\u003c');
+ return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School Bell System | Vidyalaya One</title><meta property="og:title" content="School Bell System | Vidyalaya One"><main id="school-bell"><p role="status">Loading the saved bell schedule…</p></main><script type="module">\n'+source.replaceAll('</script','<\\/script')+`
+const host=document.getElementById('school-bell');
+try {
+ const savedSchedule=await readOperatorSchedule();
+ host.replaceChildren();
+ renderSchoolBell(host,{...${data},offline:true,operator:true,savedSchedule,scheduleRequest:readOperatorSchedule});
+} catch {
+ host.firstElementChild.textContent='The saved bell schedule could not load. Check your connection and retry.';
+ const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=()=>location.reload();host.append(retry);
+}
+</script></html>`;
+}
+
 export function offlineBellHTML(source,schedule,announcements,recordings,savedSchedule=null){
  const data=JSON.stringify({schedule,announcements,recordings}).replaceAll('<','\\u003c');
  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School Bell System · Offline</title><main id="school-bell"></main><script type="module">\n'+source.replaceAll('</script','<\\/script')+'\nrenderSchoolBell(document.getElementById("school-bell"),{...'+data+',offline:true,recordingOverrides:/* saved-bell-recordings */{},savedSchedule:/* saved-bell-times */'+JSON.stringify(savedSchedule)+'});\n</script></html>';
 }
 
-export function renderSchoolBell(host,{schedule,announcements,recordings={},recordingOverrides={},offline=false,savedSchedule,scheduleRequest}){
+export function renderSchoolBell(host,{schedule,announcements,recordings={},recordingOverrides={},offline=false,operator=false,savedSchedule,scheduleRequest}){
  const root=document.createElement('section');
  root.className='school-bell';
  const make=(tag,text,where=root)=>{
@@ -127,7 +153,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  const setStatus=message=>{status.textContent=message;};
  const currentSchedule=()=>schedule.map((event,id)=>({...event,id,time:saved.times?.[mode.value]?.[id]||event.time}))
   .filter(event=>mode.value==='pb2'||!event.pb2).sort((a,b)=>a.time.localeCompare(b.time)||a.id-b.id);
- make('h2','School Bell System'+(offline?' · Offline':''));
+ make('h2','School Bell System'+(offline&&!operator?' · Offline':''));
  const clock=make('div');clock.className='bell-time';
  const system=make('small');
  make('p','Automatic bells use this device’s system date, time and time zone. Keep Chrome open and the Chromebook awake while connected to the announcement system.');
@@ -160,18 +186,22 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  const scheduleActions=make('div');scheduleActions.className='bell-controls';
  const saveTimes=offline?null:make('button','Save ring times',scheduleActions);
  const discard=offline?null:make('button','Discard time edits',scheduleActions);
- const ready=offline?null:make('button','Download updated Chromebook copy',scheduleActions);
+ const ready=offline&&!operator?null:make('button','Download updated Chromebook copy',scheduleActions);
  if(ready){
   const setup=make('section');
   root.insertBefore(setup,clock);
   make('h3','Chromebook setup',setup);
+  if(!operator){
+   const links=make('p','',setup);
+   make('a','Open or share the Chromebook bell page',links).href='school-bell.html';
+  }
   ready.dataset.arm='true';
   setup.append(ready);
   const steps=make('ol','',setup);
   make('li','Download the file on the Chromebook and open it from Downloads in Chrome.',steps);
   make('li','Connect the school speakers and click Test speaker.',steps);
   make('li','Choose the bell mode, click Enable automatic bells for today, and keep the Chromebook awake.',steps);
-  make('p','Both modes and all audio are included. Save any ring-time edits here first, then download a fresh copy.',setup);
+  make('p',operator?'The download includes both modes, the latest saved ring times and the bundled audio.':'Both modes and all audio are included. Save any ring-time edits here first, then download a fresh copy.',setup);
  }
  for(const control of [saveTimes,discard,ready].filter(Boolean))control.type='button';
  if(saveTimes)saveTimes.onclick=async()=>{
