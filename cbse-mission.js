@@ -1,3 +1,4 @@
+import {transferLabel,transferDateValid} from './cbse-student-transfer.js';
 import {renderStudyMaterial} from './cbse-study-material-view.js';
 import {attendanceRemarksBox} from './cbse-attendance-remarks.js';
 import {pb1Under15Rows,renderPB1Under15} from './cbse-pb1-under-15.js';
@@ -125,6 +126,7 @@ function renderMissionContent(force=false){
  for(const[id,selected]of [['mobile-mission-home',!r.size],['mobile-mission-x',r.get('class')==='X'&&!r.has('q')],['mobile-mission-xii',r.get('class')==='XII'&&!r.has('q')],['mobile-mission-search',r.has('q')]]){if(selected)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}
  const reviewState=teacherViews.get(r.get('staff'));if(reviewState?.review&&document.querySelector('.teacher-inline-review:not([hidden])'))reviewState.reviewY=scrollY;if(reviewState&&!reviewState.review)reviewState.listScroll=Object.fromEntries([...document.querySelectorAll('.teacher-student-scroll')].map(n=>[n.dataset.sectionKey,n.scrollTop]));document.body.classList.remove('teacher-student-review-open');
  const view=$('mission-view');view.setAttribute('aria-busy','false');view.replaceChildren();const cl=r.get('class'),section=r.get('section'),student=r.get('student'),staffId=r.get('staff'),tab=r.get('tab');
+ if(tab==='student-tc'&&editable()){renderTransferRecords(view,r);return;}
  if(tab==='completed-remedial'){
   showCompletedRemedial(view);return;
  }
@@ -207,13 +209,15 @@ function renderStudent(key,review={}){
  const s=people()[key];if(!s){studentPanel('Student not found').append(el('p','Return to the standard/section list.'));return;}
  const p=studentPanel(s.name,overview);p.classList.add('student-identity-card');p.append(el('p',`Class ${s.classId}-${s.section} · Roll ${s.roll} · ${s.stream?s.stream+' · ':''}Section total: ${listPeople(s.classId,s.sectionId).length} students`));
  if(!canBrowse()){p.append(el('p',viewPrivate()?'Your student roster is available. Complete the one-time Mission activation to open monitoring and feeding controls.':'This is the published student profile. Staff access opens authorised academic and monitoring information.'));p.append(Object.assign(el('a','Faculty PIN access','button'),{href:'cbse-staff.html?student='+encodeURIComponent(key)}));return;}
+ const transfer=transferLabel(mission.studentTransfers?.[key]);
+ if(transfer)p.append(el('p',transfer,'band red'));
  showAttendanceRemarks(p,key);
  if(mission.studentPhotos?.[key])placeStudentPhoto(p,s,mission.studentPhotos[key]);else if(viewer)sharedAPI('view-student-photo',{studentKey:key}).then(result=>{if(canBrowse()&&p.isConnected&&result.photo)placeStudentPhoto(p,s,result.photo);}).catch(()=>{});
 
  const reviewTeacher=review.teacherId||route().get('reviewStaff'),reviewSubjects=String(review.subjects??route().get('subject')??'').split(',').filter(id=>s.subjects?.[id]),reviewSubject=reviewSubjects[0],reviewPerson=reviewSubjects.length?{...s,subjects:Object.fromEntries(reviewSubjects.map(id=>[id,true]))}:s;if(reviewSubjects.length){p.append(el('p',`Subject-teacher review: ${reviewSubjects.map(id=>s.subjectCatalog[id]?.name||id).join(', ')} · Only these subjects and relevant teacher remarks are shown.`,'scope-notice'),button('Open full student profile',()=>review.parent?review.openFull?.():go({student:key})));if(reviewTeacher&&!review.parent)p.append(button('Back to teacher page',()=>go({staff:reviewTeacher})));}
  const progress=studentProgress(key,mission,draft,'',reviewSubjects),contact=mission.students?.[key]||{gender:'unknown',guardian:'',phones:'',location:''};
  p.append(badge(progress.academic));renderMCQProfileBadge(p,mission,key,{draft,staff:staff()});renderRemedialProfileAttendance(p,mission,key,reviewSubjects);renderUpcomingRemedialClasses(p,mission,{studentKey:key,subjectScope:reviewSubjects});for(const line of attendanceLines(key,mission,progress))p.append(el('p',line,'attendance-summary'));
- const controls=el('div',undefined,'actions');if(editable())controls.append(button('Edit basic details / address',()=>editContact(key)),button('Record marks',()=>editMark(key)),button('Record attendance',()=>editAttendance(key)),button('Print meeting summary',()=>window.print()));else controls.append(button('Print meeting summary',()=>window.print()));if(editable())controls.append(button(contact.meetingLink?'Change meeting link':'Set meeting link',()=>editMeeting(key)));p.append(controls);renderAttendanceDetails(p,key,mission);
+ const controls=el('div',undefined,'actions');if(editable())controls.append(button('Edit basic details / address',()=>editContact(key)),button('Record Transfer Certificate',()=>go({tab:'student-tc',class:s.classId,section:s.section,rolls:String(s.roll),date:mission.studentTransfers?.[key]?.date||today()})),button('Record marks',()=>editMark(key)),button('Record attendance',()=>editAttendance(key)),button('Print meeting summary',()=>window.print()));else controls.append(button('Print meeting summary',()=>window.print()));if(editable())controls.append(button(contact.meetingLink?'Change meeting link':'Set meeting link',()=>editMeeting(key)));p.append(controls);renderAttendanceDetails(p,key,mission);
  const contacts=studentPanel('Important contacts · One-to-one VC',overview);contacts.classList.add('student-contact-card','important-contact-plate');contacts.id='student-contact-section';profileDetail(contacts,'Gender',({boy:'Boy',girl:'Girl',unknown:'Not recorded'})[contact.gender]||'Not recorded');profileDetail(contacts,'Parent / Guardian',contact.guardian);profileDetail(contacts,'Address',contact.location);if(contact.email)profileDetail(contacts,'Email',contact.email);
  const teamDetails=el('details',undefined,'student-mentor-details');teamDetails.append(el('summary','Prime mentors & support team'));renderSectionTeam(teamDetails,sectionTeam(faculty,s.classId,s.sectionId,s.section,mission,reviewSubjects.length?reviewSubjects:Object.keys(s.subjects||{})),{onTeacher:openTeacherProfile,heading:false});contacts.append(teamDetails);
  if(contact.updatedAt)contacts.append(el('small','Updated by '+(contact.updatedByName||(contact.updatedBy==='principal'?'Principal':'Contributor'))+' · '+date(contact.updatedAt),'contact-update-stamp'));
@@ -311,6 +315,31 @@ function editMeeting(key){
  },form=>{const link=meetingLink(String(form.get('meetingLink')||''));if(link&&entries(mission.classMeetings).some(([,m])=>m.meetingLink===link))throw Error('Use a separate link from Class VC.');if(link&&entries(mission.students).some(([other,p])=>other!==key&&p.meetingLink===link))throw Error('This meeting link belongs to another student.');return commit('students',key,{...saved,meetingLink:link});});
 }
 
+function renderTransferRecords(parent,r){
+ const section=panel('Transfer Certificate records',parent),classId=r.get('class'),group=r.get('section'),rolls=(r.get('rolls')||'').split(',').filter(Boolean);
+ const students=rolls.map(roll=>Object.values(people()).find(student=>student.classId===classId&&student.section===group&&String(student.roll)===roll));
+ if(!rolls.length||students.some(student=>!student)){section.append(el('p','Open the student’s Mission profile to record a Transfer Certificate.'));return;}
+ const form=el('form'),label=el('label','TC effective date'),dateInput=el('input'),status=el('p'),submit=el('button','Save TC records','primary');
+ dateInput.type='date';dateInput.required=true;dateInput.value=r.get('date')||today();label.append(dateInput);
+ status.setAttribute('role','status');
+ for(const student of students)section.append(el('p',student.name+' · Class '+classId+'-'+group+' · Roll '+student.roll));
+ form.append(label,submit,status);section.append(form);
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(submit.disabled||!editable()||!transferDateValid(dateInput.value))return;
+  submit.disabled=true;
+  const token=generation;
+  try{
+   const result=await staffAPI('student-tc-principal',{cases:rolls.map(roll=>({classId,section:group,roll,date:dateInput.value}))});
+   if(token!==generation)return;
+   mission.studentTransfers={...mission.studentTransfers,...result.transfers};
+   mission.revision=Math.max(mission.revision,result.revision);
+   status.textContent='TC records saved in Mission and PB-2 attendance.';
+  }catch(error){status.textContent=error.message;}
+  finally{submit.disabled=false;}
+ };
+}
+
 function editContact(key){
  const contact=mission.students?.[key]||{gender:'unknown',guardian:'',phones:'',location:''};openPINContact({person:people()[key],contact,staff:staff(),principal:true,scope:'profile',onSubmit:savePrincipalContact});
 }
@@ -385,7 +414,7 @@ function showCompletedRemedial(parent){
    studentCard:key=>students[key]?personCard(key,students[key],true):null
   });
 }
-function personCard(key,s,privateView,examId='',profileContext={}){const card=button('',()=>go({class:s.classId,section:s.sectionId,student:key,...profileContext}));card.className='student-card';card.setAttribute('aria-label',s.name);const avatar=el('span',s.name.split(/\s+/).filter(Boolean).slice(0,2).map(v=>v[0]).join(''),'student-avatar');avatar.setAttribute('aria-hidden','true');if(privateView)markStudentPhoto(avatar,key,'avatar');const text=el('span',undefined,'student-card-copy');const meta=el('small',`Class ${s.classId}-${s.section} · Roll ${s.roll}${s.stream?' · '+s.stream:''}`);meta.id='student-meta-'+encodeURIComponent(key);card.setAttribute('aria-describedby',meta.id);text.append(el('strong',s.name),meta);if(privateView){const progress=studentProgress(key,mission,draft,examId);text.append(badge(progress.academic));const appeared=progress.subjects.filter(s=>s.latest&&!s.latest.absent),score=appeared.reduce((n,s)=>n+s.latest.score,0),maximum=appeared.reduce((n,s)=>n+s.latest.maximum,0);if(maximum)text.append(el('small',`Latest appeared papers: ${percentage(score/maximum*100)} · ${appeared.length}/${progress.subjects.length} subjects`));for(const line of subjectCareLines(progress))text.append(el('small',line));card.classList.add('care-'+progress.academic);showAttendanceRemarks(text,key);}card.append(avatar,text,el('span','›','student-arrow'));return card;}
+function personCard(key,s,privateView,examId='',profileContext={}){const card=button('',()=>go({class:s.classId,section:s.sectionId,student:key,...profileContext}));card.className='student-card';card.setAttribute('aria-label',s.name);const avatar=el('span',s.name.split(/\s+/).filter(Boolean).slice(0,2).map(v=>v[0]).join(''),'student-avatar');avatar.setAttribute('aria-hidden','true');if(privateView)markStudentPhoto(avatar,key,'avatar');const text=el('span',undefined,'student-card-copy');const meta=el('small',`Class ${s.classId}-${s.section} · Roll ${s.roll}${s.stream?' · '+s.stream:''}`);meta.id='student-meta-'+encodeURIComponent(key);card.setAttribute('aria-describedby',meta.id);text.append(el('strong',s.name),meta);if(privateView){const transfer=transferLabel(mission.studentTransfers?.[key]);if(transfer){const label=el('small',transfer,'band red');label.dataset.studentTransfer='true';text.append(label);}const progress=studentProgress(key,mission,draft,examId);text.append(badge(progress.academic));const appeared=progress.subjects.filter(s=>s.latest&&!s.latest.absent),score=appeared.reduce((n,s)=>n+s.latest.score,0),maximum=appeared.reduce((n,s)=>n+s.latest.maximum,0);if(maximum)text.append(el('small',`Latest appeared papers: ${percentage(score/maximum*100)} · ${appeared.length}/${progress.subjects.length} subjects`));for(const line of subjectCareLines(progress))text.append(el('small',line));card.classList.add('care-'+progress.academic);showAttendanceRemarks(text,key);}card.append(avatar,text,el('span','›','student-arrow'));return card;}
 function renderSearch(r){const q=r.get('q')||'',cl=r.get('class')||'',sec=r.get('section')||'',p=panel(q?`Search results for “${q}”`:'All students'),filters=el('div',undefined,'result-filters'),classLabel=el('label','Class'),sectionLabel=el('label','Section'),classSelect=el('select'),sectionSelect=el('select');p.classList.add('search-results-panel');classSelect.setAttribute('aria-label','Search class');sectionSelect.setAttribute('aria-label','Search section');options(classSelect,[['','All classes'],['X','Class X'],['XII','Class XII']],cl);const sectionNames=new Map();for(const c of ['X','XII'].filter(c=>!cl||c===cl))for(const[,s]of classSections(c))sectionNames.set(s.name,s.name);options(sectionSelect,[['','All sections'],...Array.from(sectionNames).sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}))],sec);classLabel.append(classSelect);sectionLabel.append(sectionSelect);filters.append(classLabel,sectionLabel);p.append(filters);const update=()=>go({q,...(classSelect.value?{class:classSelect.value}:{}),...(sectionSelect.value?{section:sectionSelect.value}:{})});classSelect.onchange=()=>{sectionSelect.value='';update();};sectionSelect.onchange=update;
  const found=entries(people()).filter(([key,s])=>{if(cl&&s.classId!==cl||sec&&s.section!==sec)return false;let text=`${s.name} ${s.roll} Class ${s.classId} Section ${s.section} ${s.stream}`;if(canBrowse()){const contact=mission.students?.[key];text+=` ${contact?.guardian||''} ${contact?.phones||''} ${contact?.location||''} ${studentProgress(key,mission,draft).academic}`;}return matches(text,q);});
  const scopeTotal=entries(people()).filter(([,s])=>(!cl||s.classId===cl)&&(!sec||s.section===sec)).length;const summary=el('p',`Showing ${outOf(found.length,scopeTotal)}`,'result-summary'),list=el('div',undefined,'student-cards');p.append(summary,list);for(const[key,s]of found)list.append(personCard(key,s,canBrowse()));

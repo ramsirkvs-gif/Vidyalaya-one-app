@@ -49,7 +49,7 @@ export function createSharedView({db,context,now=Date.now,defaultSecret}){
      delete mark.id;delete mark.updatedBy;
     }
    }
-   const allowed=['schemaVersion','revision','settings','students','exams','pb1Approvals','marks','attendance','attendanceRegisters','academicAttendance','tasks','records','timetable','remedialPlans','staff','allocations','gradingRules','reportRequests','conversations','staffEmails','staffContacts','staffPhotos','supportAssignments','classMeetings','updatedAt'];
+   const allowed=['schemaVersion','revision','settings','students','studentTransfers','exams','pb1Approvals','marks','attendance','attendanceRegisters','academicAttendance','tasks','records','timetable','remedialPlans','staff','allocations','gradingRules','reportRequests','conversations','staffEmails','staffContacts','staffPhotos','supportAssignments','classMeetings','updatedAt'];
    const access=await read('cbse/staffAccess')||{},staff={};for(const[cl,g]of Object.entries(c.faculty?.classes||{}))for(const[id,p]of Object.entries(g.teachers||{}))staff[cl+':'+id]=p;for(const[id,p]of Object.entries(mission.staff||{}))staff['support:'+id]=p;const pinStaff=Object.entries(access).filter(([id,a])=>a.enabled&&staff[id]?.status==='active').map(([id])=>({id,name:staff[id].name}));return {markRows,versions:[c.draft?.revision||0,c.faculty?.revision||0,c.mission?.revision||0],pinStaff,draft:viewingDraft(c.draft),faculty:viewingFaculty(c.faculty),mission:Object.fromEntries(allowed.filter(k=>mission[k]!==undefined).map(k=>[k,mission[k]])),revision:c.mission?.revision||0};
   }
  };
