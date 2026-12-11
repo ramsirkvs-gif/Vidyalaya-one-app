@@ -916,3 +916,31 @@ test('live bell pairing and signaling require Principal access and the paired de
  await live('disconnect',{receiver});
  assert.equal(data.cbse.chamber.liveSpeaker,undefined);
 });
+
+test('live bell signaling uses the authoritative transaction on a cold server',async()=>{
+ const {db,auth}=fixture();
+ const path='cbse/chamber/liveSpeaker';
+ const receiver='455296bc-dc8d-4a8a-a677-8e80f23990b9';
+ const speaker='18b581f9-0b0e-4dd1-b982-3f3a5656d912';
+ const nativeRef=db.ref;
+ const coldDB={ref:key=>{
+  const ref=nativeRef(key);
+  if(key===path)ref.transaction=async update=>{
+   if(update(null)===undefined)return {committed:false};
+   throw Error('The live room should use the authoritative transaction.');
+  };
+  return ref;
+ }};
+ const clock=()=>1000000;
+ const active=createStaffService({db,auth,now:clock,displayKey:Buffer.alloc(32,7),viewSecret});
+ const cold=createStaffService({db:coldDB,auth,now:clock,displayKey:Buffer.alloc(32,7),viewSecret,
+  restTransaction:(key,update)=>nativeRef(key).transaction(update)});
+ const live=(server,liveOperation,fields)=>server('school-bell-principal',{operation:'live',liveOperation,...fields},'principal');
+ await assert.rejects(live(cold,'offer',{speaker,code:'ffffffff',sdp:'v=0\r\n'}),/No speaker PC is ready/);
+ const {code}=await live(active,'receive',{receiver});
+ const wrongCode=code==='ffffffff'?'00000000':'ffffffff';
+ await assert.rejects(live(cold,'offer',{speaker,code:wrongCode,sdp:'v=0\r\n'}),/does not match/);
+ await live(cold,'offer',{speaker,code,sdp:'v=0\r\n'});
+ await live(cold,'answer',{receiver,speaker,sdp:'v=0\r\n'});
+ assert.equal((await live(cold,'status',{speaker})).answer,'v=0\r\n');
+});

@@ -1432,7 +1432,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(action==='school-bell-principal'){
    await principal(token);
    if(input.operation==='live')return schoolBellLive(input,{
-    read,now,AccessError,transaction:(path,update)=>mcqTransaction(db,path,update,{restTransaction})
+    read,now,AccessError,
+    // A fresh Firebase SDK transaction can first see null and abort despite an existing pairing.
+    transaction:restTransaction||((path,update)=>db.ref(path).transaction(update))
    });
    const path='cbse/chamber/schoolBellTimes';
    const saved=await read(path);

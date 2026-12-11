@@ -40,6 +40,12 @@ export async function schoolBellLive(input,{read,transaction,now,AccessError}){
  });
  if(!result.committed){
   if(liveOperation==='disconnect')return {ok:true};
+  if(liveOperation==='offer'){
+   const room=await read(roomPath);
+   if(!active(room))throw new AccessError('No speaker PC is ready. On the PC, click Make this PC the live speaker.',409);
+   if(room.code!==code)throw new AccessError('That code does not match the current code shown on the speaker PC.',409);
+   if(room.speaker&&room.speaker!==speaker)throw new AccessError('The speaker PC is paired with another phone session. Disconnect it and create a new pairing code.',409);
+  }
   throw invalid();
  }
  return pairingCode?{ok:true,code:pairingCode}:{ok:true};
