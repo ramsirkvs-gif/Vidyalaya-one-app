@@ -195,3 +195,42 @@ async function openInspection(inspection,inspectionButton,setupCodeFromLink=''){
   if(generation===inspectionGeneration)status.textContent=error.message;
  }
 }
+
+
+const bellButton=document.getElementById('open-school-bell');
+const bellWorkspace=document.getElementById('school-bell-workspace');
+let closeBell, bellOpening=0;
+function hideSchoolBell(){
+ bellOpening++;
+ closeBell?.();
+ closeBell=null;
+ bellWorkspace.hidden=true;
+ bellWorkspace.replaceChildren();
+}
+window.addEventListener('chamber-principal-session',event=>{
+ bellButton.hidden=!event.detail.signedIn;
+ if(!event.detail.signedIn)hideSchoolBell();
+});
+window.addEventListener('hashchange',()=>{
+ if(location.hash!=='#principal-chamber')hideSchoolBell();
+});
+bellButton.onclick=async()=>{
+ if(!principalSignedIn)return;
+ if(!bellWorkspace.hidden){bellWorkspace.scrollIntoView({block:'start'});return;}
+ const generation=++bellOpening;
+ const close=document.createElement('button'),status=document.createElement('p');
+ close.type='button';close.textContent='Close School Bell System';
+ close.onclick=()=>{hideSchoolBell();bellButton.focus();};
+ status.setAttribute('role','status');status.textContent='Loading bell schedule…';
+ bellWorkspace.replaceChildren(close,status);
+ bellWorkspace.hidden=false;
+ bellWorkspace.scrollIntoView({block:'start'});
+ try{
+  const [{renderSchoolBell},{bellSchedule,bellAnnouncements}]=await Promise.all([
+   import('./cbse-school-bell.js'),import('./cbse-school-bell-data.js')
+  ]);
+  if(generation!==bellOpening||!principalSignedIn)return;
+  status.remove();
+  closeBell=renderSchoolBell(bellWorkspace,{schedule:bellSchedule,announcements:bellAnnouncements});
+ }catch(error){if(generation===bellOpening)status.textContent='Could not load the bell system. Close it and try again.';}
+};
