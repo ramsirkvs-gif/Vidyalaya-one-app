@@ -51,6 +51,31 @@ export function chooseBellVoices(voices,localOnly=false){
  };
 }
 
+function makePeriodGhanta(context){
+ const duration=1.7,rate=context.sampleRate,buffer=context.createBuffer(1,Math.ceil(rate*duration),rate);
+ const samples=buffer.getChannelData(0);
+ const partials=[
+  [190,.25,.60,0], [378,.46,.48,.2], [381,.16,.55,1.6], [449,.24,.43,.9],
+  [565,.13,.36,1.4], [755,.21,.27,.5], [1013,.12,.21,2.1], [1480,.10,.15,.4], [1907,.07,.09,1.1]
+ ];
+ let peak=0,noise=0,seed=73;
+ for(let i=0;i<samples.length;i++){
+  const time=i/rate;
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const nextNoise=seed/2147483648-1;
+  let value=(nextNoise-noise)*.22*Math.exp(-time/.014);
+  noise=nextNoise;
+  for(const [frequency,level,decay,phase] of partials){
+   value+=level*Math.exp(-time/decay)*Math.sin(2*Math.PI*frequency*time+phase);
+  }
+  const fade=Math.min(1,time/.004,(duration-time)/.18);
+  samples[i]=value*fade;
+  peak=Math.max(peak,Math.abs(samples[i]));
+ }
+ if(peak)for(let i=0;i<samples.length;i++)samples[i]*=.68/peak;
+ return buffer;
+}
+
 function audioFileURL(file){
  return new Promise((resolve,reject)=>{
   const reader=new FileReader();
@@ -95,7 +120,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  audio.preload='auto';
  const nodes=new Set(),played=new Set(),queue=[];
  const loaded={...recordings,...recordingOverrides};
- let audioContext,controller,manual,wakeLock,releaseLock,starting=false,exporting=false,savingTimes=false,loadingRecordings=!offline;
+ let audioContext,periodGhanta,controller,manual,wakeLock,releaseLock,starting=false,exporting=false,savingTimes=false,loadingRecordings=!offline;
  let day='',started=0,draining=false,activeSchedule=[];
  let saved=savedSchedule||{revision:0,times:{}};
  const pendingTimes=new Map();
@@ -120,7 +145,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  const speech=globalThis.speechSynthesis;
  function showVoices(){
   const voices=chooseBellVoices(speech?.getVoices()||[],offline);
-  voiceInfo.textContent=voiceMode.value==='recorded'?'Uses the included female Hindi and English recordings, including offline.':
+  voiceInfo.textContent=voiceMode.value==='recorded'?'Uses the included female Hindi and Indian English recordings, including offline.':
    'English: '+(voices.english?.name||'bundled audio fallback')+' · Hindi: '+(voices.hindi?.name||'bundled audio fallback');
  }
  voiceMode.onchange=showVoices;
@@ -315,15 +340,17 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   if(toneType==='none')return;
   if(toneType==='period_chime'){
    if(signal.aborted)return;
-   const strikes=Number(event.bellCount),gap=1.04,first=audioContext.currentTime+.03;
+   periodGhanta||=makePeriodGhanta(audioContext);
+   const strikes=Number(event.bellCount),gap=periodGhanta.duration+.25,first=audioContext.currentTime+.03;
    for(let i=0;i<strikes;i++){
-    const at=first+i*gap;
-    tone(392,.68,'sine',.26,at);
-    tone(916,.45,'sine',.13,at);
-    tone(1435,.27,'sine',.08,at);
-    tone(2180,.12,'sine',.05,at);
+    const strike=audioContext.createBufferSource();
+    strike.buffer=periodGhanta;
+    strike.connect(audioContext.destination);
+    nodes.add(strike);
+    strike.onended=()=>{nodes.delete(strike);strike.disconnect();};
+    strike.start(first+i*gap);
    }
-   await sleep((.03+(strikes-1)*gap+.86)*1000,signal);
+   await sleep((.03+(strikes-1)*gap+periodGhanta.duration+.2)*1000,signal);
    return;
   }
   const settings={
