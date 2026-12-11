@@ -199,7 +199,17 @@ async function openInspection(inspection,inspectionButton,setupCodeFromLink=''){
 
 const bellButton=document.getElementById('open-school-bell');
 const bellWorkspace=document.getElementById('school-bell-workspace');
-let closeBell, bellOpening=0;
+let closeBell, bellOpening=0, liveLoginPrompted=false;
+const bellRoute=()=>location.hash==='#principal-chamber'?new URLSearchParams(location.search).get('open'):null;
+function openLinkedBell(){
+ const route=bellRoute();
+ if(!['school-bell','live-announcement'].includes(route))return;
+ if(principalSignedIn)bellButton.click();
+ else if(route==='live-announcement'&&!liveLoginPrompted){
+  liveLoginPrompted=true;
+  document.getElementById('chamber-principal-login').click();
+ }
+}
 function hideSchoolBell(){
  bellOpening++;
  closeBell?.();
@@ -210,10 +220,11 @@ function hideSchoolBell(){
 window.addEventListener('chamber-principal-session',event=>{
  bellButton.hidden=!event.detail.signedIn;
  if(!event.detail.signedIn)hideSchoolBell();
- else if(location.hash==='#principal-chamber'&&new URLSearchParams(location.search).get('open')==='school-bell')bellButton.click();
+ openLinkedBell();
 });
 window.addEventListener('hashchange',()=>{
  if(location.hash!=='#principal-chamber')hideSchoolBell();
+ else if(principalSignedIn)openLinkedBell();
 });
 bellButton.onclick=async()=>{
  if(!principalSignedIn)return;
@@ -247,7 +258,9 @@ bellButton.onclick=async()=>{
   status.remove();
   const live={active:false};
   const closeSchedule=renderSchoolBell(bellWorkspace,{schedule:bellSchedule,announcements:bellAnnouncements,savedSchedule,scheduleRequest,live});
-  const closeLive=mountSchoolBellLive(bellWorkspace,scheduleRequest,live);
+  const directLive=bellRoute()==='live-announcement';
+  const closeLive=mountSchoolBellLive(bellWorkspace,scheduleRequest,live,{open:directLive});
+  if(directLive)bellWorkspace.scrollIntoView({block:'start'});
   closeBell=()=>{closeLive();closeSchedule();};
  }catch(error){if(generation===bellOpening)status.textContent='Could not load the bell system. Close it and try again.';}
 };

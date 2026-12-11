@@ -15,9 +15,10 @@ function gatherICE(peer){
  });
 }
 
-export function mountSchoolBellLive(host,request,pa){
+export function mountSchoolBellLive(host,request,pa,{open=false}={}){
  const panel=document.createElement('details');
  panel.className='school-bell';
+ panel.open=open;
  host.prepend(panel);
  const make=(tag,text,parent=panel)=>{
   const element=document.createElement(tag);
