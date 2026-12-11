@@ -537,7 +537,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   finally{if(manual===attempt){manual=null;refreshControls();}}
  }
  async function drain(signal){
-  if(draining)return;
+  if(draining||manual)return;
   draining=true;refreshControls();
   try{
    while(queue.length&&!signal.aborted){
@@ -545,6 +545,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
     try{
      await playEvent(event,signal);
      if(!signal.aborted)setStatus('Automatic bells enabled · last event '+event.time+'.');
+     if(queue.length)await sleep(250,signal);
     }catch(error){if(!signal.aborted)setStatus(error.message);}
    }
   }finally{draining=false;refreshControls();}
@@ -554,8 +555,8 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
   clock.textContent=timeText(now);
   system.textContent=now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+Intl.DateTimeFormat().resolvedOptions().timeZone;
   if(controller){
-   if(day!==localDay(now)){day=localDay(now);played.clear();queue.length=0;}
-   if(audioContext?.state==='running'&&!manual){
+   if(day!==localDay(now)){day=localDay(now);played.clear();}
+   if(audioContext?.state==='running'){
     const activeSchedule=currentSchedule();
     const playedPositions=new Set(activeSchedule.flatMap((event,index)=>played.has(event.id)?[index]:[]));
     for(const index of dueBells(activeSchedule,now,started,true,playedPositions)){
