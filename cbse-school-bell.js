@@ -169,7 +169,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
  const speech=globalThis.speechSynthesis;
  function showVoices(){
   const voices=chooseBellVoices(speech?.getVoices()||[],offline);
-  voiceInfo.textContent=voiceMode.value==='recorded'?'Uses the included female Hindi and formal Indian English announcements, including offline.':
+  voiceInfo.textContent=voiceMode.value==='recorded'?'Uses the included female Hindi and Indian English announcements, including offline.':
    'English: '+(voices.english?.name||'bundled audio fallback')+' · Hindi: '+(voices.hindi?.name||'bundled audio fallback');
  }
  voiceMode.onchange=showVoices;
