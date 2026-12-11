@@ -35,6 +35,22 @@ export function dueBells(schedule,now,started,withPB2,played){
  });
 }
 
+export function chooseBellVoices(voices,localOnly=false){
+ const available=localOnly?voices.filter(voice=>voice.localService):voices;
+ const lang=voice=>voice.lang.replaceAll('_','-').toLowerCase();
+ const name=voice=>voice.name.toLowerCase();
+ return {
+  english:available.find(voice=>lang(voice)==='en-in'&&/ravi|heera|google/.test(name(voice)))||
+   available.find(voice=>lang(voice)==='en-in')||
+   available.find(voice=>name(voice).includes('india'))||
+   available.find(voice=>lang(voice).startsWith('en-gb'))||
+   available.find(voice=>lang(voice).startsWith('en')),
+  hindi:available.find(voice=>lang(voice)==='hi-in')||
+   available.find(voice=>name(voice).includes('hindi'))||
+   available.find(voice=>lang(voice).startsWith('hi'))
+ };
+}
+
 function audioFileURL(file){
  return new Promise((resolve,reject)=>{
   const reader=new FileReader();
@@ -79,6 +95,21 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  for(const [value,text] of [['regular','Regular bells'],['pb2','Regular bells + PB-2 bells']]){
   const option=make('option',text,mode);option.value=value;
  }
+ const voiceLabel=make('label','Announcement voice',modeControls),voiceMode=make('select','',voiceLabel);
+ for(const [value,text] of [['browser','PC-style browser voices'],['recorded','Bundled offline recordings']]){
+  make('option',text,voiceMode).value=value;
+ }
+ voiceMode.value=offline?'recorded':'browser';
+ const voiceInfo=make('small');
+ const speech=globalThis.speechSynthesis;
+ function showVoices(){
+  const voices=chooseBellVoices(speech?.getVoices()||[],offline);
+  voiceInfo.textContent=voiceMode.value==='recorded'?'Uses the included Hindi and English audio.':
+   'English: '+(voices.english?.name||'bundled audio fallback')+' · Hindi: '+(voices.hindi?.name||'bundled audio fallback');
+ }
+ voiceMode.onchange=showVoices;
+ speech?.addEventListener('voiceschanged',showVoices);
+ showVoices();
  const start=make('button','Enable automatic bells for today',modeControls);
  const stop=make('button','Stop bells',modeControls);
  const test=make('button','Test speaker',modeControls);
@@ -212,6 +243,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
   stop.disabled=!controller&&!manual&&!starting;
   mode.disabled=busy||dirty;
   test.disabled=busy;
+  voiceMode.disabled=busy;
   if(saveTimes)saveTimes.disabled=busy||!dirty||[...pendingTimes.values()].some(time=>!time);
   if(discard)discard.disabled=busy||!dirty;
   if(ready)ready.disabled=busy||dirty;
@@ -284,6 +316,39 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
    audio.play().catch(()=>{if(!signal.aborted)finish(Error('Chrome blocked the audio. Stop and enable bells again from the page.'));});
   });
  }
+ function speakSegment(text,language,voice,signal){
+  return new Promise(resolve=>{
+   if(signal.aborted){resolve(false);return;}
+   const utterance=new SpeechSynthesisUtterance(text);
+   utterance.lang=language;utterance.voice=voice;
+   utterance.rate=.88;utterance.pitch=.96;utterance.volume=1;
+   const finish=played=>{
+    clearTimeout(timer);signal.removeEventListener('abort',cancel);
+    utterance.onend=utterance.onerror=null;
+    resolve(played);
+   };
+   const cancel=()=>{finish(false);speech.cancel();};
+   const timer=setTimeout(cancel,90000);
+   signal.addEventListener('abort',cancel,{once:true});
+   utterance.onend=()=>finish(true);
+   utterance.onerror=()=>finish(false);
+   try{speech.speak(utterance);}catch{finish(false);}
+  });
+ }
+ async function playBrowserAnnouncement(text,signal){
+  if(!speech||typeof SpeechSynthesisUtterance!=='function')return false;
+  const voices=chooseBellVoices(speech.getVoices(),offline);
+  const segments=text.split('|').map(part=>part.trim()).filter(Boolean).map(part=>{
+   const hindi=/[\u0900-\u097f]/u.test(part);
+   return {part,language:hindi?'hi-IN':'en-IN',voice:hindi?voices.hindi:voices.english};
+  });
+  if(!segments.length||segments.some(segment=>!segment.voice))return false;
+  for(const [index,{part,language,voice}] of segments.entries()){
+   if(index>0)await sleep(450,signal);
+   if(!await speakSegment(part,language,voice,signal))return false;
+  }
+  return true;
+ }
  async function playEvent(event,signal){
   const sound=event.recording?recordingsInfo[event.recording]:toneNames[event.bellTone];
   setStatus('Playing '+event.time+' · '+sound);
@@ -291,7 +356,9 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
    if(!loaded[event.recording])throw Error('Choose '+sound+' before ringing it.');
    await playClip(loaded[event.recording],Number(event.bellCount.slice(5))*1000,signal);
   }else await playTone(event,signal);
-  if(announcements[event.id]&&!signal.aborted)await playClip(announcements[event.id],90000,signal);
+  if(!event.announcement||signal.aborted)return;
+  const spoken=voiceMode.value==='browser'&&await playBrowserAnnouncement(event.announcement,signal);
+  if(!spoken&&announcements[event.id]&&!signal.aborted)await playClip(announcements[event.id],90000,signal);
  }
  async function ringManually(event){
   if(controller||manual||starting||draining||pendingTimes.size)return;
@@ -384,6 +451,7 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},offl
  const timer=setInterval(updateClock,500);
  return ()=>{
   clearInterval(timer);
+  speech?.removeEventListener('voiceschanged',showVoices);
   stopAll();
   if(audioContext)void audioContext.close().catch(()=>{});
   css.remove();root.remove();
