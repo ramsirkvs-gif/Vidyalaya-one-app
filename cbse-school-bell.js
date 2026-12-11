@@ -479,7 +479,10 @@ export function renderSchoolBell(host,{schedule,announcements,recordings={},reco
    if(signal.aborted){resolve(false);return;}
    const utterance=new SpeechSynthesisUtterance(text);
    utterance.lang=language;utterance.voice=voice;
-   utterance.rate=language==='en-IN' ? .79 : .88;utterance.pitch=.96;utterance.volume=1;
+   const indianEnglish=language==='en-IN';
+   utterance.rate=indianEnglish ? .82 : .88;
+   utterance.pitch=indianEnglish ? .90 : .96;
+   utterance.volume=1;
    const finish=played=>{
     clearTimeout(timer);signal.removeEventListener('abort',cancel);
     utterance.onend=utterance.onerror=null;
