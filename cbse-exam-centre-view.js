@@ -35,13 +35,19 @@ export function renderExamCentreAttendance(parent,{exam,row,staff={},principal=f
  const winter=exam==='winter';
  parent.replaceChildren();parent.dataset.examCentreWorkspace='true';const notice=el('p'),controls=el('div',undefined,'exam-centre-controls'),actor=el('select'),section=el('select'),search=el('input'),body=el('div'),submit=button(principal?'Save attendance':'Save attendance · PIN',()=>update()),reason=el('textarea');notice.setAttribute('role','status');actor.name='exam-attendance-staff';section.name='exam-attendance-section';search.name='exam-attendance-search';search.type='search';reason.name='exam-attendance-reason';reason.maxLength=500;const roster=rollSettingsRoster(winter?winterTimetableStaff(staff):staff).filter(p=>p.ids.some(id=>staff[id]?.status==='active'));options(actor,[['','Choose your name'],...roster.map(p=>[p.ids.find(id=>staff[id]?.status==='active'),p.name])],state.staffId||'');actor.onchange=()=>state.staffId=actor.value;
  const field=(label,input)=>{const wrap=el('label',label);wrap.append(input);controls.append(wrap);};if(gate){field('Search Class '+row.classId+' by student name or roll',search);search.placeholder='Type a name or roll number';}
- if(!principal&&!winter&&!gate)field('Your name',actor);if(!gate)field(winter?'Class '+row.classId+' · Section':'Section',section);if(!winter&&!gate)field('Find student / roll',search);const refresh=button('Refresh attendance',()=>load());if(!winter&&!gate)controls.append(refresh);parent.append(el('h3',(exam==='preboard2'?'On-gate attendance · ':'Attendance · ')+row.name));if(!gate&&(exam==='preboard1'||exam==='preboard2'))parent.append(el('p','Exam centre: KV-1 Itanagar · School’s own centre','exam-centre-venue'));const vemsNotice=el('p',undefined,'exam-centre-vems-status');if(exam==='preboard1'){const link=el('a','Open VEMS · Invigilator PIN attendance','button');link.href=VEMS_PORTAL;link.target='_blank';link.rel='noopener noreferrer';parent.append(link,vemsNotice);}if(exam==='preboard2'&&!gate)parent.append(el('p','Mark student arrivals at the school gate on the scheduled exam date. Staff save using their personal PIN.'));parent.append(...(gate?[controls,submit,notice,body]:[notice,controls,body,submit]));let data,loading=0,saving=false,selectedSection='';const drafts=new Map(),scope={exam,classId:row.classId,paperId:row.id};
+ if(!principal&&!winter&&!gate)field('Your name',actor);if(!gate)field(winter?'Class '+row.classId+' · Section':'Section',section);if(!winter&&!gate)field('Find student / roll',search);const refresh=button('Refresh attendance',()=>load());if(!winter&&!gate)controls.append(refresh);parent.append(el('h3',(exam==='preboard2'?'On-gate attendance · ':'Attendance · ')+row.name));if(!gate&&(exam==='preboard1'||exam==='preboard2'))parent.append(el('p','Exam centre: KV-1 Itanagar · School’s own centre','exam-centre-venue'));const vemsNotice=el('p',undefined,'exam-centre-vems-status');if(exam==='preboard1'){const link=el('a','Open VEMS · Invigilator PIN attendance','button');link.href=VEMS_PORTAL;link.target='_blank';link.rel='noopener noreferrer';parent.append(link,vemsNotice);}if(exam==='preboard2'&&!gate)parent.append(el('p','Mark student arrivals at the school gate on the scheduled exam date. Staff save using their personal PIN.'));parent.append(...(gate?[controls,notice,body]:[notice,controls,body,submit]));let data,loading=0,saving=false,selectedSection='',gateResult;const drafts=new Map(),gateCards=[],scope={exam,classId:row.classId,paperId:row.id};
  const print=button('Print daily attendance & snacks signature sheet',()=>{try{if(drafts.size)throw Error('Save your attendance changes before printing.');printWinterSignatureSheet({paper:data.paper,students:data.students,records:data.records,section:section.value});}catch(e){notice.textContent=e.message;}});print.name='winter-attendance-print';if(exam==='winter')parent.append(print);
  const selectedStudents=()=>data?.students.filter(p=>p.section===section.value)||[];
  const completed=()=>winter&&data&&winterAttendanceComplete(selectedStudents().map(p=>p.key),data.records);
  const hasChanges=()=>drafts.size>0||winter&&selectedStudents().some(p=>!['reported','not-reported'].includes(data.records[p.key]?.status));
- const editable=()=>data&&!data.vems&&(data.serverDate===data.paper.date||principal&&data.paper.date<data.serverDate),sync=()=>{submit.disabled=saving||!editable()||!hasChanges();submit.textContent=winter?(principal?'Submit attendance':'Submit attendance · PIN'):completed()?(principal?'Save attendance changes':'Save attendance changes · PIN'):principal?'Save attendance':'Save attendance · PIN';const printRoster=selectedStudents();print.disabled=saving||drafts.size>0||!printRoster.length||printRoster.some(p=>!['reported','not-reported'].includes(data.records[p.key]?.status));parent.dataset.portalDirty=String(drafts.size>0);};
- async function load(){if(saving)return;const ticket=++loading;refresh.disabled=true;notice.textContent='Loading student list…';try{const result=await read(scope);if(!parent.isConnected||ticket!==loading)return;data=result;vemsNotice.textContent=data.vems?.note||'';submit.hidden=!!data.vems;if(actor.parentElement)actor.parentElement.hidden=!!data.vems;for(const [key,draft]of drafts){if(!data.students.some(p=>p.key===key&&!p.transfer)||(data.records[key]?.status||'unconfirmed')===draft.status)drafts.delete(key);else draft.expectedRevision=data.records[key]?.revision||0;}options(section,[['',winter?'Choose section':'All sections'],...[...new Set(data.students.map(p=>p.section))].sort().map(s=>[s,s])],section.value);notice.textContent=data.vems?'Present / Absent / Attendance not taken · Updates automatically.':editable()?'Tick Present or Absent, then save.'+(drafts.size?' Your unsaved choices are kept; review them before saving.':''):'Attendance opens on '+boardDateLabel(data.paper.date)+'.';if(winter&&editable())notice.textContent='Select a section and tick students who are present. On submission, unchecked students are recorded absent.';selectedSection=section.value;draw();}catch(e){if(parent.isConnected&&ticket===loading){notice.textContent=e.message;if(gate)notice.append(' ',button('Retry loading',()=>load()));}}finally{if(parent.isConnected&&ticket===loading)refresh.disabled=false;}}
+ const editable=()=>data&&!data.vems&&(data.serverDate===data.paper.date||principal&&data.paper.date<data.serverDate),sync=()=>{submit.disabled=saving||!editable()||!hasChanges();submit.textContent=winter?(principal?'Submit attendance':'Submit attendance · PIN'):completed()?(principal?'Save attendance changes':'Save attendance changes · PIN'):principal?'Save attendance':'Save attendance · PIN';const printRoster=selectedStudents();print.disabled=saving||drafts.size>0||!printRoster.length||printRoster.some(p=>!['reported','not-reported'].includes(data.records[p.key]?.status));parent.dataset.portalDirty=String(drafts.size>0);
+ for(const {person,ticks,saveButton} of gateCards){
+  const record=data.records[person.key],draft=drafts.get(person.key);
+  for(const tick of ticks){tick.checked=(draft?.status||record?.status)===tick.value;tick.disabled=saving||!editable();}
+  saveButton.disabled=saving||!editable()||!draft;
+  saveButton.textContent=(record?.status?'Update':'Submit')+(principal?'':' · PIN');
+ }};
+ async function load(){if(saving)return;const ticket=++loading;refresh.disabled=true;notice.textContent='Loading student list…';try{const result=await read(scope);if(!parent.isConnected||ticket!==loading)return;data=result;vemsNotice.textContent=data.vems?.note||'';submit.hidden=!!data.vems;if(actor.parentElement)actor.parentElement.hidden=!!data.vems;for(const [key,draft]of drafts){if(!data.students.some(p=>p.key===key&&!p.transfer)||(data.records[key]?.status||'unconfirmed')===draft.status)drafts.delete(key);else draft.expectedRevision=data.records[key]?.revision||0;}options(section,[['',winter?'Choose section':'All sections'],...[...new Set(data.students.map(p=>p.section))].sort().map(s=>[s,s])],section.value);notice.textContent=data.vems?'Present / Absent / Attendance not taken · Updates automatically.':editable()?(gate?'Choose Present or Absent, then submit on the student’s card. Saved marks refresh automatically.':'Tick Present or Absent, then save.')+(drafts.size?' Your unsaved choices are kept; review them before saving.':''):'Attendance opens on '+boardDateLabel(data.paper.date)+'.';if(winter&&editable())notice.textContent='Select a section and tick students who are present. On submission, unchecked students are recorded absent.';selectedSection=section.value;draw();}catch(e){if(parent.isConnected&&ticket===loading){notice.textContent=e.message;if(gate)notice.append(' ',button('Retry loading',()=>load()));}}finally{if(parent.isConnected&&ticket===loading)refresh.disabled=false;}}
  function gateContacts(person){
   const row=el('div',undefined,'contact-number-actions');
   if(person.contact?.guardian)row.append(el('span',person.contact.guardian));
@@ -55,54 +61,120 @@ export function renderExamCentreAttendance(parent,{exam,row,staff={},principal=f
   if(!row.querySelector('a'))row.append(el('small','No phone number saved'));
   return row;
  }
+ function gateCard(person,location,withContacts=false){
+  const card=el('article',undefined,'exam-attendance-row');
+  card.dataset.examStudent=person.key;
+  const record=data.records[person.key],identity=el('div'),name=el('a','↗ '+person.name,'exam-attendance-name');
+  name.href='#student='+encodeURIComponent(person.key);
+  if(onStudent)name.onclick=event=>{event.preventDefault();onStudent(person.key);};
+  const status=el('span',transferLabel(person.transfer)||(record?.status==='reported'?'Present':record?.status==='not-reported'?'Absent':'Attendance not taken'),'exam-attendance-saved-status');
+  status.dataset.status=record?.status||'unconfirmed';
+  identity.append(name,el('small','Class '+person.classId+'-'+person.section+' · Roll '+person.roll),status);
+  if(withContacts&&!person.transfer)identity.append(gateContacts(person));
+  if(gateResult?.key===person.key)identity.append(el('small',gateResult.message));
+  card.append(identity);
+  if(person.transfer)return card;
+  const choices=el('div',undefined,'exam-attendance-choices'),ticks=[];
+  for(const [value,text] of [['reported','Present'],['not-reported','Absent']]){
+   const label=el('label',text),tick=el('input');
+   tick.type='radio';tick.name='gate-'+location+'-'+person.key;tick.value=value;
+   tick.setAttribute('aria-label',person.name+' — '+text);
+   tick.onchange=()=>{
+    if(value===record?.status)drafts.delete(person.key);
+    else drafts.set(person.key,{status:value,expectedRevision:record?.revision||0,requestId:'exam_'+crypto.randomUUID().replaceAll('-','')});
+    sync();
+   };
+   label.prepend(tick);choices.append(label);ticks.push(tick);
+  }
+  const saveButton=button('Submit',()=>update(person.key));
+  choices.append(saveButton);card.append(choices);gateCards.push({person,ticks,saveButton});
+  return card;
+ }
  function gateFollowup(){
-  const live=data.serverDate>=data.paper.date;
-  const sections=new Map();
-  for(const person of data.students){
-   if(!sections.has(person.section))sections.set(person.section,[]);
-   sections.get(person.section).push(person);
-  }
   const followup=el('section',undefined,'exam-gate-followup');
-  followup.append(el('h3','Class '+row.classId+' · Attendance follow-up'));
-  if(!live){followup.append(el('p','Follow-up opens on the exam date.'));return followup;}
-  for(const [name,students] of sections){
+  followup.append(el('h3','Call list · Class '+row.classId));
+  if(data.serverDate<data.paper.date){followup.append(el('p','The call list opens on the exam date.'));return followup;}
+  const columns=el('div',undefined,'exam-gate-call-columns');
+  for(const [key,label] of [['not-reported','Absent'],['unconfirmed','Unmarked']]){
+   const students=data.students.filter(person=>!person.transfer&&(data.records[person.key]?.status||'unconfirmed')===key);
    const group=el('section',undefined,'exam-gate-section');
-   const available=students.filter(person=>!person.transfer);
-   const present=available.filter(person=>data.records[person.key]?.status==='reported').length;
-   const tc=students.length-available.length;
-   group.append(el('h4','Section '+name),el('p',present+' Present'+(tc?' · '+tc+' TC':'')));
-   for(const [key,label] of [['not-reported','Marked absent'],['unconfirmed','Not yet marked present']]){
-    const remaining=available.filter(person=>(data.records[person.key]?.status||'unconfirmed')===key);
-    group.append(el('h5',label+' · '+remaining.length));
-    for(const person of remaining){
-     const card=el('article',undefined,'exam-attendance-row');
-     card.append(el('strong',person.name+' · Roll '+person.roll),gateContacts(person));
-     group.append(card);
-    }
+   group.append(el('h4',label+' · '+students.length));
+   if(!students.length)group.append(el('p','No students'));
+   for(const person of students){
+    const card=el('article',undefined,'exam-gate-call-card');
+    card.append(el('strong',person.name),el('small','Section '+person.section+' · Roll '+person.roll),gateContacts(person));
+    group.append(card);
    }
-   followup.append(group);
+   columns.append(group);
   }
+  followup.append(columns);
   return followup;
  }
- function draw(){body.replaceChildren();if(!data)return;if(winter&&!section.value){sync();return;}const roster=winter?selectedStudents():data.students,summaryStudents=roster.filter(p=>!p.transfer),present=summaryStudents.filter(p=>data.records[p.key]?.status==='reported').length,absent=summaryStudents.filter(p=>data.records[p.key]?.status==='not-reported').length;body.append(el('p',present+' Present · '+absent+' Absent · '+(summaryStudents.length-present-absent)+' Unmarked'+(roster.length>summaryStudents.length?' · '+(roster.length-summaryStudents.length)+' TC':''),'exam-centre-totals'));if(completed()){const note=el('p',editable()?'Attendance is already recorded for snacks distribution. Correct late arrivals and save again today. For subject progress, use Remedial Class Manager.':'Recorded snacks attendance · teacher editing closes after this day.','notice');const link=el('a','Go to Remedial Class Manager','button');link.href='#tab=remedial';body.append(note,link);}if(!gate&&!data.vems&&!editable()&&!completed())body.append(el('p','Present / Absent marking opens on '+boardDateLabel(data.paper.date)+'.','exam-attendance-date-lock'));if(principal&&data.paper.date<data.serverDate){const label=el('label',exam==='winter'?'Reason for past-day correction':'Reason for past-exam correction');label.append(reason);body.append(label);}const list=el('div',undefined,'exam-attendance-list');for(const person of data.students.filter(p=>(!gate||!!search.value.trim())&&(!section.value||p.section===section.value)&&(!search.value||(p.name+' '+p.roll).toLowerCase().includes(search.value.trim().toLowerCase())))){
-  const card=el('article',undefined,'exam-attendance-row');card.dataset.examStudent=person.key;const identity=el('div'),profile=el('a','↗ '+person.name,'exam-attendance-name');profile.href='#student='+encodeURIComponent(person.key);profile.title='Open student profile and saved contact details';if(onStudent)profile.onclick=e=>{e.preventDefault();onStudent(person.key);};identity.append(profile,el('small','Class '+person.classId+'-'+person.section+' · Roll '+person.roll));const savedStatus=el('span',transferLabel(person.transfer)||(data.records[person.key]?.status==='reported'?'Present':data.records[person.key]?.status==='not-reported'?'Absent':'Attendance not taken'),'exam-attendance-saved-status');savedStatus.dataset.status=data.records[person.key]?.status||'unconfirmed';identity.append(savedStatus);const existingTile=gate?null:renderStudentTile?.(person);if(existingTile){if(!person.transfer||!existingTile.querySelector('[data-student-transfer]'))(existingTile.querySelector('.student-card-copy')||existingTile).append(savedStatus);card.append(existingTile);}else card.append(identity);if(gate)identity.append(gateContacts(person));if(person.transfer){list.append(card);continue;}const choices=el('div',undefined,'exam-attendance-choices'),record=data.records[person.key];for(const [value,text]of winter?[['reported','Present']]:[['reported','Present'],['not-reported','Absent']]){const label=el('label',text),tick=el('input');tick.type=winter?'checkbox':'radio';tick.name='exam-attendance-'+person.key;tick.value=value;tick.setAttribute('aria-label',person.name+' — '+text);tick.checked=(drafts.get(person.key)?.status||record?.status)===value;tick.disabled=saving||!editable();tick.onchange=()=>{const status=winter&&!tick.checked?'not-reported':value;if(status===record?.status||winter&&!record&&status==='not-reported')drafts.delete(person.key);else drafts.set(person.key,{status,expectedRevision:record?.revision||0,requestId:'exam_'+crypto.randomUUID().replaceAll('-','')});sync();};label.prepend(tick);choices.append(label);}card.append(choices);list.append(card);
- }if(!list.children.length)list.append(el('p',gate&&!search.value.trim()?'Search above to mark a student’s arrival.':'No students in this selection.'));body.append(list);if(gate)body.append(gateFollowup());sync();}
- async function update(){if(saving||!editable()||!hasChanges())return;if(!principal&&!winter&&!gate&&!actor.value){notice.textContent='Choose your name before saving.';actor.focus();return;}if(principal&&data.paper.date<data.serverDate&&reason.value.trim().length<10){notice.textContent='Explain the past-exam correction in at least 10 characters.';reason.focus();return;}saving=true;parent.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=true);notice.textContent='Saving attendance…';let saved=0;try{const students=winter?selectedStudents():[],present=students.filter(p=>(drafts.get(p.key)?.status||data.records[p.key]?.status)==='reported').length;
-  const confirmation=winter?'Class '+row.classId+'-'+section.value+' · '+present+' present · '+(students.length-present)+' absent.':'';
+ function drawGate(){
+  const query=search.value.trim().toLowerCase();
+  if(query){
+   const results=el('section');
+   results.append(el('h3','Search results'));
+   const list=el('div',undefined,'exam-attendance-list');
+   for(const person of data.students.filter(person=>(person.name+' '+person.roll).toLowerCase().includes(query)))list.append(gateCard(person,'search',true));
+   if(!list.children.length)list.append(el('p','No matching students.'));
+   results.append(list);body.append(results);
+  }
+  const layout=el('div',undefined,'exam-gate-layout'),full=el('section',undefined,'exam-gate-roster');
+  full.append(el('h3','Full class list · Class '+row.classId));
+  for(const name of [...new Set(data.students.map(person=>person.section))].sort()){
+   full.append(el('h4','Section '+name));
+   const list=el('div',undefined,'exam-attendance-list');
+   for(const person of data.students.filter(person=>person.section===name))list.append(gateCard(person,'roster'));
+   full.append(list);
+  }
+  layout.append(full,gateFollowup());body.append(layout);sync();
+ }
+ function draw(){gateCards.length=0;body.replaceChildren();if(!data)return;if(winter&&!section.value){sync();return;}const roster=winter?selectedStudents():data.students,summaryStudents=roster.filter(p=>!p.transfer),present=summaryStudents.filter(p=>data.records[p.key]?.status==='reported').length,absent=summaryStudents.filter(p=>data.records[p.key]?.status==='not-reported').length;body.append(el('p',present+' Present · '+absent+' Absent · '+(summaryStudents.length-present-absent)+' Unmarked'+(roster.length>summaryStudents.length?' · '+(roster.length-summaryStudents.length)+' TC':''),'exam-centre-totals'));if(completed()){const note=el('p',editable()?'Attendance is already recorded for snacks distribution. Correct late arrivals and save again today. For subject progress, use Remedial Class Manager.':'Recorded snacks attendance · teacher editing closes after this day.','notice');const link=el('a','Go to Remedial Class Manager','button');link.href='#tab=remedial';body.append(note,link);}if(!gate&&!data.vems&&!editable()&&!completed())body.append(el('p','Present / Absent marking opens on '+boardDateLabel(data.paper.date)+'.','exam-attendance-date-lock'));if(principal&&data.paper.date<data.serverDate){const label=el('label',exam==='winter'?'Reason for past-day correction':'Reason for past-exam correction');label.append(reason);body.append(label);}if(gate){drawGate();return;}const list=el('div',undefined,'exam-attendance-list');for(const person of data.students.filter(p=>(!section.value||p.section===section.value)&&(!search.value||(p.name+' '+p.roll).toLowerCase().includes(search.value.trim().toLowerCase())))){
+  const card=el('article',undefined,'exam-attendance-row');card.dataset.examStudent=person.key;const identity=el('div'),profile=el('a','↗ '+person.name,'exam-attendance-name');profile.href='#student='+encodeURIComponent(person.key);profile.title='Open student profile and saved contact details';if(onStudent)profile.onclick=e=>{e.preventDefault();onStudent(person.key);};identity.append(profile,el('small','Class '+person.classId+'-'+person.section+' · Roll '+person.roll));const savedStatus=el('span',transferLabel(person.transfer)||(data.records[person.key]?.status==='reported'?'Present':data.records[person.key]?.status==='not-reported'?'Absent':'Attendance not taken'),'exam-attendance-saved-status');savedStatus.dataset.status=data.records[person.key]?.status||'unconfirmed';identity.append(savedStatus);const existingTile=renderStudentTile?.(person);if(existingTile){if(!person.transfer||!existingTile.querySelector('[data-student-transfer]'))(existingTile.querySelector('.student-card-copy')||existingTile).append(savedStatus);card.append(existingTile);}else card.append(identity);if(person.transfer){list.append(card);continue;}const choices=el('div',undefined,'exam-attendance-choices'),record=data.records[person.key];for(const [value,text]of winter?[['reported','Present']]:[['reported','Present'],['not-reported','Absent']]){const label=el('label',text),tick=el('input');tick.type=winter?'checkbox':'radio';tick.name='exam-attendance-'+person.key;tick.value=value;tick.setAttribute('aria-label',person.name+' — '+text);tick.checked=(drafts.get(person.key)?.status||record?.status)===value;tick.disabled=saving||!editable();tick.onchange=()=>{const status=winter&&!tick.checked?'not-reported':value;if(status===record?.status||winter&&!record&&status==='not-reported')drafts.delete(person.key);else drafts.set(person.key,{status,expectedRevision:record?.revision||0,requestId:'exam_'+crypto.randomUUID().replaceAll('-','')});sync();};label.prepend(tick);choices.append(label);}card.append(choices);list.append(card);
+ }if(!list.children.length)list.append(el('p','No students in this selection.'));body.append(list);sync();}
+ async function update(studentKey){if(saving||!editable()||(gate?!drafts.has(studentKey):!hasChanges()))return;if(!principal&&!winter&&!gate&&!actor.value){notice.textContent='Choose your name before saving.';actor.focus();return;}if(principal&&data.paper.date<data.serverDate&&reason.value.trim().length<10){notice.textContent='Explain the past-exam correction in at least 10 characters.';reason.focus();return;}saving=true;parent.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=true);notice.textContent='Saving attendance…';try{const students=winter?selectedStudents():[],present=students.filter(p=>(drafts.get(p.key)?.status||data.records[p.key]?.status)==='reported').length;
+  const confirmation=gate?data.students.find(p=>p.key===studentKey)?.name+' · '+(drafts.get(studentKey).status==='reported'?'Present':'Absent'):winter?'Class '+row.classId+'-'+section.value+' · '+present+' present · '+(students.length-present)+' absent.':'';
   const credentials=principal?{}:await askPIN(actor,{chooseTeacher:winter||gate,confirmation});
   if(!credentials)throw Error('Cancelled. Your choices are kept.');
   if(!parent.isConnected)return;
   if((winter||gate)&&!principal){actor.value=credentials.staffId;state.staffId=credentials.staffId;}
   if(winter&&principal&&!window.confirm(confirmation+' Submit this section?'))throw Error('Cancelled. Your choices are kept.');
-  const pending=new Map(drafts);
+  const pending=gate?new Map([[studentKey,drafts.get(studentKey)]]):new Map(drafts);
   for(const p of students){
    const record=data.records[p.key];
    if(!pending.has(p.key)&&!['reported','not-reported'].includes(record?.status)){
     pending.set(p.key,{status:'not-reported',expectedRevision:record?.revision||0,requestId:'exam_'+crypto.randomUUID().replaceAll('-','')});
    }
   }
-  const changes=[...pending].map(([studentKey,draft])=>({studentKey,...draft})),result=await save({...scope,changes,reason:reason.value.trim(),...credentials});if(!parent.isConnected)return;if(result?.ok!==true)throw Error('Save not confirmed. Refresh to check.');data.records=result.records;data.revision=result.revision;data.serverDate=result.serverDate;saved=changes.length;drafts.clear();notice.textContent='Attendance saved · '+saved+(saved===1?' student.':' students.');}catch(e){if(parent.isConnected)notice.textContent=(saved?saved+' saved. Remaining choices kept. ':'')+e.message;}finally{saving=false;if(parent.isConnected){actor.disabled=section.disabled=search.disabled=refresh.disabled=reason.disabled=false;draw();}}}
- let refreshTimer,checking=false;async function checkUpdates(){if(!parent.isConnected){clearTimeout(refreshTimer);document.removeEventListener('visibilitychange',visible);return;}try{if(!document.hidden&&!saving&&!drafts.size&&data&&!checking){checking=true;const result=await read({...scope,attendanceOnly:true,revision:data.revision});if(parent.isConnected&&!saving&&!drafts.size&&!result.unchanged&&result.records){data.records=result.records;data.revision=result.revision;data.serverDate=result.serverDate;if(result.vems){data.vems=result.vems;vemsNotice.textContent=data.vems.note;}draw();}}}catch{if(parent.isConnected){notice.textContent='Live status could not refresh.';if(gate)notice.append(' ',button('Retry refresh',()=>load()));else notice.textContent+=winter?' Reload the page to try again.':' Use Refresh attendance.';};}finally{checking=false;clearTimeout(refreshTimer);if(parent.isConnected)refreshTimer=setTimeout(checkUpdates,8000);}}function visible(){if(!document.hidden)checkUpdates();}document.addEventListener('visibilitychange',visible);refreshTimer=setTimeout(checkUpdates,8000);section.onchange=()=>{
+  const changes=[...pending].map(([studentKey,draft])=>({studentKey,...draft}));
+  const result=await save({...scope,changes,reason:reason.value.trim(),...credentials});
+  if(!parent.isConnected)return;
+  if(result?.ok!==true)throw Error('Save not confirmed. Refresh to check.');
+  data.records=result.records;data.revision=result.revision;data.serverDate=result.serverDate;
+  if(gate){
+   drafts.delete(studentKey);
+   gateResult={key:studentKey,message:'Saved'};
+  }else drafts.clear();
+  notice.textContent='Attendance saved · '+changes.length+(changes.length===1?' student.':' students.');
+ }catch(e){
+  if(!parent.isConnected)return;
+  if(gate){
+   gateResult={key:studentKey,message:e.message};
+   if(/another staff member updated/i.test(e.message)){
+    saving=false;
+    await load();
+    gateResult.message='Another observer updated this student. Review the current status before submitting again.';
+    notice.textContent=gateResult.message;
+    return;
+   }
+  }
+  notice.textContent=e.message;
+ }finally{
+  saving=false;
+  if(parent.isConnected){actor.disabled=section.disabled=search.disabled=refresh.disabled=reason.disabled=false;draw();}
+ }}
+ let refreshTimer,checking=false;async function checkUpdates(){if(!parent.isConnected){clearTimeout(refreshTimer);document.removeEventListener('visibilitychange',visible);return;}try{if(!document.hidden&&!saving&&(gate||!drafts.size)&&data&&!checking){checking=true;const result=await read({...scope,attendanceOnly:true,revision:data.revision});if(parent.isConnected&&!saving&&(gate||!drafts.size)&&!result.unchanged&&result.records&&(!gate||result.revision>=data.revision)){data.records=result.records;data.revision=result.revision;data.serverDate=result.serverDate;if(gate)for(const [key,draft] of drafts)if(data.records[key]?.status===draft.status)drafts.delete(key);if(result.vems){data.vems=result.vems;vemsNotice.textContent=data.vems.note;}draw();}}}catch{if(parent.isConnected){notice.textContent='Live status could not refresh.';if(gate)notice.append(' ',button('Retry refresh',()=>load()));else notice.textContent+=winter?' Reload the page to try again.':' Use Refresh attendance.';};}finally{checking=false;clearTimeout(refreshTimer);if(parent.isConnected)refreshTimer=setTimeout(checkUpdates,8000);}}function visible(){if(!document.hidden)checkUpdates();}document.addEventListener('visibilitychange',visible);refreshTimer=setTimeout(checkUpdates,8000);section.onchange=()=>{
   if(winter&&drafts.size&&!window.confirm('Discard unsaved attendance and change section?')){section.value=selectedSection;return;}
   if(winter)drafts.clear();
   selectedSection=section.value;

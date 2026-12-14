@@ -313,3 +313,24 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
  border-radius:10px;
 }
 .exam-gate-section h4,.exam-gate-section h5 {margin:0 0 6px}
+
+.exam-gate-layout {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+ align-items:start;
+ gap:18px;
+ margin-top:16px;
+}
+.exam-gate-layout .exam-gate-followup {margin:0;padding:0;border:0;min-width:0}
+.exam-gate-roster .exam-attendance-list {grid-template-columns:1fr}
+.exam-gate-call-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.exam-gate-call-columns .exam-gate-section {margin:0;min-width:0;max-height:65vh;overflow:auto}
+.exam-gate-call-card {padding:8px 0;border-top:1px solid #bedad5;overflow-wrap:anywhere}
+.exam-gate-call-card small {display:block}
+.exam-gate-call-card .contact-number-actions {display:flex;flex-direction:column;align-items:stretch}
+.exam-gate-call-card .contact-number-actions .button {white-space:normal;min-width:0}
+[data-pb2-gate] .exam-attendance-choices button:enabled {background:#17665c;color:white}
+@media(max-width:760px){
+ .exam-gate-layout {grid-template-columns:minmax(0,1fr)}
+ .exam-gate-layout .exam-gate-followup {order:-1}
+}
