@@ -660,7 +660,15 @@ $('mission-vc-fix').onclick=()=>{if(editable())downloadPrivate('VCResumeFix.gs',
 function newsContext(){return {staff:staff(),principal:!!editable(),read:values=>editable()?staffAPI('news-read',values):sharedAPI('news-read',values),submit:submitTeamNews,open:(id='',compose=false)=>go({tab:'news',...(id?{news:id}:{}),...(compose?{compose:'1'}:{})})};}
 async function submitTeamNews(operation,values){if(!canBrowse()||busy)throw Error('Open staff view and wait for the current save.');const token=generation;busy=true;document.documentElement.dataset.portalBusy='true';try{const result=editable()?await staffAPI('news-principal',{...values,operation}):await sharedAPI('pin-submit',{...values,operation});if(result?.ok!==true)throw Error('News was not confirmed. Retry the same form.');if(token!==generation)throw Error('Your session changed. Open News again to check the saved item.');return result;}finally{busy=false;document.documentElement.dataset.portalBusy='false';}}
 
-async function submitExamAttendance(values){if(!canBrowse()||busy)throw Error('Wait for the current save.');const version=generation;busy=true;document.documentElement.dataset.portalBusy='true';try{const result=editable()?await staffAPI('exam-attendance-principal',values):values.gate===true&&values.exam==='preboard2'?await sharedAPI('pb2-gate-save',values):await sharedAPI('pin-submit',{...values,operation:'exam-attendance-save'});if(version!==generation)throw Error('Your session changed. Reopen attendance to check the saved status.');return result;}finally{busy=false;document.documentElement.dataset.portalBusy='false';}}
+async function submitExamAttendance(values){
+ if(values.gate===true&&values.exam==='preboard2'){
+  if(!canBrowse())throw Error('Open staff view to mark gate attendance.');
+  const version=generation;
+  const result=editable()?await staffAPI('exam-attendance-principal',values):await sharedAPI('pb2-gate-save',values);
+  if(version!==generation)throw Error('Your session changed. Reopen attendance to check the saved status.');
+  return result;
+ }
+ if(!canBrowse()||busy)throw Error('Wait for the current save.');const version=generation;busy=true;document.documentElement.dataset.portalBusy='true';try{const result=editable()?await staffAPI('exam-attendance-principal',values):await sharedAPI('pin-submit',{...values,operation:'exam-attendance-save'});if(version!==generation)throw Error('Your session changed. Reopen attendance to check the saved status.');return result;}finally{busy=false;document.documentElement.dataset.portalBusy='false';}}
 
 const compactCreditReads=createReadCoalescer();
 function readContributionCredits(values={}){const load=()=>editable()?staffAPI('credits-read',values):sharedAPI('credits-read',values);return values.compact?compactCreditReads(generation+'|'+!!editable(),load):load();}

@@ -334,3 +334,6 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
  .exam-gate-layout {grid-template-columns:minmax(0,1fr)}
  .exam-gate-layout .exam-gate-followup {order:-1}
 }
+[data-pb2-gate] .exam-gate-actions button {min-height:44px}
+[data-pb2-gate] .exam-gate-actions button[aria-pressed="false"] {background:white;color:#17665c}
+[data-pb2-gate] .exam-gate-actions button[aria-pressed="true"] {background:#dff1e8;color:#164c3d;opacity:1}
