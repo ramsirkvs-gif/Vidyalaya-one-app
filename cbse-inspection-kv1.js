@@ -32,25 +32,25 @@ function render(data){
  schedule.append(inspectionWelcome(data.panel,portraits));
  const central=inspectionCentralMeet(data.centralMeet);
  if(central)schedule.append(central);
+ const teacherDetails=el('a','Teachers: fill basic lesson details','inspection-form-link');
+ teacherDetails.href='cbse-inspection-kv1-teacher.html';
+ schedule.append(teacherDetails);
  schedule.append(renderInspectionChart(data,{
   portraits,
   meet:(strip,{member,index})=>{
    strip.setAttribute('aria-live','polite');
    meetSlots.push({strip,observer:member.name,index,meet:null});
   },
-  form:(cell,{formKey,member,index,teacher})=>{
+  form:(cell,{member,index,teacher})=>{
    const page='cbse-inspection-observation-form.html',token=location.hash.slice(1);
-   if(formKey){
-    const fill=el('a','Fill observation form','inspection-form-link inspection-form-primary');
-    fill.href=page+'#'+token+':'+formKey;
-    fill.setAttribute('aria-label','Fill observation form for '+teacher);
-    cell.append(fill);
-   }
+   const params={observer:member.name,period:String(index+1)};
+   const fill=el('a','Fill observation form','inspection-form-link inspection-form-primary');
+   fill.href=page+'?'+new URLSearchParams(params)+'#'+token;
+   fill.setAttribute('aria-label','Fill observation form for '+teacher+' with observer PIN');
    const print=el('a','Print blank form / Save PDF','inspection-form-link');
-   print.href=page+'?'+new URLSearchParams({copy:'1',observer:member.name,period:String(index+1)})+'#'+token;
+   print.href=page+'?'+new URLSearchParams({...params,copy:'1'})+'#'+token;
    print.setAttribute('aria-label','Print blank observation form or save PDF for '+teacher);
-   cell.append(print);
-   if(!formKey)cell.append(el('small','Use the assigned observer’s link to fill online.'));
+   cell.append(fill,print);
   }
  }));
  host.append(schedule);

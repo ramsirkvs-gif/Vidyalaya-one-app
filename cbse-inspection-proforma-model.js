@@ -47,3 +47,16 @@ export function inspectionFormFields(kind){
  if(kind==='classroom')return Object.fromEntries(classroomPages.flat().map(field=>[field.id,field.check?'check':'text']));
  return Object.fromEntries((miscProformae[kind]||[]).flatMap(block=>(block.table||[]).flatMap(row=>row.flatMap(cell=>cell.field?[[cell.field,'text']]:[]))));
 }
+
+export function inspectionTeacherFields(kind){
+ if(kind==='classroom')return {
+  employee:'Employee code',class:'Class and section',roll:'Students on roll',
+  present:'Students present',absent:'Students absent',subject:'Subject',topic:'Topic',
+  subtopic:'Subtopic',competency:'Competency'
+ };
+ if(kind==='library')return {
+  m1_1_2:'Date of joining present KV',m1_2_2:'Date since posted in present KV',
+  m1_3_2:'Classes, sections and periods per week',m1_4_2:'Other responsibilities'
+ };
+ return {m0_1_1:'Date of joining KVS',m0_2_0:'Class observed and period'};
+}
