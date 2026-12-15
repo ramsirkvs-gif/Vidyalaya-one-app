@@ -17,14 +17,16 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
  const visits=data.panel.flatMap(member=>(data.slots[member.name]||[])
   .flatMap((slot,index)=>slot?[{...slot,index,member}]:[]))
   .sort((a,b)=>a.index-b.index||a.teacher.localeCompare(b.teacher));
- const rows=[...visits,...(data.unassigned||[])];
+ const consolidated=Array.isArray(data.unassigned);
+ const unassigned=[...(data.unassigned||[])].sort((a,b)=>Number(!!b.onLeave)-Number(!!a.onLeave));
+ const rows=[...visits,...unassigned];
  if(!rows.length)return el('p','No classroom observations assigned yet.');
  const scroll=el('div',undefined,'inspection-chart-scroll');scroll.tabIndex=0;
  scroll.setAttribute('aria-label','Teacher inspection chart');
  const table=el('table',undefined,'inspection-panel-overview inspection-teacher-chart');
  table.createCaption().textContent='Teacher inspection chart';
  const headers=table.createTHead().insertRow();
- for(const title of ['No.','Teacher','Period No.','Time','Room / venue','Observer','Mode','Google Meet','Observation form']){
+ for(const title of ['No.','Teacher',...(consolidated?['Observation status']:[]),'Period No.','Time','Room / venue','Observer','Mode','Google Meet','Observation form']){
   const cell=el('th',title);cell.scope='col';headers.append(cell);
  }
  const body=table.createTBody();
@@ -36,12 +38,16 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
   const details=[designation,wing].filter(Boolean).join(' · ');
   if(details)teacherCell.append(el('small',details));
   row.append(teacherCell);
+  if(consolidated){
+   const cell=row.insertCell();
+   if(slot.onLeave)cell.append(el('strong','On leave','inspection-leave-badge'));
+   else cell.textContent=member?'Scheduled':'General reporting';
+  }
   const periodCell=row.insertCell(),timeCell=row.insertCell(),venueCell=row.insertCell();
   timeCell.className='inspection-period-time';
   if(!member){
    periodCell.textContent=timeCell.textContent=venueCell.textContent='—';
-   row.insertCell().textContent=slot.onLeave?'On leave · no observation':'No classroom observation scheduled · General reporting';
-   for(let column=0;column<3;column++)row.insertCell().textContent='—';
+   for(let column=0;column<4;column++)row.insertCell().textContent='—';
    continue;
   }
   periodCell.textContent='P'+(index+1);

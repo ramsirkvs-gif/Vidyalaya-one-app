@@ -152,7 +152,7 @@ export function renderInspectionObservation(host,{data,save}){
 
  const attendance=el('details',undefined,'inspection-teacher-availability');
  attendance.append(el('summary','Teacher availability · mark leave or absence'),
-  el('p','Choose On leave or Absent to clear any observation for that teacher. Select Save assignments to update the schedule.'));
+  el('p','Choose On leave or Absent to clear that teacher’s observation. Save availability to update the consolidated chart.'));
  const search=el('input');search.type='search';search.placeholder='Find a teacher';search.setAttribute('aria-label','Find a teacher');
  const roster=el('div',undefined,'inspection-availability-list');
  const checks=[];
@@ -188,14 +188,22 @@ export function renderInspectionObservation(host,{data,save}){
   const query=search.value.trim().toLowerCase();
   for(const {row,name} of checks)row.hidden=!name.toLowerCase().includes(query);
  };
- attendance.append(search,roster);
+ const availabilitySave=button('Save availability',savePlan),availabilityStatus=el('p');
+ availabilityStatus.setAttribute('role','status');
+ const availabilityActions=el('div',undefined,'inspection-toolbar');
+ availabilityActions.append(search,availabilitySave);
+ attendance.append(availabilityActions,availabilityStatus,roster);
+ const findLeave=button('Mark teacher leave or absence',()=>{
+  attendance.open=true;
+  search.focus();
+ });
 
  form.append(el('h3',title),el('p',dateLabel+' · Annual Panel Inspection'));
  const assignmentSection=el('section',undefined,'inspection-assignment-section');
  assignmentSection.setAttribute('aria-label','Assign classroom observers');
  assignmentSection.append(el('h4','Assign classroom observers'),
   el('p','Find the teacher and choose an observer in the period cell, then select Save assignments.'),
-  scroll,tableActions);
+  findLeave,scroll,tableActions);
  form.append(assignmentSection,reports,attendance);
  if(panel.length){
   const sharing=el('section',undefined,'inspection-table-actions'),message=el('p');
@@ -261,9 +269,9 @@ export function renderInspectionObservation(host,{data,save}){
    availability.disabled=saving;
    availability.value=absent.has(i)?(onLeave.has(i)?'leave':'absent'):'available';
   }
-  saveButton.disabled=!dirty||saving;
+  saveButton.disabled=availabilitySave.disabled=!dirty||saving;
   for(const print of printButtons)print.disabled=dirty||saving;
-  status.textContent=saving?'Saving assignments…':dirty?'Unsaved assignments':'All changes saved';
+  status.textContent=availabilityStatus.textContent=saving?'Saving changes…':dirty?'Unsaved changes':'All changes saved';
  }
  function change(){
   form.dataset.portalDirty='true';dirty=true;
@@ -280,7 +288,7 @@ export function renderInspectionObservation(host,{data,save}){
   }catch(error){failure=error.message;}
   finally{
    saving=false;form.removeAttribute('inert');refresh();
-   if(failure)status.textContent=failure;
+   if(failure)status.textContent=availabilityStatus.textContent=failure;
   }
  }
  refresh();

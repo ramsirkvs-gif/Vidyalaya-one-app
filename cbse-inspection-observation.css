@@ -26,6 +26,7 @@
 .inspection-assignment-section {margin:16px 0}
 .inspection-assignment-section h4 {font-size:1.2rem;margin:0 0 4px;color:#173646}
 .inspection-assignment-section p {margin:0 0 10px}
+.inspection-assignment-section > button {margin-bottom:10px}
 .inspection-assignment-section .inspection-table-actions p {margin:0}
 .inspection-assignment-grid thead th:nth-child(4n+2),.inspection-assignment-grid thead th:nth-child(4n+3) {background:#17665c}
 .inspection-assignment-grid thead th:nth-child(4n+4),.inspection-assignment-grid thead th:nth-child(4n+5) {background:#453977}
@@ -36,7 +37,7 @@
 .inspection-assignment-grid select {max-width:100%;min-height:42px}
 .inspection-teacher-availability {margin-top:16px}
 .inspection-teacher-availability summary {cursor:pointer;font-weight:700}
-.inspection-teacher-availability input[type="search"] {margin:10px 0}
+.inspection-teacher-availability .inspection-toolbar {align-items:center}
 .inspection-availability-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px}
 .inspection-availability-list label {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px}
 .inspection-availability-list label[hidden] {display:none}
@@ -84,6 +85,7 @@
 
 .inspection-chart-scroll {overflow-x:auto}
 .inspection-teacher-chart {min-width:930px}
+.inspection-leave-badge {display:inline-block;white-space:nowrap;padding:3px 8px;border-radius:6px;background:#ffe6ae;color:#713900}
 .inspection-period-time {white-space:nowrap}
 .inspection-teacher-chart caption {text-align:left;font-size:1.25rem;font-weight:750;padding:10px 0}
 .inspection-teacher-chart th,.inspection-teacher-chart td {vertical-align:top;padding:12px}
