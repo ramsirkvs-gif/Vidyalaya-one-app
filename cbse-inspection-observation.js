@@ -123,7 +123,7 @@ export function renderInspectionObservation(host,{data,save}){
    options(select,observerChoices,assignments[key]||'');
    select.onchange=()=>assign(teacher,period,key,select.value);
    cell.append(el('span',lesson.replaceAll('📍','Room / note: ')),select,mode);
-   cells.push({key,select,mode});
+   cells.push({key,period,select,mode});
   }
   controls.push({teacher,availability,cells});
  }
@@ -241,10 +241,10 @@ export function renderInspectionObservation(host,{data,save}){
    const duplicate=entries.find(([other])=>other!==key&&other.startsWith(teacher+'-'));
    const clash=entries.find(([other,name])=>other!==key&&name===observer&&
     other.endsWith('-'+period)&&!absent.has(Number(other.split('-')[0])));
-   if(duplicate||clash){
-    const message=duplicate
-     ? teachers[teacher][0]+' already has an observation in Period '+(Number(duplicate[0].split('-')[1])+1)+'. Clear that assignment first to move it.'
-     : observerLabel(observer)+' is already assigned to '+teachers[Number(clash[0].split('-')[0])][0]+' in Period '+(period+1)+'. Choose another observer.';
+   if(clash||duplicate){
+    const message=clash
+     ? observerLabel(observer)+' is already booked to observe '+teachers[Number(clash[0].split('-')[0])][0]+' in Period '+(period+1)+' ('+periods[period]+'). Choose another observer.'
+     : teachers[teacher][0]+' already has an observation in Period '+(Number(duplicate[0].split('-')[1])+1)+'. Clear that assignment first to move it.';
     refresh();
     status.textContent=message;
     window.alert(message);
@@ -255,10 +255,20 @@ export function renderInspectionObservation(host,{data,save}){
   change();
  }
  function refresh(){
+  const bookings=periods.map(()=>new Map());
+  for(const [key,observer] of Object.entries(assignments)){
+   const [teacher,period]=key.split('-').map(Number);
+   if(!absent.has(teacher))bookings[period]?.set(observer,key);
+  }
   for(const {teacher,availability,cells} of controls){
    const unavailable=absent.has(teacher);
    availability.textContent=unavailable?(onLeave.has(teacher)?'On leave':'Absent'):'';
-   for(const {key,select,mode} of cells){
+   for(const {key,period,select,mode} of cells){
+    for(const [index,[name,label]] of observerChoices.entries()){
+     const booking=bookings[period].get(name);
+     const text=booking&&booking!==key?'Booked · '+label:label;
+     if(select.options[index].text!==text)select.options[index].text=text;
+    }
     const observer=assignments[key]||'';
     select.value=observer;
     select.disabled=saving||unavailable;
