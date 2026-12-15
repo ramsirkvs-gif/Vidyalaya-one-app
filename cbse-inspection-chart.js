@@ -178,7 +178,10 @@ export function inspectionWelcome(panel,portraits={}){
   el('strong','Honorable Sh. Rajender Kumar'),
   el('p','Assistant Commissioner, KVS Regional Office, Tinsukia'),
   el('p','Virtual participation in the morning assembly and the post-inspection meeting, after all reflections.'));
- intro.append(ac,copy);
+ const project=el('aside',undefined,'inspection-project');
+ project.append(el('h3','CCLE-TPE Monitoring and Support'),
+  el('p','Creative, conducive learning environment with teamwork, promptness & enthusiasm.'));
+ intro.append(ac,copy,project);
  welcome.append(intro,el('h3','Respected Members of the Team'),
   el('p','We warmly welcome the Annual Panel Inspection team to PM SHRI Kendriya Vidyalaya No. 1, Itanagar. Thank you for joining us and sharing your guidance.'));
  const list=el('ol',undefined,'inspection-panel-members');
