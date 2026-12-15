@@ -43,44 +43,60 @@ async function downloadReport(observer,periods,assignments,{date,dateLabel,schoo
  doc.save('Classroom-Observation-'+date+'-'+observer.replaceAll(' ','-')+'.pdf');
 }
 
-async function downloadTeacherReport({teachers,rosterOrder,designations,periods,assignments,absent,scheduledLeave=[],date,dateLabel,school,panel}){
+async function downloadTeacherReport({teachers,rosterOrder,designations,periods,assignments,absent,scheduledLeave=[],date,dateLabel,school,panel},fullTimetable=false){
  const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
  const width=doc.internal.pageSize.getWidth(),height=doc.internal.pageSize.getHeight();
- doc.setProperties({title:'Classroom Observation — All Teachers'});
+ const title=fullTimetable?'Day timetable and inspection assignments':'Classroom Observation · All Teachers';
+ const leave=new Set(scheduledLeave);
+ doc.setProperties({title});
  const rows=[];
  for(const i of rosterOrder){
   const [name,wing,slots]=teachers[i];
   const designation=designations[i]?.trim()||'';
   if(!isObservationRosterEntry(name,designation))continue;
-  const isAbsent=absent.has(i);
+  const isAbsent=absent.has(i)||leave.has(i);
+  if(fullTimetable){
+   const availability=leave.has(i)?'On leave':isAbsent?'Absent':'';
+   const lessons=periods.map((_,period)=>{
+    const lesson=slots[period]?.replaceAll('📍','Venue: ');
+    const observer=isAbsent?'':assignments[i+'-'+period];
+    return [lesson,observer&&'Observer: '+labelFor(observer,panel)].filter(Boolean).join('\n')||
+     (isAbsent?'—':'Free in timetable');
+   });
+   rows.push([[String(rows.length+1)+'. '+name,designation,wing,availability].filter(Boolean).join('\n'),...lessons]);
+   continue;
+  }
   const visits=isAbsent?[]:periods.flatMap((time,period)=>{
    const observer=assignments[i+'-'+period];
    return observer?[[labelFor(observer,panel),'P'+(period+1)+' · '+time,slots[period].replaceAll('📍','Venue: ')]]:[];
   });
   const details=visits.length?[0,1,2].map(column=>visits.map(visit=>visit[column]).join('\n')):['—','—','—'];
-  const remark=isAbsent?(scheduledLeave.includes(i)?'On leave · no observation':'Absent · no observation'):visits.length?'Assigned':'No observation assigned';
+  const remark=isAbsent?(leave.has(i)?'On leave · no observation':'Absent · no observation'):visits.length?'Assigned':'No observation assigned';
   rows.push([String(rows.length+1),name,[designation,wing].filter(Boolean).join(' · '),...details,remark]);
  }
  doc.autoTable({
   margin:{left:12,right:12,top:39,bottom:16},
-  head:[['No.','Teacher','Designation / wing','Observer','Period / time','Class / venue','Remark']],
+  head:[fullTimetable?['Teacher',...periods.map((time,index)=>'P'+(index+1)+'\n'+time)]:
+   ['No.','Teacher','Designation / wing','Observer','Period / time','Class / venue','Remark']],
   body:rows,headStyles:{fillColor:'#174c58'},alternateRowStyles:{fillColor:'#eef5f6'},
-  styles:{fontSize:9,cellPadding:2.5,overflow:'linebreak'},
-  columnStyles:{0:{cellWidth:12},1:{cellWidth:49},2:{cellWidth:42},3:{cellWidth:36},4:{cellWidth:38},5:{cellWidth:59}},
+  styles:{fontSize:fullTimetable?8:9,cellPadding:fullTimetable?1.5:2.5,overflow:'linebreak'},
+  columnStyles:fullTimetable?{0:{cellWidth:42}}:
+   {0:{cellWidth:12},1:{cellWidth:49},2:{cellWidth:42},3:{cellWidth:36},4:{cellWidth:38},5:{cellWidth:59}},
   rowPageBreak:'avoid',
   willDrawPage(){
    doc.setFillColor('#174c58').rect(0,0,width,32,'F');
    doc.setTextColor('#ffffff').setFont('helvetica','bold').setFontSize(11);
    doc.text(school,12,10);
-   doc.setFontSize(16).text('Classroom Observation · All Teachers',12,19);
+   doc.setFontSize(16).text(title,12,19);
    doc.setFont('helvetica','normal').setFontSize(9).text('Annual Panel Inspection 2026–27  |  '+dateLabel,12,27);
   }
  });
  for(let page=1;page<=doc.getNumberOfPages();page++){
   doc.setPage(page).setFont('helvetica','normal').setFontSize(8).setTextColor('#405566');
-  doc.text('For inspection use | '+page+' / '+doc.getNumberOfPages(),12,height-8);
+  const footer=fullTimetable?'Free periods are based on the timetable and recorded availability.':'For inspection use';
+  doc.text(footer+' | '+page+' / '+doc.getNumberOfPages(),12,height-8);
  }
- doc.save('Classroom-Observation-'+date+'-All-Teachers.pdf');
+ doc.save((fullTimetable?'Timetable-and-Inspection-Assignments-':'Classroom-Observation-')+date+'-All-Teachers.pdf');
 }
 
 export function renderInspectionObservation(host,{data,save}){
@@ -183,6 +199,10 @@ export function renderInspectionObservation(host,{data,save}){
   try{await downloadTeacherReport({...data,rosterOrder,designations,assignments,absent,scheduledLeave:[...onLeave]});}
   catch(error){if(host.isConnected)status.textContent=error.message;}
  });
+ const fullTimetablePDF=button('Download full timetable and assignments PDF',async()=>{
+  try{await downloadTeacherReport({...data,rosterOrder,designations,assignments,absent,scheduledLeave:[...onLeave]},true);}
+  catch(error){if(host.isConnected)status.textContent=error.message;}
+ });
  printButtons.unshift(allTeachersPDF);
  reports.append(...printButtons);
 
@@ -252,7 +272,7 @@ export function renderInspectionObservation(host,{data,save}){
  assignmentSection.append(el('h4','Day timetable and inspection assignments'),
   el('p','Find the teacher and choose an observer in the period cell, then select Save assignments.'),
   ...(virtualObservers.size?[el('p','After saving an online assignment, open Add Google Meet link in that period cell.')]:[]),
-  findLeave,freePeriodLabel,freeCount,assignmentLayout);
+  findLeave,fullTimetablePDF,freePeriodLabel,freeCount,assignmentLayout);
  form.append(assignmentSection,reports,attendance);
  if(panel.length){
   const sharing=el('section',undefined,'inspection-table-actions'),message=el('p');
@@ -413,6 +433,7 @@ export function renderInspectionObservation(host,{data,save}){
   clearAssignments.disabled=saving||pendingAvailability.size>0||pendingMeetSaves.size>0||!Object.keys(assignments).length;
   availabilitySave.disabled=!pendingAvailability.size||saving||pendingMeetSaves.size>0;
   for(const print of printButtons)print.disabled=dirty||saving||pendingAvailability.size>0;
+ fullTimetablePDF.disabled=allTeachersPDF.disabled;
   status.textContent=saving?'Saving changes…':dirty?'Unsaved assignments':'All assignments saved';
   availabilityStatus.textContent=saving?'Saving changes…':pendingAvailability.size?'Availability not saved':'Availability saved';
  }
