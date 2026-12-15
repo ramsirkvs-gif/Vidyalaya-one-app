@@ -16,6 +16,17 @@ export function inspectionPlanForView(plan,inspection){
  return {...plan,revision:plan?.revision||0,assignments};
 }
 
+export const inspectionTeacherName=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/^(?:(?:MR|MRS|MS|MISS|SHRI|SH|SMT|DR)\b[.\s]*)+/,'').replace(/[^\p{L}\p{N}]/gu,'');
+export function inspectionMeetAssignments(value,names){
+ const {assignments,absent=[]}=inspectionPlanForView(value?.plan,'itanagar');
+ return Object.entries(assignments).flatMap(([key,observer])=>{
+  const [index,period]=key.split('-').map(Number),teacher=value?.teachers?.[index],member=itanagarPanel.find(person=>person.name===observer);
+  if(member?.mode!=='Virtual'||absent.includes(index)||!teacher?.[2]?.[period]||!names.has(inspectionTeacherName(teacher[0])))return [];
+  const saved=value.meets?.[key];
+  return [{key,observer,observerLabel:member.title+' '+observer,period:period+1,time:inspectionPeriods[period],lesson:teacher[2][period],url:saved?.observer===observer?saved.url:''}];
+ });
+}
+
 export function sharedItanagarInspection(value){
  const {assignments,absent=[]}=inspectionPlanForView(value?.plan,'itanagar');
  const teachers=value?.teachers||[],designations=value?.designations||inspectionDesignations(teachers);
@@ -23,7 +34,10 @@ export function sharedItanagarInspection(value){
  const slots=Object.fromEntries(itanagarPanel.map(member=>[member.name,[]]));
  for(const [key,observer] of Object.entries(assignments)){
   const [index,period]=key.split('-').map(Number),teacher=teachers[index];
-  if(!absentSet.has(index)&&teacher?.[2]?.[period])slots[observer][period]={teacher:teacher[0],designation:designations[index]||'',lesson:teacher[2][period]};
+  if(!absentSet.has(index)&&teacher?.[2]?.[period]){
+   const meet=value.meets?.[key],virtual=itanagarPanel.some(member=>member.name===observer&&member.mode==='Virtual');
+   slots[observer][period]={teacher:teacher[0],designation:designations[index]||'',lesson:teacher[2][period],...(virtual&&meet?.observer===observer?{meet:meet.url}:{})};
+  }
  }
  const settings=inspectionSettingsFor('itanagar');
  return {ok:true,title:settings.title,dateLabel:settings.dateLabel,panel:itanagarPanel,periods:inspectionPeriods,slots};

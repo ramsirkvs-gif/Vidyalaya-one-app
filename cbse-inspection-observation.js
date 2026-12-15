@@ -88,7 +88,7 @@ export function renderInspectionObservation(host,{data,save}){
  form.onsubmit=event=>event.preventDefault();
 
  const table=el('table',undefined,'inspection-observer-grid'),head=table.createTHead().insertRow();
- for(const caption of ['Observer',...periods.map((time,i)=>'P'+(i+1)+' · '+time)]){
+ for(const caption of ['Observer',...(panel.length?['Mode']:[]),...periods.map((time,i)=>'P'+(i+1)+' · '+time)]){
   const title=el('th',caption);title.scope='col';head.append(title);
  }
  const body=table.createTBody(),scroll=el('div',undefined,'inspection-table-scroll');
@@ -100,8 +100,12 @@ export function renderInspectionObservation(host,{data,save}){
   const row=body.insertRow(),heading=el('th',observerLabel(observer));
   heading.scope='row';
   const member=panel.find(p=>p.name===observer);
-  if(member)heading.append(el('small',member.role+' · '+member.school),el('small',member.mode+(member.participation?' · '+member.participation:'')));
+  if(member)heading.append(el('small',member.role+' · '+member.school));
   row.append(heading);
+  if(panel.length){
+   const mode=row.insertCell();mode.append(el('strong',member?.mode==='Virtual'?'Virtual':'In person'));
+   if(member?.participation)mode.append(el('small',member.participation));
+  }
   for(const [period] of periods.entries()){
    const select=el('select');
    select.setAttribute('aria-label',observerLabel(observer)+' · Period '+(period+1));
@@ -196,7 +200,8 @@ export function renderInspectionObservation(host,{data,save}){
    }catch(error){message.textContent=error.message;}
    finally{create.disabled=revoke.disabled=false;}
   }
-  sharing.append(create,revoke,link,copy,message);form.append(sharing);
+  const teacherLink=el('a','Teacher Meet link setup','button');teacherLink.href='cbse-inspection-kv1-teacher.html';
+  sharing.append(create,revoke,link,copy,teacherLink,message);form.append(sharing);
  }
  form.append(scroll,tableActions,reports,attendance);
  host.append(form);

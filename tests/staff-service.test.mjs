@@ -910,3 +910,27 @@ test('KV 1 inspection share requires a valid link and only shows current panel a
  await call({operation:'revoke-share'});
  await assert.rejects(service('inspection-share-read',{shareToken}),{status:404});
 });
+
+test('only the assigned virtual-observation teacher can save a Meet link with their PIN',async()=>{
+ const {service,data}=fixture();
+ const call=input=>service('inspection-observation',{inspection:'itanagar',...input},'principal');
+ await call({operation:'import',teachers:[
+  ['MR Synthetic Teacher','Secondary',['X English','','','','','','','']],
+  ['Other Teacher','Secondary',['','X Science','','','','','','']]
+ ],observers:['First','Second','Third']});
+ await call({operation:'save',expectedRevision:0,assignments:{'0-0':'Sanjay Kumar','1-1':'Om Prakash'},absent:[]});
+ await service('set-pin',{staffId:'X:one',pin:'123'},'principal');
+ const request={operation:'inspection-meet',staffName:'Synthetic Teacher',pin:'123'};
+ const {assignments}=await service('pin-submit',{...request,meetOperation:'read'});
+ assert.deepEqual(assignments.map(({key,observer})=>[key,observer]),[['0-0','Sanjay Kumar']]);
+ const save={...request,meetOperation:'save',slotKey:'0-0',observer:'Sanjay Kumar'};
+ await assert.rejects(service('pin-submit',{...save,meetURL:'https://example.com/abc-defg-hij'}),{status:400});
+ await assert.rejects(service('pin-submit',{...save,slotKey:'1-1',observer:'Om Prakash',meetURL:'https://meet.google.com/abc-defg-hij'}),{status:409});
+ const {url}=await service('pin-submit',{...save,meetURL:'https://meet.google.com/abc-defg-hij'});
+ const {shareToken}=await call({operation:'share'});
+ const panel=await service('inspection-share-read',{shareToken});
+ assert.equal(panel.slots['Sanjay Kumar'][0].meet,url);
+ assert.equal(panel.slots['Om Prakash'][1].meet,undefined);
+ await call({operation:'save',expectedRevision:1,assignments:{'0-0':'Om Prakash','1-1':'Sanjay Kumar'},absent:[]});
+ assert.deepEqual(data.cbse.chamber.inspectionObservation20261216.meets,{});
+});

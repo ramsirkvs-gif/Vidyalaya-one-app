@@ -41,3 +41,11 @@
 .inspection-panel-page h2 {margin:0 0 4px;font-size:1.2rem}
 .inspection-panel-page section p {margin:4px 0}
 .inspection-panel-page li {margin:6px 0}
+
+.inspection-panel-overview {width:100%;border-collapse:collapse;background:white;margin:12px 0}
+.inspection-panel-overview th,.inspection-panel-overview td {text-align:left;border-bottom:1px solid #c0d9d8;padding:8px}
+.inspection-meet-strip {display:block;padding:9px 12px;margin:8px 0;background:#17665c;color:white;border-radius:8px;font-weight:700}
+.inspection-panel-page li small,.inspection-observer-grid td small {display:block}
+.inspection-panel-page form {display:grid;gap:10px;margin:12px 0;padding:14px;background:white;border:1px solid #c0d9d8;border-radius:10px}
+.inspection-panel-page form label {display:grid;gap:4px}
+.inspection-panel-page input,.inspection-panel-page button {font:inherit;padding:8px}

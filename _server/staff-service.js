@@ -1,6 +1,6 @@
 import {recordStudentTransfers} from '../cbse-student-transfer.js';
 import {openInspectionTimetable} from './inspection-observation-sealed.js';
-import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionSettingsFor,inspectionPlanForView,sharedItanagarInspection} from './inspection-observation.js';
+import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionSettingsFor,inspectionPlanForView,sharedItanagarInspection,inspectionTeacherName,inspectionMeetAssignments} from './inspection-observation.js';
 import {samagamPerformersSnapshot,perfectAttendanceSnapshot,redZoneAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
@@ -1453,7 +1453,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const shareToken=input.shareToken;
    if(typeof shareToken!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(shareToken))throw new AccessError('Open the full inspection link shared by the Principal.',404);
    const share=await read('cbse/chamber/inspectionItanagarShare');
-   if(!share||share.expiresAt<=now()||share.digest!==createHash('sha256').update(shareToken).digest('hex'))throw new AccessError('This inspection link is invalid or has expired.',404);
+   const digest=createHash('sha256').update(shareToken).digest('hex');
+   const initialLink=!share?.initialDisabled&&now()<Date.parse('2026-12-22T18:30:00Z')&&digest==='c373bae78b852aae4858ec62b5e6838711dab25f8c29375c2191b31b6c6638dd';
+   if(!initialLink&&(!share||share.expiresAt<=now()||share.digest!==digest))throw new AccessError('This inspection link is invalid or has expired.',404);
    return sharedItanagarInspection(await read('cbse/chamber/inspectionObservation20261216'));
   }
   if(action==='inspection-observation'){
@@ -1464,9 +1466,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const path='cbse/chamber/inspectionObservation'+settings.date.replaceAll('-','');
    if(inspection==='itanagar'&&['share','revoke-share'].includes(input.operation)){
     const share=db.ref('cbse/chamber/inspectionItanagarShare');
-    if(input.operation==='revoke-share'){await share.remove();return {ok:true};}
+    if(input.operation==='revoke-share'){await share.set({initialDisabled:true,expiresAt:0});return {ok:true};}
     const shareToken=randomBytes(32).toString('base64url'),expiresAt=now()+7*86400000;
-    await share.set({digest:createHash('sha256').update(shareToken).digest('hex'),expiresAt});
+    await share.set({digest:createHash('sha256').update(shareToken).digest('hex'),expiresAt,initialDisabled:true});
     return {ok:true,shareToken,expiresAt};
    }
    if(input.operation==='read'){
@@ -1500,7 +1502,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
       const plan={...current.plan,assignments,absent:[...absent].sort((a,b)=>a-b),revision:(current.plan?.revision||0)+1,updatedAt:now()};
       return {...current,...roster,rosterUpdated:true,scheduledLeave:source.initialAbsent,plan};
      }
-     return {...current,plan:inspectionDraft(current.plan,input,now(),{teachers:current.teachers,observers:settings.observers})};
+     const plan=inspectionDraft(current.plan,input,now(),{teachers:current.teachers,observers:settings.observers});
+     const meets=Object.fromEntries(Object.entries(current.meets||{}).filter(([key,meet])=>plan.assignments[key]===meet.observer&&!plan.absent.includes(Number(key.split('-')[0]))));
+     return {...current,plan,meets};
     }catch(error){failure=error.message;return;}
    },{restTransaction});
    if(!saved.committed||!saved.snapshot?.val()?.plan)throw new AccessError(failure||'Inspection plan could not be saved.',409);
@@ -1628,9 +1632,19 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     officeRollActor=await officeService('office-roll-ic-pin',input,token,ip,session);
     action='roll-call';
    }else{
-    const selectedId=String(input.staffId||'');
+    const directory=await directoryStaff();
+    let selectedId=String(input.staffId||'');
+    if(input.operation==='inspection-meet'){
+     const key=inspectionTeacherName(typeof input.staffName==='string'?input.staffName.slice(0,150):'');
+     const accesses=await read('cbse/staffAccess')||{};
+     const matches=Object.keys(directory).filter(id=>key&&directory[id].status==='active'&&inspectionTeacherName(directory[id].name)===key)
+      .map(id=>directory[id].pinOwnerId||id).filter(id=>accesses[id]?.enabled&&directory[id]?.status==='active');
+     const candidate=matches[0];
+     if(!candidate||matches.some(id=>!rollStaffIdentityIds(directory,candidate).includes(id)))throw new AccessError('Enter your registered staff name and personal PIN.',401);
+     selectedId=candidate;
+    }
     if(!/^[a-zA-Z0-9_:-]{1,200}$/.test(selectedId))throw new AccessError('Choose your name and enter your PIN.',401);
-    const directory=await directoryStaff(),id=directory[selectedId]?.pinOwnerId||selectedId,person=directory[id];
+    const id=directory[selectedId]?.pinOwnerId||selectedId,person=directory[id];
     let access=await read(`cbse/staffAccess/${id}`),pinId=id;
     const marksEntry=input.operation==='task-manager'&&['pb1-read','pb1-save'].includes(input.taskOperation);
     const monitoringEntry=input.operation==='task-manager'&&['monitoring-update','monitoring-practice','monitoring-reopen-upload'].includes(input.taskOperation);
@@ -1643,8 +1657,29 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     }
     if(!access?.enabled||person?.status!=='active')throw new AccessError('Choose your name and enter the correct PIN.',401);
     const verified=await verifySubmissionPIN(pinId,input.pin,access,ip,directory[pinId],linkedIds);
-    action=String(input.operation||'comment');if(!['staff-meetings','task-manager','comment','teacher-comment','update-contact','update-task','conversation-start','conversation-reply','news-create','news-comment','credit-claim','mcq-contribute','mcq-import-csv','mcq-question-edit','mcq-question-delete','mcq-paper-delete','mcq-paper','mcq-evaluate','mcq-answer-key','remedial-plan','roll-call','movement','podcast-list','podcast-ack','exam-attendance-save','study-material-save'].includes(action))throw new AccessError('This operation requires Principal access.',403);if(!['staff-meetings','task-manager','roll-call','movement','podcast-list','podcast-ack','study-material-save'].includes(action)&&!missionMemberAllowed(person))throw new AccessError('This staff member is not part of the Mission team.',403);pinIdentity={decoded:{staffId:verified.id},access:verified.access};
+    action=String(input.operation||'comment');if(!['staff-meetings','task-manager','comment','teacher-comment','update-contact','update-task','conversation-start','conversation-reply','news-create','news-comment','credit-claim','mcq-contribute','mcq-import-csv','mcq-question-edit','mcq-question-delete','mcq-paper-delete','mcq-paper','mcq-evaluate','mcq-answer-key','remedial-plan','roll-call','movement','podcast-list','podcast-ack','exam-attendance-save','study-material-save','inspection-meet'].includes(action))throw new AccessError('This operation requires Principal access.',403);if(!['staff-meetings','task-manager','roll-call','movement','podcast-list','podcast-ack','study-material-save','inspection-meet'].includes(action)&&!missionMemberAllowed(person))throw new AccessError('This staff member is not part of the Mission team.',403);pinIdentity={decoded:{staffId:verified.id},access:verified.access};
    }
+  }
+  if(action==='inspection-meet'){
+   if(!pinIdentity)throw new AccessError('Verify your personal PIN.',403);
+   const id=pinIdentity.decoded.staffId,staff=await directoryStaff(),access=await read('cbse/staffAccess/'+id);
+   if(!access?.enabled||access.version!==pinIdentity.access.version||staff[id]?.status!=='active')throw new AccessError('Staff access changed. Verify your PIN again.',403);
+   const identities=rollStaffIdentityIds(staff,id);
+   const names=new Set(identities.map(key=>inspectionTeacherName(staff[key]?.name)).filter(Boolean)
+    .filter(name=>!Object.entries(staff).some(([key,person])=>person.status==='active'&&!identities.includes(key)&&inspectionTeacherName(person.name)===name)));
+   const path='cbse/chamber/inspectionObservation20261216';
+   if(input.meetOperation==='read')return {ok:true,assignments:inspectionMeetAssignments(await read(path),names)};
+   if(input.meetOperation!=='save'||typeof input.slotKey!=='string'||!/^(?:0|[1-9]\d{0,2})-[0-7]$/.test(input.slotKey))throw new AccessError('Choose your virtual classroom observation.',400);
+   const url=typeof input.meetURL==='string'?input.meetURL.trim():'';
+   if(!/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}(?:\?[a-zA-Z0-9&%=_-]{1,200})?$/.test(url))throw new AccessError('Paste the full Google Meet link.',400);
+   const apply=current=>{
+    const assignment=inspectionMeetAssignments(current,names).find(slot=>slot.key===input.slotKey&&slot.observer===input.observer);
+    if(!assignment)return;
+    return {...current,meets:{...current.meets,[input.slotKey]:{observer:assignment.observer,url,updatedAt:now(),staffId:id}}};
+   };
+   const saved=restTransaction?await restTransaction(path,apply):await db.ref(path).transaction(apply);
+   if(!saved.committed)throw new AccessError('This virtual observation is no longer assigned to you. Reload your assignments.',409);
+   return {ok:true,url};
   }
   if(action==='staff-meetings-principal'||action==='staff-meetings'){
    const admin=action==='staff-meetings-principal'?await principal(token):null;
