@@ -31,39 +31,40 @@ function render(data){
  schedule.append(el('p',data.dateLabel+' · Annual Panel Inspection'));
  const central=inspectionCentralMeet(data.centralMeet);
  if(central)schedule.append(central);
- const overview=el('table',undefined,'inspection-panel-overview'),head=overview.createTHead().insertRow();
- for(const title of ['Observer','Mode']){const cell=el('th',title);cell.scope='col';head.append(cell);}
- const body=overview.createTBody();
- for(const member of data.panel){
-  const row=body.insertRow();
-  row.insertCell().textContent=member.title+' '+member.name;
-  row.insertCell().textContent=member.mode==='Virtual'?'Virtual':'In person';
- }
- schedule.append(overview);
- for(const member of data.panel){
-  const section=el('section');
-  section.append(el('h2',member.title+' '+member.name),el('p',member.role+' · '+member.school),
-   el('p',(member.mode==='Virtual'?'Virtual':'In person')+(member.participation?' · '+member.participation:'')));
-  const visits=(data.slots[member.name]||[]).flatMap((slot,index)=>slot?[{...slot,index}]:[]);
-  if(!visits.length)section.append(el('p','No classroom observations assigned yet.'));
-  else{
-   const list=el('ul');
-   for(const {index,teacher,designation,lesson,formKey} of visits){
-    const visit=el('li','P'+(index+1)+' · '+data.periods[index]+' · '+[teacher,designation,lesson].filter(Boolean).join(' · '));
-    const strip=el('div');
-    strip.setAttribute('aria-live','polite');
-    visit.append(strip);
-    if(formKey){
-     const form=el('a','Fill classroom observation form','inspection-form-link');
-     form.href='cbse-inspection-observation-form.html#'+location.hash.slice(1)+':'+formKey;
-     visit.append(form);
-    }
-    meetSlots.push({strip,observer:member.name,index,virtual:member.mode==='Virtual',meet:null});
-    list.append(visit);
-   }
-   section.append(list);
+ const visits=data.panel.flatMap(member=>(data.slots[member.name]||[])
+  .flatMap((slot,index)=>slot?[{...slot,index,member}]:[]))
+  .sort((a,b)=>a.index-b.index||a.teacher.localeCompare(b.teacher));
+ if(!visits.length)schedule.append(el('p','No classroom observations assigned yet.'));
+ else{
+  const scroll=el('div',undefined,'inspection-chart-scroll');
+  scroll.tabIndex=0;
+  scroll.setAttribute('aria-label','Teacher inspection chart');
+  const table=el('table',undefined,'inspection-panel-overview inspection-teacher-chart');
+  table.createCaption().textContent='Teacher inspection chart';
+  const headers=table.createTHead().insertRow();
+  for(const title of ['Teacher being observed','Observer','Mode','Google Meet','Observation form']){
+   const cell=el('th',title);cell.scope='col';headers.append(cell);
   }
-  schedule.append(section);
+  const body=table.createTBody();
+  for(const {index,teacher,designation,lesson,formKey,member} of visits){
+   const row=body.insertRow(),teacherCell=el('th',teacher),virtual=member.mode==='Virtual';
+   teacherCell.scope='row';
+   if(designation)teacherCell.append(el('small',designation));
+   teacherCell.append(el('small','P'+(index+1)+' · '+data.periods[index]+' · '+lesson));
+   row.append(teacherCell);
+   const observer=row.insertCell();observer.append(el('strong',member.title+' '+member.name),el('small',member.role+' · '+member.school));
+   row.insertCell().textContent=virtual?'Virtual':'In person';
+   const strip=row.insertCell();strip.setAttribute('aria-live','polite');
+   if(virtual)meetSlots.push({strip,observer:member.name,index,meet:null});
+   else strip.textContent='—';
+   const forms=row.insertCell();
+   if(formKey){
+    const link=el('a','Fill observation form','inspection-form-link');
+    link.href='cbse-inspection-observation-form.html#'+location.hash.slice(1)+':'+formKey;
+    forms.append(link);
+   }else forms.append(el('small','Use the assigned observer’s link'));
+  }
+  scroll.append(table);schedule.append(scroll);
  }
  host.append(schedule);
  refreshMeetLinks(data);
@@ -77,7 +78,7 @@ function refreshMeetLinks(data){
   const join=inspectionMeetLink(url);
   slot.strip.replaceChildren();
   if(join)slot.strip.append(join);
-  else if(slot.virtual)slot.strip.append(el('small','Waiting for a Meet link.'));
+  else slot.strip.append(el('small','Waiting for a Meet link.'));
  }
 }
 
