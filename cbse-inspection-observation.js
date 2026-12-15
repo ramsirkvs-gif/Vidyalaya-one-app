@@ -91,6 +91,7 @@ export function renderInspectionObservation(host,{data,save}){
   name,observerLabel(name)+(virtualObservers.has(name)?' · Online':'')
  ])];
  let revision=data.plan.revision,saving=false,dirty=false;
+ const pendingAvailability=new Map();
  const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]),onLeave=new Set(scheduledLeave);
  const form=el('form',undefined,'inspection-planner'),status=el('p');
  status.setAttribute('role','status');
@@ -152,7 +153,7 @@ export function renderInspectionObservation(host,{data,save}){
 
  const attendance=el('details',undefined,'inspection-teacher-availability');
  attendance.append(el('summary','Teacher availability · mark leave or absence'),
-  el('p','Choose On leave or Absent to clear that teacher’s observation. Save availability to update the consolidated chart.'));
+  el('p','Availability saves automatically. On leave and Absent clear that teacher’s observation.'));
  const search=el('input');search.type='search';search.placeholder='Find a teacher';search.setAttribute('aria-label','Find a teacher');
  const roster=el('div',undefined,'inspection-availability-list');
  const checks=[];
@@ -164,22 +165,16 @@ export function renderInspectionObservation(host,{data,save}){
   options(availability,[['available','Available'],['leave','On leave'],['absent','Absent']],'available');
   row.append(el('span',[name,designations[i],wing].filter(Boolean).join(' · ')),availability);
   availability.onchange=()=>{
-   onLeave.delete(i);
-   if(availability.value==='available'){
-    absent.delete(i);
-    for(const period of periods.keys()){
-     const key=i+'-'+period,observer=assignments[key];
-     if(observer&&Object.entries(assignments).some(([other,name])=>
-      other!==key&&name===observer&&other.endsWith('-'+period)&&!absent.has(Number(other.split('-')[0])))){
-      delete assignments[key];
-     }
-    }
-   }else{
-    absent.add(i);
-    if(availability.value==='leave')onLeave.add(i);
+   pendingAvailability.set(i,availability.value);
+   if(availability.value!=='available'||absent.has(i)){
     for(const period of periods.keys())delete assignments[i+'-'+period];
    }
-   change();
+   if(availability.value==='available')absent.delete(i);
+   else absent.add(i);
+   if(availability.value==='leave')onLeave.add(i);
+   else onLeave.delete(i);
+   form.dataset.portalDirty='true';
+   void saveAvailability();
   };
   roster.append(row);
   checks.push({i,row,name,availability});
@@ -188,7 +183,7 @@ export function renderInspectionObservation(host,{data,save}){
   const query=search.value.trim().toLowerCase();
   for(const {row,name} of checks)row.hidden=!name.toLowerCase().includes(query);
  };
- const availabilitySave=button('Save availability',savePlan),availabilityStatus=el('p');
+ const availabilitySave=button('Save availability',saveAvailability),availabilityStatus=el('p');
  availabilityStatus.setAttribute('role','status');
  const availabilityActions=el('div',undefined,'inspection-table-actions inspection-availability-actions');
  availabilityActions.append(availabilitySave,availabilityStatus);
@@ -279,20 +274,41 @@ export function renderInspectionObservation(host,{data,save}){
    availability.disabled=saving;
    availability.value=absent.has(i)?(onLeave.has(i)?'leave':'absent'):'available';
   }
-  saveButton.disabled=availabilitySave.disabled=!dirty||saving;
-  for(const print of printButtons)print.disabled=dirty||saving;
-  status.textContent=availabilityStatus.textContent=saving?'Saving changes…':dirty?'Unsaved changes':'All changes saved';
+  saveButton.disabled=!dirty||saving||pendingAvailability.size>0;
+  availabilitySave.disabled=!pendingAvailability.size||saving;
+  for(const print of printButtons)print.disabled=dirty||saving||pendingAvailability.size>0;
+  status.textContent=saving?'Saving changes…':dirty?'Unsaved assignments':'All assignments saved';
+  availabilityStatus.textContent=saving?'Saving changes…':pendingAvailability.size?'Availability not saved':'Availability saved';
  }
  function change(){
   form.dataset.portalDirty='true';dirty=true;
   refresh();
  }
- async function savePlan(){
-  if(saving||!dirty)return;
+ async function saveAvailability(){
+  if(saving||!pendingAvailability.size)return;
   saving=true;form.setAttribute('inert','');refresh();
   let failure='';
   try{
-   const result=await save({operation:'save',expectedRevision:revision,assignments,absent:[...absent].sort((a,b)=>a-b),scheduledLeave:[...onLeave].filter(i=>absent.has(i)).sort((a,b)=>a-b)});
+   const result=await save({operation:'save-availability',expectedRevision:revision,changes:Object.fromEntries(pendingAvailability)});
+   revision=result.plan.revision;
+   absent.clear();
+   for(const index of result.plan.absent||[])absent.add(index);
+   onLeave.clear();
+   for(const index of result.scheduledLeave||[])onLeave.add(index);
+   pendingAvailability.clear();
+   form.dataset.portalDirty=String(dirty);
+  }catch(error){failure=error.message;}
+  finally{
+   saving=false;form.removeAttribute('inert');refresh();
+   if(failure)availabilityStatus.textContent='Availability not saved. '+failure;
+  }
+ }
+ async function savePlan(){
+  if(saving||!dirty||pendingAvailability.size)return;
+  saving=true;form.setAttribute('inert','');refresh();
+  let failure='';
+  try{
+   const result=await save({operation:'save',expectedRevision:revision,assignments});
    revision=result.plan.revision;
    form.dataset.portalDirty='false';dirty=false;
   }catch(error){failure=error.message;}

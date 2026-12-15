@@ -1653,7 +1653,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const teachers=value?.teachers||[];
     return {ok:true,teachers,rosterUpdateAvailable:inspection==='nerist'&&!!teachers.length&&!value?.rosterUpdated,scheduledLeave:value?.scheduledLeave||[],designations:value?.designations||inspectionDesignations(teachers),...settings,periods:inspectionPeriods,...(inspection==='itanagar'?{employmentTypes:inspectionEmploymentTypes(teachers),rosterOrder:inspectionRosterOrder(teachers),meetAssignments:inspectionMeetAssignments(value).filter(slot=>slot.virtual),centralMeet:value?.centralMeet||''}:{}),plan:inspectionPlanForView(value?.plan,inspection)};
    }
-   if(!['save','import','update-roster'].includes(input.operation)||input.operation==='update-roster'&&inspection!=='nerist')throw new AccessError('Choose read, import or save.',400);
+   if(!['save','save-availability','import','update-roster'].includes(input.operation)||input.operation==='update-roster'&&inspection!=='nerist')throw new AccessError('Choose read, import or save.',400);
    const known=await read(path);
    let failure='';
    const saved=await mcqTransaction(db,path,current=>{
@@ -1677,10 +1677,31 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
       const absent=new Set([...(current.plan?.absent||[]),...source.initialAbsent]);
       const assignments=Object.fromEntries(Object.entries(current.plan?.assignments||{}).filter(([key])=>!source.initialAbsent.includes(Number(key.split('-')[0]))));
       const plan={...current.plan,assignments,absent:[...absent].sort((a,b)=>a-b),revision:(current.plan?.revision||0)+1,updatedAt:now()};
-      return {...current,...roster,rosterUpdated:true,scheduledLeave:source.initialAbsent,plan};
+      return {...current,...roster,rosterUpdated:true,scheduledLeave:[...new Set([...(current.scheduledLeave||[]),...source.initialAbsent])],plan};
      }
-     const plan=inspectionDraft(current.plan,input,now(),{teachers:current.teachers,observers:settings.observers});
-     const {scheduledLeave=(current.scheduledLeave||[]).filter(index=>plan.absent.includes(index))}=input;
+     let draftInput={absent:current.plan?.absent||[],...input};
+     if(input.operation==='save-availability'){
+      const changes=input.changes;
+      if(!changes||typeof changes!=='object'||Array.isArray(changes)||!Object.keys(changes).length)throw Error('Choose a teacher availability status.');
+      const currentPlan=inspectionPlanForView(current.plan,inspection);
+      const unavailable=new Set(currentPlan.absent||[]),leave=new Set(current.scheduledLeave||[]);
+      const assignments={...currentPlan.assignments};
+      for(const [index,status] of Object.entries(changes)){
+       const teacher=Number(index);
+       if(String(teacher)!==index||!Number.isInteger(teacher)||!current.teachers[teacher]||
+        !['available','leave','absent'].includes(status))throw Error('Choose a valid teacher and availability status.');
+       if(status!=='available'||unavailable.has(teacher)){
+        for(const period of inspectionPeriods.keys())delete assignments[index+'-'+period];
+       }
+       if(status==='available')unavailable.delete(teacher);
+       else unavailable.add(teacher);
+       if(status==='leave')leave.add(teacher);
+       else leave.delete(teacher);
+      }
+      draftInput={...input,assignments,absent:[...unavailable].sort((a,b)=>a-b),scheduledLeave:[...leave].sort((a,b)=>a-b)};
+     }
+     const plan=inspectionDraft(current.plan,draftInput,now(),{teachers:current.teachers,observers:settings.observers});
+     const {scheduledLeave=(current.scheduledLeave||[]).filter(index=>plan.absent.includes(index))}=draftInput;
      if(!Array.isArray(scheduledLeave)||new Set(scheduledLeave).size!==scheduledLeave.length||
       scheduledLeave.some(index=>!plan.absent.includes(index)))throw Error('Choose leave only for unavailable teachers.');
      const meets=Object.fromEntries(Object.entries(current.meets||{}).filter(([key,meet])=>meet&&plan.assignments[key]===meet.observer&&!plan.absent.includes(Number(key.split('-')[0]))));
@@ -1688,7 +1709,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     }catch(error){failure=error.message;return;}
    },{restTransaction});
    if(!saved.committed||!saved.snapshot?.val()?.plan)throw new AccessError(failure||'Inspection plan could not be saved.',409);
-   return {ok:true,plan:saved.snapshot.val().plan};
+   const savedPlan=saved.snapshot.val();
+   return {ok:true,plan:savedPlan.plan,scheduledLeave:savedPlan.scheduledLeave||[]};
   }
   if(action==='chamber-principal'){
    await principal(token);const operation=input.operation,staff=await directoryStaff();if(operation==='read'){const value=await read('cbse/chamber')||{};return {reporting:value.reporting||{revision:0,draft:defaultReporting(),published:publishedReporting(null)},podcasts:value.podcasts||{},staff:Object.fromEntries(entries(staff).map(([id,p])=>[id,{name:p.name,designation:p.designation,wing:rollWing(p),status:p.status,classTeacher:p.classTeacher,coClassTeacher:p.coClassTeacher}]))};}
