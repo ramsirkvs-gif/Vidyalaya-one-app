@@ -3,7 +3,7 @@ body{margin:0;background:#edf4f4;color:#163744;font:16px/1.5 system-ui,sans-seri
 .proforma-back-link {
  display:block;box-sizing:border-box;margin:12px 0;padding:14px 18px;
  border-radius:10px;background:linear-gradient(105deg,#174f86,#17665c);
- color:#fff;text-decoration:none;font-size:1.12rem;font-weight:750;
+ color:#fff;text-decoration:none;font-size:clamp(1.35rem,3vw,1.75rem);line-height:1.25;font-weight:750;
 }
 .proforma-back-link:hover {text-decoration:underline}
 .proforma-back-link:focus-visible {outline:3px solid #144eae;outline-offset:3px}
