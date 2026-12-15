@@ -48,7 +48,7 @@ async function openForm(){
   return result;
  }
  if(mock){data.values={};data.revision=0;}
- let revision=data.revision,headerRevision=data.headerRevision||0,dirty=false,headerDirty=false,saving=false,uploading=false;
+ let revision=data.revision,headerRevision=data.headerRevision||0,dirty=false,headerDirty=false,saving=false;
  let editingComments=canObserve&&!revision;
  activeSlotKey=slot.key||activeSlotKey;
  const fields=new Map(),values={...data.values},teacherFields=inspectionTeacherFields(slot.kind);
@@ -61,9 +61,6 @@ async function openForm(){
   editable.href=location.pathname+'?'+params+location.hash;
   tools.append(editable);
  }
- const upload=el('input'),uploadLabel=el('label','Signed PDF (up to 2 MB)'),uploaded=el('p');
- upload.type='file';upload.accept='application/pdf,.pdf';uploadLabel.append(upload);
- uploaded.textContent=data.signed?'Signed PDF submitted.':'';
  const saveHeader=button('Save lesson details',async()=>{
   if(saving||!headerDirty)return;
   const credentials=readTeacherCredentials();
@@ -117,24 +114,6 @@ async function openForm(){
   try{await Promise.all([...sheets.querySelectorAll('img')].map(image=>image.decode()));window.print();}
   catch{observationMessage='The original form pages could not load. Reopen the form before printing.';sync();}
  });
- const send=button('Send signed PDF',async()=>{
-  const file=upload.files[0];
-  if(!file||uploading||dirty||headerDirty)return;
-  if(file.size>2097152){observationMessage='Choose a signed PDF up to 2 MB.';sync();return;}
-  uploading=true;sync();
-  try{
-   const pdf=await new Promise((resolve,reject)=>{
-    const reader=new FileReader();
-    reader.onload=()=>resolve(String(reader.result).split(',')[1]);
-    reader.onerror=()=>reject(Error('Could not read that PDF.'));
-    reader.readAsDataURL(file);
-   });
-   await request('upload-signed',{pdf});
-   upload.value='';uploaded.textContent='Signed PDF submitted to the Principal.';observationMessage='Signed copy sent.';
-  }catch(error){observationMessage=error.message;}
-  finally{uploading=false;sync();}
- });
- upload.onchange=sync;
  const header=el('section',undefined,'proforma-readable-header');
  const grid=el('div',undefined,'proforma-header-grid');
  header.append(el('h2','Part 1 · Lesson details'),grid);
@@ -270,9 +249,6 @@ async function openForm(){
   drive.href='https://drive.google.com/drive/folders/1HCpdklfXXhjfUxw34QKKrRqsS0qykEC8?usp=sharing';
   drive.target='_blank';drive.rel='noopener noreferrer';
   editor.append(drive);
-  const signed=el('details',undefined,'proforma-signed-upload');
-  signed.append(el('summary','Upload a signed PDF'),uploadLabel,send,uploaded);
-  editor.append(signed);
  }
  editor.append(back.cloneNode(true));
  dirty=canObserve&&!revision;
@@ -306,21 +282,19 @@ async function openForm(){
   render();parent.append(field,output);
  }
  function sync(){
-  save.disabled=saving||!dirty||uploading;
+  save.disabled=saving||!dirty;
   edit.hidden=!revision||editingComments;
-  edit.disabled=saving||uploading;
-  saveHeader.disabled=(!canObserve&&!data.shared)||saving||!headerDirty||uploading;
-  print.disabled=saving||dirty||headerDirty||canObserve&&!revision||uploading;
-  upload.disabled=!revision||dirty||headerDirty||saving||uploading;
-  send.disabled=upload.disabled||!upload.files.length;
+  edit.disabled=saving;
+  saveHeader.disabled=(!canObserve&&!data.shared)||saving||!headerDirty;
+  print.disabled=saving||dirty||headerDirty||canObserve&&!revision;
   for(const [id,{field,fixed}] of fields){
    const editable=Object.hasOwn(teacherFields,id)?canObserve||data.shared:canObserve&&editingComments;
-   field.disabled=fixed||!editable||saving||uploading;
+   field.disabled=fixed||!editable||saving;
   }
-  teacherName.disabled=teacherPin.disabled=saving||uploading;
+  teacherName.disabled=teacherPin.disabled=saving;
   headerStatus.textContent=headerMessage;
   commentsStatus.textContent=observationMessage;
  }
- window.addEventListener('beforeunload',event=>{if(!mock&&(dirty||headerDirty||saving||uploading)){event.preventDefault();event.returnValue='';}});
+ window.addEventListener('beforeunload',event=>{if(!mock&&(dirty||headerDirty||saving)){event.preventDefault();event.returnValue='';}});
 }
 openForm().catch(error=>{status.textContent=error.message;});

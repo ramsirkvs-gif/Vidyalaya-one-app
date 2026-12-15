@@ -39,10 +39,6 @@ body{margin:0;background:#edf4f4;color:#163744;font:16px/1.5 system-ui,sans-seri
 }
 .proforma-drive-link:hover {text-decoration:underline}
 .proforma-drive-link:focus-visible {outline:3px solid #144eae;outline-offset:3px}
-.proforma-signed-upload {margin-top:12px}
-.proforma-signed-upload summary {cursor:pointer;font-weight:650}
-.proforma-signed-upload label {display:flex;flex-wrap:wrap}
-.proforma-signed-upload button {padding:8px 12px;border:1px solid #97bab4;border-radius:8px;font:inherit}
 .proforma-readable-header .proforma-actions {margin-bottom:0}
 .proforma-readable-header .proforma-actions button {margin-top:0}
 @media screen {
