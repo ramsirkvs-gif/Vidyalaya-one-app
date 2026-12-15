@@ -23,7 +23,7 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
  const table=el('table',undefined,'inspection-panel-overview inspection-teacher-chart');
  table.createCaption().textContent='Teacher inspection chart';
  const headers=table.createTHead().insertRow();
- for(const title of ['No.','Teacher','Observer','Mode','Google Meet','Observation form']){
+ for(const title of ['No.','Teacher','Period No.','Time','Room / venue','Observer','Mode','Google Meet','Observation form']){
   const cell=el('th',title);cell.scope='col';headers.append(cell);
  }
  const body=table.createTBody();
@@ -35,13 +35,21 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
   const details=[designation,wing].filter(Boolean).join(' · ');
   if(details)teacherCell.append(el('small',details));
   row.append(teacherCell);
+  const periodCell=row.insertCell(),timeCell=row.insertCell(),venueCell=row.insertCell();
+  timeCell.className='inspection-period-time';
   if(!member){
+   periodCell.textContent=timeCell.textContent=venueCell.textContent='—';
    row.insertCell().textContent='No classroom observation scheduled · General reporting';
    for(let column=0;column<3;column++)row.insertCell().textContent='—';
    continue;
   }
-  const schedule=el('small');schedule.append(el('strong','P'+(index+1)+' · '+data.periods[index]),' · '+lesson);
-  teacherCell.append(schedule);
+  periodCell.textContent='P'+(index+1);
+  timeCell.textContent=data.periods[index];
+  const [classAndSubject,...venueNotes]=lesson.split(/\s*·?\s*📍\s*/u);
+  const [classroom,subject]=classAndSubject.split(/\s+·\s+(?=\()/u,2);
+  venueCell.append(el('strong',classroom));
+  if(subject)venueCell.append(el('small',subject));
+  for(const note of venueNotes)if(note)venueCell.append(el('small',note));
   const virtual=member.mode==='Virtual';
   const observerStrip=inspectionPhotoStrip(member.title+' '+member.name,portraits.observers?.[member.name]);
   observerStrip.text.append(el('small',member.role+' · '+member.school));row.insertCell().append(observerStrip.strip);

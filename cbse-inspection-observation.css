@@ -57,7 +57,8 @@
 .inspection-form-link {display:inline-block;padding:8px 12px;margin:6px 0;border:1px solid #17665c;border-radius:8px;color:#17665c;font-weight:700}
 
 .inspection-chart-scroll {overflow-x:auto}
-.inspection-teacher-chart {min-width:720px}
+.inspection-teacher-chart {min-width:930px}
+.inspection-period-time {white-space:nowrap}
 .inspection-teacher-chart caption {text-align:left;font-size:1.25rem;font-weight:750;padding:10px 0}
 .inspection-teacher-chart th,.inspection-teacher-chart td {vertical-align:top;padding:12px}
 .inspection-teacher-chart thead {background:#e1efed}
