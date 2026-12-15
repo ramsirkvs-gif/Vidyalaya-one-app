@@ -1056,6 +1056,11 @@ test('Principal inspection chart shares observer portraits only and verifies for
  await assert.rejects(service('inspection-observation',{inspection:'itanagar',operation:'form-preview',slotKey:'0-0',observer:'Sanjay Kumar'},'outsider'),{status:403});
  const view=await admin({operation:'form-preview',slotKey:'0-0',observer:'Sanjay Kumar'});
  assert.equal(view.slot.teacher,'MR Synthetic Teacher');
+ const edit={principal:true,observer:'Sanjay Kumar',slotKey:'0-0'};
+ await assert.rejects(service('inspection-form',{...edit,operation:'read'},'outsider'),{status:403});
+ assert.equal((await service('inspection-form',{...edit,operation:'read'},'principal')).slot.teacher,'MR Synthetic Teacher');
+ await service('inspection-form',{...edit,operation:'save',expectedRevision:0,values:{ict1:true,suggestion:'Saved from Principal Chamber'}},'principal');
+ assert.deepEqual((await service('inspection-form',{...edit,operation:'read'},'principal')).values,{ict1:true,suggestion:'Saved from Principal Chamber'});
  const {shareToken}=await admin({operation:'share'});
  await assert.rejects(service('inspection-share-read',{operation:'photos'}),{status:404});
  const shared=await service('inspection-share-read',{operation:'photos',shareToken});

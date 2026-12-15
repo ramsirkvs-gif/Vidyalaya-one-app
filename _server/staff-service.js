@@ -1482,12 +1482,16 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    return {ok:true,revision:details.revision,values:details.values||{}};
   }
   if(action==='inspection-form'){
-   const share=await resolveInspectionShare(input.shareToken);
+   let share;
+   if(input.principal===true){
+    await principal(token);
+    share={principal:true};
+   }else share=await resolveInspectionShare(input.shareToken);
    if(!share)throw new AccessError('Open the inspection link shared by the Principal.',403);
-   const canObserve=share.general||!!share.grant&&(!input.observer||input.observer===share.grant.observer);
+   const canObserve=share.principal||share.general||!!share.grant&&(!input.observer||input.observer===share.grant.observer);
    if(!canObserve&&input.operation!=='read')throw new AccessError('Use your individual observer link to save observation comments.',403);
    const value=await read('cbse/chamber/inspectionObservation20261216');
-   const observer=share.general||!canObserve?input.observer:share.grant.observer;
+   const observer=share.principal||share.general||!canObserve?input.observer:share.grant.observer;
    const slot=inspectionFormSlots(value).find(item=>item.observer===observer&&
     (input.slotKey?item.key===input.slotKey:input.operation==='read'&&item.period===input.period));
    if(!slot)throw new AccessError('This teacher is not assigned to your inspection schedule.',404);

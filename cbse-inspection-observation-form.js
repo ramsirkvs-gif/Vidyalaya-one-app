@@ -4,22 +4,21 @@ import {miscProformae} from './cbse-inspection-misc-proforma.js';
 
 const host=document.getElementById('inspection-form'),tools=host.querySelector('.proforma-tools'),status=document.getElementById('proforma-status');
 const [shareToken,slotKey]=location.hash.slice(1).split(':');
-const query=new URLSearchParams(location.search),preview=query.has('observer')&&query.has('slot');
-const copy=!preview&&query.get('copy')==='1',mock=!copy&&query.get('mock')==='1',readOnly=preview||copy;
-let activeSlotKey=slotKey;
+const query=new URLSearchParams(location.search),principalMode=query.has('observer')&&query.has('slot');
+const copy=!principalMode&&query.get('copy')==='1',mock=!copy&&query.get('mock')==='1',readOnly=copy;
+let activeSlotKey=principalMode?query.get('slot'):slotKey;
 async function request(operation,values={}){
  let payload={action:'inspection-form',shareToken,slotKey:activeSlotKey,observer:query.get('observer'),period:Number(query.get('period')),operation,...values};
  const headers={'Content-Type':'application/json'};
  if(copy){
   if(operation!=='read')throw Error('This copy is for printing.');
   payload={action:'inspection-share-read',operation:'blank-form',shareToken,observer:query.get('observer'),period:Number(query.get('period'))};
- }else if(preview){
-  if(operation!=='read')throw Error('Principal preview is read-only.');
+ }else if(principalMode){
   const {auth}=await import('./firebase-client.js');
   await auth.authStateReady();
-  if(!auth.currentUser)throw Error('Sign in to the Principal Chamber to view this form.');
+  if(!auth.currentUser)throw Error('Sign in to the Principal Chamber to open this form.');
   headers.Authorization='Bearer '+await auth.currentUser.getIdToken();
-  payload={action:'inspection-observation',inspection:'itanagar',operation:'form-preview',observer:query.get('observer'),slotKey:query.get('slot')};
+  payload.principal=true;
  }
  const response=await fetch('/api/staff-access',{
   method:'POST',credentials:'omit',cache:'no-store',headers,body:JSON.stringify(payload)
@@ -51,9 +50,15 @@ async function openForm(){
  let revision=data.revision,headerRevision=data.headerRevision||0,dirty=false,headerDirty=false,saving=false,uploading=false;
  activeSlotKey=slot.key||activeSlotKey;
  const fields=new Map(),values={...data.values},teacherFields=inspectionTeacherFields(slot.kind);
- const back=el('a',preview?'Back to Principal inspection planner':'Back to inspection schedule');
- back.href=preview?'./?open=inspection-kv1#principal-chamber':'cbse-inspection-kv1.html#'+shareToken;
+ const back=el('a',principalMode?'Back to Principal inspection planner':'Back to inspection schedule');
+ back.href=principalMode?'./?open=inspection-kv1#principal-chamber':'cbse-inspection-kv1.html#'+shareToken;
  tools.append(back,el('h2',slot.teacher+' · '+slot.observerLabel),el('p','P'+slot.period+' · '+slot.time+' · '+slot.lesson));
+ if(copy){
+  const editable=el('a','Open editable observation form');
+  const params=new URLSearchParams(query);params.delete('copy');
+  editable.href=location.pathname+'?'+params+location.hash;
+  tools.append(editable);
+ }
  const upload=el('input'),uploadLabel=el('label','Signed PDF (up to 2 MB)'),uploaded=el('p');
  upload.type='file';upload.accept='application/pdf,.pdf';uploadLabel.append(upload);
  uploaded.textContent=data.signed?'Signed PDF submitted.':'';
@@ -258,7 +263,7 @@ async function openForm(){
   editor.append(signed);
  }
  dirty=canObserve&&!revision;
- status.textContent=copy?'Print this observation form or save it as a PDF to sign.':data.shared?'Fill in Part 1, then enter your staff PIN to save.':mock?'Rehearsal only. Entries on this page are never saved.':preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Save lesson details and comments before printing.';
+ status.textContent=copy?'Print this observation form or save it as a PDF to sign.':data.shared?'Fill in Part 1, then enter your staff PIN to save.':mock?'Rehearsal only. Entries on this page are never saved.':revision?'Saved observation loaded.':'Save lesson details and comments before printing.';
  sync();
  function addField(parent,id,label,{check=false,multiline=false,fixed=false}={}){
   const field=el(multiline?'textarea':'input'),output=el('span',undefined,'proforma-print-value');

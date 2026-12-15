@@ -80,7 +80,7 @@ export function inspectionChartAdmin(panel,request){
      cell.append(input,save,message);
     },
     form:(cell,{formKey,member})=>{
-     const link=el('a','View observation form','inspection-form-link');
+     const link=el('a','Open observation form','inspection-form-link inspection-form-primary');
      link.href='cbse-inspection-observation-form.html?'+new URLSearchParams({observer:member.name,slot:formKey});
      link.target='_blank';link.rel='noopener';
      cell.append(link);
