@@ -202,8 +202,7 @@ export function renderInspectionObservation(host,{data,save}){
    }catch(error){message.textContent=error.message;}
    finally{create.disabled=revoke.disabled=false;}
   }
-  const teacherLink=el('a','Teacher Meet link setup','button');teacherLink.href='cbse-inspection-kv1.html?view=teacher';
-  sharing.append(create,revoke,link,copy,teacherLink,message);form.append(sharing,inspectionChartAdmin(panel,save),inspectionFormAdmin(panel,save));
+  sharing.append(create,revoke,link,copy,message);form.append(sharing,inspectionChartAdmin(panel,save),inspectionFormAdmin(panel,save));
  }
  form.append(scroll,tableActions,reports,attendance);
  host.append(form);

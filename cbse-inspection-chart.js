@@ -50,14 +50,17 @@ export function inspectionWelcome(panel,portraits={}){
  const intro=el('div',undefined,'inspection-welcome-intro'),ac=el('span',undefined,'inspection-ac-portrait');
  ac.setAttribute('role','img');ac.setAttribute('aria-label','Shri Rajender Kumar, Assistant Commissioner');
  const copy=el('div');
- copy.append(el('h2','Welcome to PM SHRI Kendriya Vidyalaya No. 1, Itanagar'),
-  el('p','We warmly welcome Shri Rajender Kumar, Assistant Commissioner, KVS Tinsukia Region, and the members of the Annual Panel Inspection team. Thank you for joining us and sharing your guidance.'),
-  el('p','Shri Rajender Kumar · Assistant Commissioner, KVS Tinsukia Region'));
- intro.append(ac,copy);welcome.append(intro,el('h3','Inspection panel'));
+ copy.append(el('h2','Headed by'),
+  el('strong','Honorable Sh. Rajender Kumar'),
+  el('p','Assistant Commissioner, KVS Regional Office, Tinsukia'),
+  el('p','Virtual participation in the morning assembly and the post-inspection meeting, after all reflections.'));
+ intro.append(ac,copy);
+ welcome.append(intro,el('h3','Respected Members of the Team'),
+  el('p','We warmly welcome the Annual Panel Inspection team to PM SHRI Kendriya Vidyalaya No. 1, Itanagar. Thank you for joining us and sharing your guidance.'));
  const list=el('ol',undefined,'inspection-panel-members');
  for(const member of panel){
   const row=el('li'),{strip,text}=inspectionPhotoStrip(member.title+' '+member.name,portraits.observers?.[member.name]);
-  text.append(el('small',member.role+' · '+member.school),el('small',member.mode==='Virtual'?'Virtual':'In person'));
+  text.append(el('small',member.role+' · '+member.school),el('small',member.mode==='Virtual'?'Virtual · '+member.participation:'Physical presence'));
   row.append(strip);list.append(row);
  }
  welcome.append(list);

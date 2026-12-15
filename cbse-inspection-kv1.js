@@ -29,8 +29,7 @@ function render(data){
 
  existing?.remove();
  const schedule=el('div');schedule.dataset.panelSchedule='';
- schedule.append(el('p',data.dateLabel+' · Annual Panel Inspection'),inspectionWelcome(data.panel,portraits));
- const teacher=el('a','Teacher access · personal PIN');teacher.href='cbse-inspection-kv1.html?view=teacher';schedule.append(teacher);
+ schedule.append(inspectionWelcome(data.panel,portraits));
  const central=inspectionCentralMeet(data.centralMeet);
  if(central)schedule.append(central);
  rehearsal=inspectionRehearsal(data);schedule.append(rehearsal.box);
