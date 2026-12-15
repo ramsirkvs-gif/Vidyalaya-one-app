@@ -61,7 +61,7 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
   if(consolidated){
    const cell=row.insertCell();
    if(slot.onLeave)cell.append(el('strong','On leave','inspection-leave-badge'));
-   else cell.textContent=member?'Scheduled':'General reporting';
+   else cell.textContent=member?'Assigned':'Unassigned';
   }
   const periodCell=row.insertCell(),timeCell=row.insertCell(),venueCell=row.insertCell();
   timeCell.className='inspection-period-time';
