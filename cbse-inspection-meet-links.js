@@ -8,21 +8,22 @@ export function inspectionMeetLink(url,label='Join Google Meet'){
 }
 
 export const inspectionSessions=[
- {label:'Morning assembly',time:'7:50 / 8:00 a.m. IST',style:'assembly'},
- {label:'Post-inspection meeting',time:'2:10 / 2:15 p.m. IST',style:'post'}
+ {label:'Morning assembly',time:'7:50 / 8:00 a.m. IST'},
+ {label:'Post-inspection meeting',time:'2:10 / 2:15 p.m. IST'}
 ];
 
 export function inspectionCentralMeet(url){
+ const link=inspectionMeetLink(url);
+ if(!link)return null;
  const section=el('section',undefined,'inspection-central-meet');
- section.append(el('h2','Central Google Meet'));
- for(const {label,time,style} of inspectionSessions){
-  const link=inspectionMeetLink(url);
-  if(!link)return null;
-  link.classList.add('inspection-session-link','inspection-session-'+style);
+ const sessions=el('span',undefined,'inspection-session-times');
+ for(const {label,time} of inspectionSessions){
   const details=el('span');
   details.append(el('strong',label),el('small',time));
-  link.replaceChildren(details,el('span','Join Google Meet','inspection-session-action'));
-  section.append(link);
+  sessions.append(details);
  }
+ link.classList.add('inspection-session-link','inspection-session-central');
+ link.replaceChildren(sessions,el('span','Join Google Meet','inspection-session-action'));
+ section.append(el('h2','Central Google Meet'),link);
  return section;
 }

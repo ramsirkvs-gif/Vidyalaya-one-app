@@ -73,8 +73,8 @@
  border-radius:12px;color:#fff;text-decoration:none;line-height:1.35;
 }
 .inspection-central-meet .inspection-session-link:last-child {margin-bottom:0}
-.inspection-session-assembly {background:linear-gradient(110deg,#06475e,#0b6555)}
-.inspection-session-post {background:linear-gradient(110deg,#463078,#732d68)}
+.inspection-session-central {background:linear-gradient(110deg,#06475e,#0b6555 60%,#463078)}
+.inspection-session-times {display:flex;flex-wrap:wrap;gap:12px clamp(18px,4vw,44px)}
 .inspection-lesson-plans {background:linear-gradient(110deg,#173d78,#205b93)}
 .inspection-session-link strong {display:block;font-size:clamp(1.1rem,3vw,1.4rem)}
 .inspection-session-link small {display:block;margin-top:4px;color:inherit;font-size:.95rem}
