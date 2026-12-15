@@ -33,6 +33,12 @@ body{margin:0;background:#edf4f4;color:#163744;font:16px/1.5 system-ui,sans-seri
 .proforma-comment-editor textarea:not(.proforma-overlay textarea) {box-sizing:border-box;width:100%;min-height:84px;padding:10px;border:1px solid #97bab4;border-radius:6px;font:inherit;resize:vertical}
 .proforma-comment-editor textarea:disabled {background:#edf5f3;color:#23444e}
 .proforma-comment-editor .proforma-page-save {margin:18px 0 0}
+.proforma-drive-link {
+ display:block;margin:12px 0;padding:13px 16px;border-radius:9px;
+ background:#284581;color:#fff;font-weight:750;text-decoration:none
+}
+.proforma-drive-link:hover {text-decoration:underline}
+.proforma-drive-link:focus-visible {outline:3px solid #144eae;outline-offset:3px}
 .proforma-signed-upload {margin-top:12px}
 .proforma-signed-upload summary {cursor:pointer;font-weight:650}
 .proforma-signed-upload label {display:flex;flex-wrap:wrap}

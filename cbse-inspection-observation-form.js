@@ -49,6 +49,7 @@ async function openForm(){
  }
  if(mock){data.values={};data.revision=0;}
  let revision=data.revision,headerRevision=data.headerRevision||0,dirty=false,headerDirty=false,saving=false,uploading=false;
+ let editingComments=canObserve&&!revision;
  activeSlotKey=slot.key||activeSlotKey;
  const fields=new Map(),values={...data.values},teacherFields=inspectionTeacherFields(slot.kind);
  const back=el('a',principalMode?'← Back to Principal inspection planner':'← Back to main inspection page','proforma-back-link');
@@ -85,9 +86,15 @@ async function openForm(){
   try{
    const comments=Object.fromEntries(Object.entries(values).filter(([key])=>!Object.hasOwn(teacherFields,key)));
    const result=await request('save',{values:comments,expectedRevision:revision});
-   revision=result.revision;dirty=false;observationMessage='Observation saved.';
+   revision=result.revision;dirty=false;editingComments=false;observationMessage='Observation saved.';
   }catch(error){observationMessage=error.message;}
   finally{saving=false;sync();}
+ });
+ const edit=button('Edit comments',()=>{
+  editingComments=true;observationMessage='Editing comments. Save your changes when finished.';
+  sync();
+  const first=[...fields.entries()].find(([id,{field}])=>!Object.hasOwn(teacherFields,id)&&!field.disabled);
+  first?.[1].field.focus();
  });
  const print=button('Print / Save as PDF',async()=>{
   continuation.replaceChildren();
@@ -254,11 +261,15 @@ async function openForm(){
  const commentsActions=el('div',undefined,'proforma-page-save');
  const commentsStatus=el('span');commentsStatus.setAttribute('role','status');
  if(!mock){
-  if(canObserve)commentsActions.append(save);
+  if(canObserve)commentsActions.append(save,edit);
   commentsActions.append(print,commentsStatus);
   editor.append(commentsActions);
  }
  if(canObserve&&!mock){
+  const drive=el('a','Upload PDF · Observation KV 1 Itanagar · 16 Dec 2026','proforma-drive-link');
+  drive.href='https://drive.google.com/drive/folders/1HCpdklfXXhjfUxw34QKKrRqsS0qykEC8?usp=sharing';
+  drive.target='_blank';drive.rel='noopener noreferrer';
+  editor.append(drive);
   const signed=el('details',undefined,'proforma-signed-upload');
   signed.append(el('summary','Upload a signed PDF'),uploadLabel,send,uploaded);
   editor.append(signed);
@@ -296,12 +307,14 @@ async function openForm(){
  }
  function sync(){
   save.disabled=saving||!dirty||uploading;
+  edit.hidden=!revision||editingComments;
+  edit.disabled=saving||uploading;
   saveHeader.disabled=(!canObserve&&!data.shared)||saving||!headerDirty||uploading;
   print.disabled=saving||dirty||headerDirty||canObserve&&!revision||uploading;
   upload.disabled=!revision||dirty||headerDirty||saving||uploading;
   send.disabled=upload.disabled||!upload.files.length;
   for(const [id,{field,fixed}] of fields){
-   const editable=Object.hasOwn(teacherFields,id)?canObserve||data.shared:canObserve;
+   const editable=Object.hasOwn(teacherFields,id)?canObserve||data.shared:canObserve&&editingComments;
    field.disabled=fixed||!editable||saving||uploading;
   }
   teacherName.disabled=teacherPin.disabled=saving||uploading;
