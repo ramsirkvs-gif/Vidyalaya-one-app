@@ -1,5 +1,5 @@
 import {el} from './cbse-ui.js';
-import {renderInspectionChart} from './cbse-inspection-chart.js';
+import {renderInspectionChart,inspectionWelcome} from './cbse-inspection-chart.js';
 import {inspectionCentralMeet,inspectionRehearsal} from './cbse-inspection-meet-links.js';
 
 const button=(text,fn)=>{
@@ -56,7 +56,7 @@ export function inspectionChartAdmin(panel,request){
     rehearsal.replaceChildren(inspectionRehearsal(data).box);
    }
    central.append(label,saveCentral,centralStatus);showStatus();
-   body.replaceChildren(central,meeting,rehearsal,renderInspectionChart(data,{
+   body.replaceChildren(inspectionWelcome(data.panel,data.portraits),central,meeting,rehearsal,renderInspectionChart(data,{
     portraits:data.portraits,
     meet:(cell,{teacher,member,meet,formKey})=>{
      const input=el('input');input.type='url';input.value=meet||'';input.placeholder='Google Meet URL';input.setAttribute('aria-label','Meet link for '+teacher);

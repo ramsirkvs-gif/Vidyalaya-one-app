@@ -1,6 +1,6 @@
 import {el} from './cbse-ui.js';
 import {inspectionMeetLink,inspectionCentralMeet,inspectionRehearsal} from './cbse-inspection-meet-links.js';
-import {renderInspectionChart} from './cbse-inspection-chart.js';
+import {renderInspectionChart,inspectionWelcome} from './cbse-inspection-chart.js';
 
 const host=document.getElementById('inspection-panel'),status=host.querySelector('[role=status]');
 const refreshInterval=3000;
@@ -29,7 +29,7 @@ function render(data){
 
  existing?.remove();
  const schedule=el('div');schedule.dataset.panelSchedule='';
- schedule.append(el('p',data.dateLabel+' · Annual Panel Inspection'));
+ schedule.append(el('p',data.dateLabel+' · Annual Panel Inspection'),inspectionWelcome(data.panel,portraits));
  const teacher=el('a','Teacher access · personal PIN');teacher.href='cbse-inspection-kv1.html?view=teacher';schedule.append(teacher);
  const central=inspectionCentralMeet(data.centralMeet);
  if(central)schedule.append(central);

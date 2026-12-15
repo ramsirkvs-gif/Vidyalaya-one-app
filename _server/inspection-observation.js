@@ -2,11 +2,11 @@ import {createHash} from 'node:crypto';
 import {inspectionProformaKind,inspectionFormFields} from '../cbse-inspection-proforma-model.js';
 
 const itanagarPanel=[
- {name:'Sanjay Kumar',title:'Sh.',role:'Principal',school:'PM SHRI KV Miao',mode:'Virtual',participation:'Morning assembly, selected classroom observations and post-inspection meeting'},
- {name:'Om Prakash',title:'Sh.',role:'Principal',school:'PM SHRI KV Teju',mode:'Physical presence'},
- {name:'Neeraj Singh Meena',title:'Sh.',role:'Principal',school:'KV NERIST',mode:'Physical presence'},
- {name:'Ashutosh Singh',title:'Dr.',role:'Principal',school:'KV No. 2, Imphal',mode:'Virtual',participation:'Morning assembly, selected classroom observations and post-inspection meeting'},
- {name:'Pramod Parashar',title:'Sh.',role:'HM',school:'PM SHRI KV No. 2, Itanagar',mode:'Physical presence'}
+ {name:'Sanjay Kumar',title:'Sh.',role:'Principal',school:'PM SHRI Kendriya Vidyalaya, Miao',mode:'Virtual',participation:'Morning assembly, selected classroom observations and post-inspection meeting'},
+ {name:'Om Prakash',title:'Sh.',role:'Principal',school:'PM SHRI Kendriya Vidyalaya, Tezu',mode:'Physical presence'},
+ {name:'Neeraj Singh Meena',title:'Sh.',role:'Principal',school:'Kendriya Vidyalaya NERIST, Nirjuli',mode:'Physical presence'},
+ {name:'Ashutosh Singh',title:'Dr.',role:'Principal',school:'Kendriya Vidyalaya No. 2, Imphal',mode:'Virtual',participation:'Morning assembly, selected classroom observations and post-inspection meeting'},
+ {name:'Pramod Parashar',title:'Sh.',role:'Headmaster',school:'PM SHRI Kendriya Vidyalaya No. 2, Itanagar',mode:'Physical presence'}
 ];
 export const inspectionObservers=itanagarPanel.map(member=>member.name);
 const observerAliases={'Omprakash':'Om Prakash','Neeraj Meena':'Neeraj Singh Meena'};

@@ -73,3 +73,27 @@
 .inspection-rehearsal {margin:12px 0;padding:12px;border:1px solid #b4d4cf;background:#f3faf8;border-radius:9px}
 .inspection-rehearsal h2 {margin:0 0 5px;font-size:1.05rem}
 .inspection-rehearsal p {margin:5px 0}
+
+.inspection-welcome {
+ background:#e6f3ef;
+ color:#123b3e;
+ padding:clamp(14px,3vw,26px);
+ margin:12px 0 20px;
+ border:1px solid #b4d5cc;
+ border-radius:14px;
+}
+.inspection-welcome-intro {display:flex;align-items:flex-start;gap:16px}
+.inspection-welcome-intro h2 {margin:0 0 4px;font-size:clamp(1.15rem,3vw,1.6rem)}
+.inspection-ac-portrait {
+ width:clamp(64px,14vw,112px);
+ aspect-ratio:1;
+ flex:none;
+ border-radius:9px;
+ background:url("inspection-ac-portrait-source.png") right center/200% 100% no-repeat;
+}
+.inspection-panel-members {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin:10px 0 18px;padding-left:24px}
+.inspection-panel-members li {padding:8px;background:#fff;border:1px solid #c2dbd4;border-radius:8px}
+.inspection-panel-members small {display:block}
+.inspection-event-times {display:grid;grid-template-columns:max-content auto;gap:4px 12px;margin:0;font-weight:700}
+.inspection-event-times dd {margin:0}
+@media(max-width:460px){.inspection-event-times{grid-template-columns:1fr}.inspection-welcome-intro{gap:9px}}

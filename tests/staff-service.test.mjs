@@ -992,7 +992,7 @@ test('observer form links isolate assigned teachers, route the post-specific for
  assert.ok(data.cbse.chamber.inspectionObserverGrants);
 });
 
-test('Principal inspection chart shares portraits only for assigned teachers and verifies form preview access',async()=>{
+test('Principal inspection chart shares observer portraits only and verifies form preview access',async()=>{
  const {service,data}=fixture();
  const admin=input=>service('inspection-observation',{inspection:'itanagar',...input},'principal');
  const photo='data:image/png;base64,iVBORw0KGgo=';
@@ -1001,7 +1001,7 @@ test('Principal inspection chart shares portraits only for assigned teachers and
  await admin({operation:'save',expectedRevision:0,assignments:{'0-0':'Sanjay Kumar'},absent:[]});
  await admin({operation:'save-observer-photo',observer:'Sanjay Kumar',photoData:photo});
  const chart=await admin({operation:'chart'});
- assert.deepEqual(chart.portraits.teachers,{'MR Synthetic Teacher':photo});
+ assert.equal(chart.portraits.teachers,undefined);
  assert.deepEqual(chart.portraits.observers,{'Sanjay Kumar':photo});
  assert.equal(chart.slots['Sanjay Kumar'][0].formKey,'0-0');
  await assert.rejects(service('inspection-observation',{inspection:'itanagar',operation:'form-preview',slotKey:'0-0',observer:'Sanjay Kumar'},'outsider'),{status:403});
