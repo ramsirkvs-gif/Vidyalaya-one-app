@@ -152,12 +152,11 @@
 .inspection-chart-filters button:disabled {opacity:.5;cursor:default}
 .inspection-chart-count {margin:6px 0;font-size:.9rem}
 .inspection-teacher-chart tr[hidden] {display:none}
-.inspection-scroll-guide {margin:10px 0 6px;padding:8px 12px;border:1px solid #b4d1cb;border-radius:8px;background:#e7f4f1}
-.inspection-scroll-guide p {margin:0 0 4px;font-size:.9rem}
-.inspection-scroll-controls {display:flex;align-items:center;gap:8px}
-.inspection-scroll-controls button {min-height:44px;padding:4px 10px;border:1px solid #a4c9c0;border-radius:6px;background:#fff;color:#174c58;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
-.inspection-scroll-controls button:disabled {opacity:.55;cursor:default}
-.inspection-scroll-controls input[type="range"] {flex:1;min-width:0;width:100%;height:28px;min-height:0;padding:0;accent-color:#17665c;cursor:ew-resize}
+.inspection-chart .inspection-chart-scrollbar {
+ box-sizing:border-box;width:100%;height:24px;min-height:0;margin:2px 0 0;
+ padding:0;accent-color:#43766f;cursor:ew-resize
+}
+.inspection-chart .inspection-chart-scrollbar[hidden] {display:none}
 .inspection-chart-scroll {max-height:66vh;overflow:auto;border:1px solid #c0d9d8;border-radius:10px;background:#fff;scrollbar-color:#43766f #e1efed}
 .inspection-chart-scroll::-webkit-scrollbar {width:16px;height:16px}
 .inspection-chart-scroll::-webkit-scrollbar-track {background:#e1efed}
