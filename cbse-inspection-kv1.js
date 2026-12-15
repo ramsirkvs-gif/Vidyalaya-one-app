@@ -1,4 +1,5 @@
 import {el} from './cbse-ui.js';
+import {inspectionMeetLink,inspectionCentralMeet} from './cbse-inspection-meet-links.js';
 
 const host=document.getElementById('inspection-panel'),status=host.querySelector('[role=status]');
 const refreshInterval=3000;
@@ -28,6 +29,8 @@ function render(data){
  existing?.remove();
  const schedule=el('div');schedule.dataset.panelSchedule='';
  schedule.append(el('p',data.dateLabel+' · Annual Panel Inspection'));
+ const central=inspectionCentralMeet(data.centralMeet);
+ if(central)schedule.append(central);
  const overview=el('table',undefined,'inspection-panel-overview'),head=overview.createTHead().insertRow();
  for(const title of ['Observer','Mode']){const cell=el('th',title);cell.scope='col';head.append(cell);}
  const body=overview.createTBody();
@@ -47,12 +50,10 @@ function render(data){
    const list=el('ul');
    for(const {index,teacher,designation,lesson} of visits){
     const visit=el('li','P'+(index+1)+' · '+data.periods[index]+' · '+[teacher,designation,lesson].filter(Boolean).join(' · '));
-    if(member.mode==='Virtual'){
-     const strip=el('div');
-     strip.setAttribute('aria-live','polite');
-     visit.append(strip);
-     meetSlots.push({strip,observer:member.name,index,meet:null});
-    }
+    const strip=el('div');
+    strip.setAttribute('aria-live','polite');
+    visit.append(strip);
+    meetSlots.push({strip,observer:member.name,index,virtual:member.mode==='Virtual',meet:null});
     list.append(visit);
    }
    section.append(list);
@@ -68,10 +69,10 @@ function refreshMeetLinks(data){
   const url=data.slots[slot.observer]?.[slot.index]?.meet||'';
   if(slot.meet===url)continue;
   slot.meet=url;
-  if(/^https:\/\/meet\.google\.com\//.test(url)){
-   const join=el('a','Join Google Meet','inspection-meet-strip');
-   join.href=url;join.target='_blank';join.rel='noopener noreferrer';slot.strip.replaceChildren(join);
-  }else slot.strip.replaceChildren(el('small','Waiting for the teacher’s Meet link.'));
+  const join=inspectionMeetLink(url);
+  slot.strip.replaceChildren();
+  if(join)slot.strip.append(join);
+  else if(slot.virtual)slot.strip.append(el('small','Waiting for a Meet link.'));
  }
 }
 

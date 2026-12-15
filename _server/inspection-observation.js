@@ -17,13 +17,15 @@ export function inspectionPlanForView(plan,inspection){
 }
 
 export const inspectionTeacherName=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/^(?:(?:MR|MRS|MS|MISS|SHRI|SH|SMT|DR)\b[.\s]*)+/,'').replace(/[^\p{L}\p{N}]/gu,'');
+export const validInspectionMeetURL=url=>typeof url==='string'&&/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}(?:\?[a-zA-Z0-9&%=_-]{1,200})?$/.test(url);
+
 export function inspectionMeetAssignments(value,names){
  const {assignments,absent=[]}=inspectionPlanForView(value?.plan,'itanagar');
  return Object.entries(assignments).flatMap(([key,observer])=>{
   const [index,period]=key.split('-').map(Number),teacher=value?.teachers?.[index],member=itanagarPanel.find(person=>person.name===observer);
-  if(member?.mode!=='Virtual'||absent.includes(index)||!teacher?.[2]?.[period]||!names.has(inspectionTeacherName(teacher[0])))return [];
+  if(!member||absent.includes(index)||!teacher?.[2]?.[period]||names&&!names.has(inspectionTeacherName(teacher[0])))return [];
   const saved=value.meets?.[key];
-  return [{key,observer,observerLabel:member.title+' '+observer,period:period+1,time:inspectionPeriods[period],lesson:teacher[2][period],url:saved?.observer===observer?saved.url:''}];
+  return [{key,observer,observerLabel:member.title+' '+observer,teacher:teacher[0],virtual:member.mode==='Virtual',period:period+1,time:inspectionPeriods[period],lesson:teacher[2][period],url:saved?.observer===observer?saved.url:''}];
  });
 }
 
@@ -35,12 +37,12 @@ export function sharedItanagarInspection(value){
  for(const [key,observer] of Object.entries(assignments)){
   const [index,period]=key.split('-').map(Number),teacher=teachers[index];
   if(!absentSet.has(index)&&teacher?.[2]?.[period]){
-   const meet=value.meets?.[key],virtual=itanagarPanel.some(member=>member.name===observer&&member.mode==='Virtual');
-   slots[observer][period]={teacher:teacher[0],designation:designations[index]||'',lesson:teacher[2][period],...(virtual&&meet?.observer===observer?{meet:meet.url}:{})};
+   const meet=value.meets?.[key];
+   slots[observer][period]={teacher:teacher[0],designation:designations[index]||'',lesson:teacher[2][period],...(meet?.observer===observer?{meet:meet.url}:{})};
   }
  }
  const settings=inspectionSettingsFor('itanagar');
- return {ok:true,title:settings.title,dateLabel:settings.dateLabel,panel:itanagarPanel,periods:inspectionPeriods,slots};
+ return {ok:true,title:settings.title,dateLabel:settings.dateLabel,panel:itanagarPanel,periods:inspectionPeriods,slots,centralMeet:value?.centralMeet||''};
 }
 export const inspectionPeriods=['08:20–09:00','09:00–09:40','09:40–10:20','10:20–11:00','11:30–12:10','12:10–12:50','12:50–13:30','13:30–14:10'];
 

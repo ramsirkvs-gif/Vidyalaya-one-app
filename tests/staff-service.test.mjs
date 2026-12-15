@@ -934,3 +934,25 @@ test('only the assigned virtual-observation teacher can save a Meet link with th
  await call({operation:'save',expectedRevision:1,assignments:{'0-0':'Om Prakash','1-1':'Sanjay Kumar'},absent:[]});
  assert.deepEqual(data.cbse.chamber.inspectionObservation20261216.meets,{});
 });
+
+test('Principal can share the central Meet and a classroom Meet for an in-person assignment',async()=>{
+ const {service}=fixture();
+ const call=input=>service('inspection-observation',{inspection:'itanagar',...input},'principal');
+ await call({operation:'import',teachers:[['Synthetic Teacher','Secondary',['X English','','','','','','','']]],observers:['First','Second','Third']});
+ await call({operation:'save',expectedRevision:0,assignments:{'0-0':'Om Prakash'},absent:[]});
+ const central='https://meet.google.com/aaa-bbbb-ccc',url='https://meet.google.com/abc-defg-hij';
+ await assert.rejects(service('inspection-observation',{inspection:'itanagar',operation:'save-central-meet',meetURL:central},'outsider'),{status:403});
+ await call({operation:'save-central-meet',meetURL:central});
+ await call({operation:'save-meet',slotKey:'0-0',observer:'Om Prakash',meetURL:url});
+ const {shareToken}=await call({operation:'share'});
+ const panel=await service('inspection-share-read',{shareToken});
+ assert.equal(panel.centralMeet,central);
+ assert.equal(panel.slots['Om Prakash'][0].meet,url);
+ await service('set-pin',{staffId:'X:one',pin:'123'},'principal');
+ const teacher={operation:'inspection-meet',staffName:'Synthetic Teacher',pin:'123'};
+ const own=await service('pin-submit',{...teacher,meetOperation:'read'});
+ assert.equal(own.centralMeet,central);
+ assert.equal(own.assignments[0].url,url);
+ assert.equal(own.assignments[0].virtual,false);
+ await assert.rejects(service('pin-submit',{...teacher,meetOperation:'save',slotKey:'0-0',observer:'Om Prakash',meetURL:central}),{status:409});
+});
