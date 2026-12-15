@@ -93,6 +93,8 @@ export function renderInspectionObservation(host,{data,save}){
  let revision=data.plan.revision,saving=false,dirty=false;
  const pendingAvailability=new Map();
  const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]),onLeave=new Set(scheduledLeave);
+ let savedAssignments={...assignments};
+ const savedMeetLinks=new Map((data.meetAssignments||[]).map(({key,observer,url})=>[key,{observer,url}]));
  const form=el('form',undefined,'inspection-planner'),status=el('p');
  status.setAttribute('role','status');
  form.onsubmit=event=>event.preventDefault();
@@ -124,7 +126,7 @@ export function renderInspectionObservation(host,{data,save}){
    options(select,observerChoices,assignments[key]||'');
    select.onchange=()=>assign(teacher,period,key,select.value);
    cell.append(el('span',lesson.replaceAll('📍','Room / note: ')),select,mode);
-   cells.push({key,period,select,mode});
+   cells.push({key,period,select,mode,cell});
   }
   controls.push({teacher,availability,cells});
  }
@@ -205,6 +207,7 @@ export function renderInspectionObservation(host,{data,save}){
  assignmentSection.setAttribute('aria-label','Assign classroom observers');
  assignmentSection.append(el('h4','Assign classroom observers'),
   el('p','Find the teacher and choose an observer in the period cell, then select Save assignments.'),
+  ...(virtualObservers.size?[el('p','After saving an online assignment, open Add Google Meet link in that period cell.')]:[]),
   findLeave,scroll,tableActions);
  form.append(assignmentSection,reports,attendance);
  if(panel.length){
@@ -256,6 +259,43 @@ export function renderInspectionObservation(host,{data,save}){
   }else delete assignments[key];
   change();
  }
+ function updateSavedAssignments(plan){
+  savedAssignments={...plan.assignments};
+  for(const [key,link] of savedMeetLinks){
+   if(savedAssignments[key]!==link.observer||plan.absent?.includes(Number(key.split('-')[0])))savedMeetLinks.delete(key);
+  }
+ }
+ function showMeetEditor(control,observer){
+  const {key,period,cell}=control;
+  if((control.meetEditor?.observer||'')===observer)return;
+  control.meetEditor?.box.remove();
+  control.meetEditor=null;
+  if(!observer)return;
+  const box=el('details',undefined,'inspection-cell-meet'),summary=el('summary'),label=el('label','Google Meet URL');
+  const input=el('input'),message=el('small');
+  input.type='url';
+  input.value=savedMeetLinks.get(key)?.url||'';
+  input.setAttribute('aria-label','Google Meet link for '+teachers[Number(key.split('-')[0])][0]+' · Period '+(period+1));
+  label.append(input);
+  summary.textContent=input.value?'Edit Google Meet link':'Add Google Meet link';
+  message.setAttribute('role','status');
+  const controlSave=button('Save Meet link',async()=>{
+   if(saving)return;
+   const meetURL=input.value.trim();
+   saving=true;form.setAttribute('inert','');refresh();
+   message.textContent='Saving Google Meet link…';
+   try{
+    const result=await save({operation:'save-meet',slotKey:key,observer,meetURL});
+    savedMeetLinks.set(key,{observer,url:result.url});
+    input.value=result.url;
+    summary.textContent=result.url?'Edit Google Meet link':'Add Google Meet link';
+    message.textContent=result.url?'Google Meet link saved.':'Google Meet link removed.';
+   }catch(error){message.textContent=error.message;}
+   finally{saving=false;form.removeAttribute('inert');refresh();}
+  });
+  box.append(summary,label,controlSave,message);cell.append(box);
+  control.meetEditor={observer,box};
+ }
  function refresh(){
   const bookings=periods.map(()=>new Map());
   for(const [key,observer] of Object.entries(assignments)){
@@ -265,7 +305,8 @@ export function renderInspectionObservation(host,{data,save}){
   for(const {teacher,availability,cells} of controls){
    const unavailable=absent.has(teacher);
    availability.textContent=unavailable?(onLeave.has(teacher)?'On leave':'Absent'):'';
-   for(const {key,period,select,mode} of cells){
+   for(const cellControl of cells){
+    const {key,period,select,mode}=cellControl;
     for(const [index,[name,label]] of observerChoices.entries()){
      const booking=bookings[period].get(name);
      const text=booking&&booking!==key?'Booked · '+label:label;
@@ -275,6 +316,8 @@ export function renderInspectionObservation(host,{data,save}){
     select.value=observer;
     select.disabled=saving||unavailable;
     mode.hidden=!virtualObservers.has(observer);
+    showMeetEditor(cellControl,!unavailable&&savedAssignments[key]===observer&&virtualObservers.has(observer)?observer:'');
+    mode.textContent=!mode.hidden&&savedAssignments[key]!==observer?'Online · save assignment to add Meet link':'Online';
    }
   }
   for(const {i,availability} of checks){
@@ -299,6 +342,7 @@ export function renderInspectionObservation(host,{data,save}){
   try{
    const result=await save({operation:'save-availability',expectedRevision:revision,changes:Object.fromEntries(pendingAvailability)});
    revision=result.plan.revision;
+   updateSavedAssignments(result.plan);
    absent.clear();
    for(const index of result.plan.absent||[])absent.add(index);
    onLeave.clear();
@@ -318,6 +362,7 @@ export function renderInspectionObservation(host,{data,save}){
   try{
    const result=await save({operation:'save',expectedRevision:revision,assignments});
    revision=result.plan.revision;
+   updateSavedAssignments(result.plan);
    form.dataset.portalDirty='false';dirty=false;
   }catch(error){failure=error.message;}
   finally{

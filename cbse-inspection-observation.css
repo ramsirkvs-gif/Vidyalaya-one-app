@@ -35,6 +35,11 @@
 .inspection-assignment-grid th[scope="row"] {top:auto;background:#e8f1f3;color:#173646;z-index:1}
 .inspection-assignment-grid small[hidden] {display:none}
 .inspection-assignment-grid select {max-width:100%;min-height:42px}
+.inspection-cell-meet {margin-top:7px;padding:6px 8px;border:1px solid #b4d4cf;border-radius:8px;background:#edf7f5}
+.inspection-cell-meet summary {cursor:pointer;color:#174c58;font-weight:700}
+.inspection-assignment-grid .inspection-cell-meet label {margin:6px 0;font-size:.875rem}
+.inspection-assignment-grid .inspection-cell-meet button {margin:4px 0;font-size:.875rem}
+.inspection-cell-meet small:empty {display:none}
 .inspection-teacher-availability {margin-top:16px}
 .inspection-teacher-availability summary {cursor:pointer;font-weight:700}
 .inspection-teacher-availability input[type="search"] {margin:10px 0}
