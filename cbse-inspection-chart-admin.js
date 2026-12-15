@@ -62,6 +62,7 @@ export function inspectionChartAdmin(panel,request){
    }
    central.append(label,saveCentral,centralStatus);showStatus();
    body.replaceChildren(inspectionWelcome(data.panel,data.portraits),central,meeting,renderInspectionChart(data,{
+    fullChartDownload:true,
     portraits:data.portraits,
     meet:(cell,{teacher,member,meet,formKey})=>{
      let savedURL=meet||'';

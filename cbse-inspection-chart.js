@@ -49,7 +49,7 @@ async function downloadInspectionSchedule(data,rows,observer){
  doc.save('KV-1-Itanagar-Inspection-2026-12-16-'+suffix+'.pdf');
 }
 
-export function renderInspectionChart(data,{portraits={},meet,form,filters}){
+export function renderInspectionChart(data,{portraits={},meet,form,filters,fullChartDownload=false}){
  const visits=data.panel.flatMap(member=>(data.slots[member.name]||[])
   .flatMap((slot,index)=>slot?[{...slot,index,member}]:[]))
   .sort((a,b)=>a.index-b.index||a.teacher.localeCompare(b.teacher));
@@ -119,6 +119,19 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters}){
   form(formCell,slot);
  }
  scroll.append(table);
+ if(fullChartDownload){
+  const controls=el('div',undefined,'inspection-chart-filters');
+  const fullPDF=el('button','Download full chart PDF'),error=el('p');
+  fullPDF.type='button';error.setAttribute('role','alert');error.hidden=true;
+  fullPDF.onclick=async()=>{
+   fullPDF.disabled=true;error.hidden=true;
+   try{await downloadInspectionSchedule(data,rows);}
+   catch(failure){error.textContent=failure.message;error.hidden=false;}
+   finally{fullPDF.disabled=false;}
+  };
+  controls.append(fullPDF,error);
+  chart.insertBefore(controls,scroll);
+ }
  if(filters){
   const search=el('input'),searchLabel=el('label','Find a teacher');
   search.type='search';search.name='inspectionTeacherSearch';search.placeholder='Search by teacher name';search.value=filters.query||'';
@@ -127,12 +140,12 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters}){
   picker.name='inspectionObserverFilter';
   options(picker,[['','All observers'],...data.panel.map(member=>[member.name,member.title+' '+member.name])],filters.observer||'');
   pickerLabel.append(picker);
-  const fullPDF=el('button','Download full chart PDF'),observerPDF=el('button','Download observer PDF');
-  fullPDF.type=observerPDF.type='button';
+  const observerPDF=el('button','Download observer PDF');
+  observerPDF.type='button';
   const note=el('p',undefined,'inspection-chart-count');note.setAttribute('role','status');
   const error=el('p',undefined,'inspection-chart-count');error.setAttribute('role','alert');error.hidden=true;
   const controls=el('div',undefined,'inspection-chart-filters');
-  controls.append(searchLabel,pickerLabel,fullPDF,observerPDF);
+  controls.append(searchLabel,pickerLabel,observerPDF);
   chart.insertBefore(controls,scroll);chart.insertBefore(note,scroll);chart.insertBefore(error,scroll);
   const normalise=value=>value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   const prepared=rows.map((slot,i)=>({slot,row:body.rows[i],name:normalise(slot.teacher)}));
@@ -148,18 +161,16 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters}){
     if(visible)count++;
    }
    note.textContent=count?count+' of '+rows.length+' teachers':picker.value&&!selectedRows().length?'No observations assigned to this observer.':'No matching teachers.';
-   fullPDF.disabled=downloading;
    observerPDF.hidden=!picker.value||!selectedRows().length;
    observerPDF.disabled=downloading||observerPDF.hidden;
   }
   async function download(observer){
    downloading=true;error.hidden=true;update();
-   try{await downloadInspectionSchedule(data,observer?selectedRows():rows,observer);}
+   try{await downloadInspectionSchedule(data,selectedRows(),observer);}
    catch(failure){error.textContent=failure.message;error.hidden=false;}
    finally{downloading=false;update();}
   }
   search.oninput=picker.onchange=update;
-  fullPDF.onclick=()=>download();
   observerPDF.onclick=()=>download(data.panel.find(member=>member.name===picker.value));
   update();
  }
