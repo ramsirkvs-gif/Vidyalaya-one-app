@@ -190,9 +190,9 @@ export function renderInspectionObservation(host,{data,save}){
  };
  const availabilitySave=button('Save availability',savePlan),availabilityStatus=el('p');
  availabilityStatus.setAttribute('role','status');
- const availabilityActions=el('div',undefined,'inspection-toolbar');
- availabilityActions.append(search,availabilitySave);
- attendance.append(availabilityActions,availabilityStatus,roster);
+ const availabilityActions=el('div',undefined,'inspection-table-actions inspection-availability-actions');
+ availabilityActions.append(availabilitySave,availabilityStatus);
+ attendance.append(search,roster,availabilityActions);
  const findLeave=button('Mark teacher leave or absence',()=>{
   attendance.open=true;
   search.focus();

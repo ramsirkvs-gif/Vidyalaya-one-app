@@ -37,7 +37,10 @@
 .inspection-assignment-grid select {max-width:100%;min-height:42px}
 .inspection-teacher-availability {margin-top:16px}
 .inspection-teacher-availability summary {cursor:pointer;font-weight:700}
-.inspection-teacher-availability .inspection-toolbar {align-items:center}
+.inspection-teacher-availability input[type="search"] {margin:10px 0}
+.inspection-availability-actions {bottom:env(safe-area-inset-bottom,0px);gap:6px 12px}
+.inspection-availability-actions p {margin:0}
+.roll-workspace .inspection-availability-actions button:not(:disabled) {background:#16695f;color:#fff}
 .inspection-availability-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px}
 .inspection-availability-list label {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px}
 .inspection-availability-list label[hidden] {display:none}
