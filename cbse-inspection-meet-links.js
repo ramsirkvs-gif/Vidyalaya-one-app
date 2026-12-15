@@ -7,11 +7,22 @@ export function inspectionMeetLink(url,label='Join Google Meet'){
  return link;
 }
 
+export const inspectionSessions=[
+ {label:'Morning assembly',time:'7:50 / 8:00 a.m. IST',style:'assembly'},
+ {label:'Post-inspection meeting',time:'2:10 / 2:15 p.m. IST',style:'post'}
+];
+
 export function inspectionCentralMeet(url){
- const morning=inspectionMeetLink(url,'Join morning assembly');
- if(!morning)return null;
  const section=el('section',undefined,'inspection-central-meet');
- section.append(el('h2','Central Google Meet'),morning,inspectionMeetLink(url,'Join post-inspection meeting'),
-  el('small','Both sessions use the same meeting link.'));
+ section.append(el('h2','Central Google Meet'));
+ for(const {label,time,style} of inspectionSessions){
+  const link=inspectionMeetLink(url);
+  if(!link)return null;
+  link.classList.add('inspection-session-link','inspection-session-'+style);
+  const details=el('span');
+  details.append(el('strong',label),el('small',time));
+  link.replaceChildren(details,el('span','Join Google Meet','inspection-session-action'));
+  section.append(link);
+ }
  return section;
 }

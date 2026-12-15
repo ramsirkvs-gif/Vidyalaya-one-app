@@ -46,6 +46,25 @@
 .inspection-panel-overview {width:100%;border-collapse:collapse;background:white;margin:12px 0}
 .inspection-panel-overview th,.inspection-panel-overview td {text-align:left;border-bottom:1px solid #c0d9d8;padding:8px}
 .inspection-meet-strip {display:block;padding:9px 12px;margin:8px 0;background:#17665c;color:white;border-radius:8px;font-weight:700}
+.inspection-central-meet {
+ background:#f2f7ff;border:1px solid #b9cae5;border-radius:14px;
+ padding:clamp(14px,3vw,24px);margin:16px 0;
+}
+.inspection-panel-page section.inspection-central-meet {background:#f2f7ff;padding:clamp(14px,3vw,24px)}
+.inspection-central-meet h2 {margin:0 0 12px;font-size:clamp(1.3rem,3vw,1.7rem)}
+.inspection-central-meet .inspection-session-link {
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;
+ box-sizing:border-box;min-height:94px;padding:16px clamp(14px,3vw,24px);margin:0 0 10px;
+ border-radius:12px;color:#fff;text-decoration:none;line-height:1.35;
+}
+.inspection-central-meet .inspection-session-link:last-child {margin-bottom:0}
+.inspection-session-assembly {background:linear-gradient(110deg,#06475e,#0b6555)}
+.inspection-session-post {background:linear-gradient(110deg,#463078,#732d68)}
+.inspection-session-link strong {display:block;font-size:clamp(1.1rem,3vw,1.4rem)}
+.inspection-session-link small {display:block;margin-top:4px;color:inherit;font-size:.95rem}
+.inspection-session-action {padding:8px 12px;border:1px solid #fff;border-radius:8px;font-size:.9rem}
+.inspection-session-link:hover .inspection-session-action {background:#fff;color:#173646}
+.inspection-session-link:focus-visible {outline:3px solid #144eae;outline-offset:3px}
 .inspection-panel-page li small,.inspection-assignment-grid td small {display:block}
 .inspection-panel-page form {display:grid;gap:10px;margin:12px 0;padding:14px;background:white;border:1px solid #c0d9d8;border-radius:10px}
 .inspection-panel-page form label {display:grid;gap:4px}

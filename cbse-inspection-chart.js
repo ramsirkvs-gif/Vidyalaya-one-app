@@ -1,4 +1,5 @@
 import {el} from './cbse-ui.js';
+import {inspectionSessions} from './cbse-inspection-meet-links.js';
 
 export function inspectionPhotoStrip(name,photo){
  const strip=el('div',undefined,'inspection-photo-strip');
@@ -82,8 +83,7 @@ export function inspectionWelcome(panel,portraits={}){
  }
  welcome.append(list);
  const times=el('dl',undefined,'inspection-event-times');
- times.append(el('dt','Morning assembly'),el('dd','7:50 / 8:00 a.m. IST'),
-  el('dt','Post-inspection meeting'),el('dd','2:10 / 2:15 p.m. IST'));
+ for(const {label,time} of inspectionSessions)times.append(el('dt',label),el('dd',time));
  welcome.append(times);
  return welcome;
 }
