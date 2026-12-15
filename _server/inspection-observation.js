@@ -117,7 +117,12 @@ export function inspectionDraft(current,input,now,{teachers,observers}){
 // Designations follow the original PDF row order. Match the complete roster before applying them.
 const originalRosterHash='4b71d2b02eb73451ffb91e4dc8a1a50d850a05c6d5cffdb46f468a866a3545be';
 const originalDesignations=["PRINCIPAL", "VICE PRINCIPAL", "PGT-ENGLISH", "PGT-ENGLISH", "PGT-HISTORY", "PGT-MATHS", "PGT-GEOGRAPHY", "PGT-COMMERCE", "PGT-HINDI", "PGT-PHYSICS", "PGT-BIOLOGY", "PGT-ECONOMICS", "PGT-COMPUTER SCIENCE", "PGT-CHEMISTRY", "PGT-PHYSICS", "PGT-CHEMISTRY", "PGT-POL.SC.", "PGT-COMPUTER SCIENCE", "TGT-HINDI", "TGT-P&HE", "TGT-WE", "TGT-SANSKRIT", "TGT-ENGLISH", "TGT-ENGLISH", "TGT-ART EDUCATION", "TGT-MATHS", "TGT-SO.SC.", "TGT-HINDI", "TGT-HINDI", "TGT-SO.SC.", "TGT-SO.SC.", "TGT-SCIENCE", "TGT-SCIENCE", "TGT-SO.SC.", "TGT-SCIENCE", "TGT-ENGLISH", "TGT-ENGLISH", "TGT-MATHS", "TGT-MATHS", "TGT-MATHS", "TGT-SANSKRIT", "LIBRARIAN", "SPORTS COACH-1", "SPORTS COACH-2", "YOGA INSTRUCTOR", "COUNSELOR", "SPECIAL EDUCATOR", "NURSE", "PRT", "HEADMASTER (HM)", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT", "PRT MUSIC", "ART INSTRUCTOR", "COMPUTER INSTRUCTOR-2", "COMPUTER INSTRUCTOR-1", "COMPUTER INSTRUCTOR-2", "VOCATIONAL INSTRUCTOR"];
+// Both KV 1 timetable PDFs list employment type in the same order as the imported roster.
+const contractualRows=new Set([11,12,13,14,15,16,17,35,36,37,38,39,40,42,43,44,45,46,47,68,69,70,71,72,73,74,75,76,77,78,79,80]);
+const matchesOriginalRoster=teachers=>createHash('sha256').update(JSON.stringify(teachers.map(row=>row[0]))).digest('hex')===originalRosterHash;
 export function inspectionDesignations(teachers){
- const hash=createHash('sha256').update(JSON.stringify(teachers.map(row=>row[0]))).digest('hex');
- return hash===originalRosterHash?originalDesignations:[];
+ return matchesOriginalRoster(teachers)?originalDesignations:[];
+}
+export function inspectionEmploymentTypes(teachers){
+ return matchesOriginalRoster(teachers)?teachers.map((_,index)=>contractualRows.has(index)?'Contractual':'Permanent'):[];
 }

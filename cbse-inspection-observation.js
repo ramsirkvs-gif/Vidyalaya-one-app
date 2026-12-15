@@ -83,7 +83,7 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
 }
 
 export function renderInspectionObservation(host,{data,save}){
- const {teachers,observers,periods,designations=[],scheduledLeave=[],dateLabel,title,panel=[]}=data;
+ const {teachers,observers,periods,designations=[],employmentTypes,scheduledLeave=[],dateLabel,title,panel=[]}=data;
  const observerLabel=name=>labelFor(name,panel);
  const virtualObservers=new Set(panel.filter(member=>member.mode==='Virtual').map(member=>member.name));
  const observerChoices=[['','Unassigned'],...observers.map(name=>[
@@ -108,7 +108,9 @@ export function renderInspectionObservation(host,{data,save}){
   if(!isObservationRosterEntry(name,designations[teacher]))continue;
   const row=body.insertRow(),heading=el('th',name),availability=el('small');
   heading.scope='row';
-  heading.append(el('small',[designations[teacher],wing].filter(Boolean).join(' · ')),availability);
+  heading.append(el('small',[designations[teacher],wing].filter(Boolean).join(' · ')));
+  if(employmentTypes)heading.append(el('small',employmentTypes[teacher]||'Employment type not recorded'));
+  heading.append(availability);
   row.append(heading);
   const cells=[];
   for(const [period] of periods.entries()){
