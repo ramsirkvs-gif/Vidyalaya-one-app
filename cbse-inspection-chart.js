@@ -120,6 +120,12 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters,fullC
   form(formCell,slot);
  }
  scroll.append(table);
+ function sizeTableWindow(){
+  const rows=Array.from(body.rows).filter(row=>!row.hidden).slice(0,3);
+  const contentHeight=headers.getBoundingClientRect().height+
+   rows.reduce((height,row)=>height+row.getBoundingClientRect().height,0);
+  if(contentHeight)scroll.style.maxHeight=Math.ceil(contentHeight+Math.max(2,scroll.offsetHeight-scroll.clientHeight))+'px';
+ }
  if(fullChartDownload){
   const controls=el('div',undefined,'inspection-chart-filters');
   const fullPDF=el('button','Download full chart PDF'),error=el('p');
@@ -164,6 +170,7 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters,fullC
    note.textContent=count?count+' of '+rows.length+' teachers':picker.value&&!selectedRows().length?'No observations assigned to this observer.':'No matching teachers.';
    observerPDF.hidden=!picker.value||!selectedRows().length;
    observerPDF.disabled=downloading||observerPDF.hidden;
+   sizeTableWindow();
   }
   async function download(observer){
    downloading=true;error.hidden=true;update();
@@ -178,6 +185,12 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters,fullC
  const scrollbar=el('input',undefined,'inspection-chart-scrollbar');
  scrollbar.type='range';scrollbar.min='0';scrollbar.hidden=true;
  scrollbar.setAttribute('aria-label','Scroll the teacher table horizontally');
+ const sideBar=el('input',undefined,'inspection-chart-scrollbar inspection-chart-scrollbar-side');
+ sideBar.type='range';sideBar.min='0';sideBar.hidden=true;
+ sideBar.setAttribute('aria-label','Scroll the teacher table vertically');
+ const window=el('div',undefined,'inspection-chart-window');
+ scroll.replaceWith(window);
+ window.append(scroll,sideBar);
  chart.append(scrollbar);
  function syncScrollbar(){
   const max=Math.max(0,scroll.scrollWidth-scroll.clientWidth);
@@ -185,11 +198,18 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters,fullC
   scrollbar.hidden=!max||nativeBarVisible;
   scrollbar.max=String(max);
   scrollbar.value=String(Math.round(scroll.scrollLeft));
+  const verticalMax=Math.max(0,scroll.scrollHeight-scroll.clientHeight);
+  const nativeSideBarVisible=scroll.offsetWidth-scroll.clientWidth>2;
+  sideBar.hidden=!verticalMax||nativeSideBarVisible;
+  sideBar.max=String(verticalMax);
+  sideBar.value=String(Math.round(scroll.scrollTop));
  }
  scrollbar.oninput=()=>{scroll.scrollLeft=Number(scrollbar.value);};
+ sideBar.oninput=()=>{scroll.scrollTop=Number(sideBar.value);};
  scroll.addEventListener('scroll',syncScrollbar,{passive:true});
- const resize=new ResizeObserver(syncScrollbar);
+ const resize=new ResizeObserver(()=>{sizeTableWindow();syncScrollbar();});
  resize.observe(scroll);
+ resize.observe(table);
  return chart;
 }
 

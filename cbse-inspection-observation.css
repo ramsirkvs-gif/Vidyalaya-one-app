@@ -157,6 +157,11 @@
  padding:0;accent-color:#43766f;cursor:ew-resize
 }
 .inspection-chart .inspection-chart-scrollbar[hidden] {display:none}
+.inspection-chart-window {display:flex;align-items:stretch;gap:3px}
+.inspection-chart-window .inspection-chart-scroll {flex:1;min-width:0;box-sizing:border-box}
+.inspection-chart .inspection-chart-scrollbar-side {
+ flex:none;width:20px;height:auto;margin:0;writing-mode:vertical-lr;cursor:ns-resize
+}
 .inspection-chart-scroll {max-height:66vh;overflow:auto;border:1px solid #c0d9d8;border-radius:10px;background:#fff;scrollbar-color:#43766f #e1efed}
 .inspection-chart-scroll::-webkit-scrollbar {width:16px;height:16px}
 .inspection-chart-scroll::-webkit-scrollbar-track {background:#e1efed}
