@@ -64,3 +64,9 @@
 .inspection-teacher-chart tbody th {background:#f7fbfa}
 .inspection-teacher-chart small {display:block;margin-top:4px;font-weight:400}
 .inspection-teacher-chart .inspection-meet-strip,.inspection-teacher-chart .inspection-form-link {margin:0;white-space:nowrap}
+.inspection-photo-strip {display:flex;align-items:flex-start;gap:.6rem}
+.inspection-photo-strip img,.inspection-photo-placeholder {width:42px;height:42px;flex:0 0 42px;border-radius:8px}
+.inspection-photo-strip img {object-fit:cover}
+.inspection-photo-placeholder {display:grid;place-items:center;background:#d9ebe8;color:#174c58;font-size:.82rem;font-weight:750}
+.inspection-teacher-chart td>input {box-sizing:border-box;width:100%;min-width:130px}
+.inspection-teacher-chart td>button {margin-top:4px}

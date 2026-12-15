@@ -989,3 +989,24 @@ test('observer form links isolate assigned teachers, route the post-specific for
  assert.equal((await admin({operation:'download-signed-form',observer:'Sanjay Kumar',slotKey:'0-0'})).name,'Signed-observation-P1.pdf');
  assert.ok(data.cbse.chamber.inspectionObserverGrants);
 });
+
+test('Principal inspection chart shares portraits only for assigned teachers and verifies form preview access',async()=>{
+ const {service,data}=fixture();
+ const admin=input=>service('inspection-observation',{inspection:'itanagar',...input},'principal');
+ const photo='data:image/png;base64,iVBORw0KGgo=';
+ data.cbse.mission.staffPhotos={'X:one':{data:photo},'X:unassigned':{data:photo}};
+ await admin({operation:'import',teachers:[['MR Synthetic Teacher','Secondary',['X English','','','','','','','']]],observers:['One','Two','Three']});
+ await admin({operation:'save',expectedRevision:0,assignments:{'0-0':'Sanjay Kumar'},absent:[]});
+ await admin({operation:'save-observer-photo',observer:'Sanjay Kumar',photoData:photo});
+ const chart=await admin({operation:'chart'});
+ assert.deepEqual(chart.portraits.teachers,{'MR Synthetic Teacher':photo});
+ assert.deepEqual(chart.portraits.observers,{'Sanjay Kumar':photo});
+ assert.equal(chart.slots['Sanjay Kumar'][0].formKey,'0-0');
+ await assert.rejects(service('inspection-observation',{inspection:'itanagar',operation:'form-preview',slotKey:'0-0',observer:'Sanjay Kumar'},'outsider'),{status:403});
+ const view=await admin({operation:'form-preview',slotKey:'0-0',observer:'Sanjay Kumar'});
+ assert.equal(view.slot.teacher,'MR Synthetic Teacher');
+ const {shareToken}=await admin({operation:'share'});
+ await assert.rejects(service('inspection-share-read',{operation:'photos'}),{status:404});
+ const shared=await service('inspection-share-read',{operation:'photos',shareToken});
+ assert.deepEqual(shared.portraits,chart.portraits);
+});

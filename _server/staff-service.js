@@ -1488,6 +1488,26 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!saved.committed)throw new AccessError('This form was updated elsewhere. Copy your changes before reopening it.',409);
    return {ok:true,revision:saved.snapshot.val().revision};
   }
+  const inspectionPhotoData=value=>typeof value==='string'&&value.length<=45000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)?value:'';
+  async function inspectionPortraits(value){
+   const [staff,photos,observerPhotos]=await Promise.all([directoryStaff(),read('cbse/mission/staffPhotos'),read('cbse/chamber/inspectionObserverPhotos')]);
+   const people=Object.entries(staff);
+   const teachers={};
+   for(const {teacher} of inspectionFormSlots(value)){
+    const key=inspectionTeacherName(teacher);
+    const matches=people.filter(([,person])=>person.status==='active'&&inspectionTeacherName(person.name)===key);
+    if(!matches.length)continue;
+    const identities=rollStaffIdentityIds(staff,matches[0][0]);
+    if(matches.some(([id])=>!identities.includes(id)))continue;
+    const photo=identities.map(id=>inspectionPhotoData(photos?.[id]?.data)).find(Boolean);
+    if(photo)teachers[teacher]=photo;
+   }
+   const observers=Object.fromEntries(inspectionSettingsFor('itanagar').observers.flatMap((name,index)=>{
+    const photo=inspectionPhotoData(observerPhotos?.[index]);
+    return photo?[[name,photo]]:[];
+   }));
+   return {teachers,observers};
+  }
   if(action==='inspection-share-read'){
    const shareToken=input.shareToken;
    if(typeof shareToken!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(shareToken))throw new AccessError('Open the full inspection link shared by the Principal.',404);
@@ -1497,6 +1517,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const grant=initialLink||share?.expiresAt>now()&&share.digest===digest?null:await observerFormGrant(shareToken);
    if(!initialLink&&(!share||share.expiresAt<=now()||share.digest!==digest)&&!grant)throw new AccessError('This inspection link is invalid or has expired.',404);
    const value=await read('cbse/chamber/inspectionObservation20261216');
+   if(input.operation==='photos')return {ok:true,portraits:await inspectionPortraits(value)};
    const result=sharedItanagarInspection(value);
    if(grant)for(const slot of inspectionFormSlots(value).filter(item=>item.observer===grant.observer)){
     result.slots[slot.observer][slot.period-1].formKey=slot.key;
@@ -1509,6 +1530,23 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const settings=inspectionSettingsFor(inspection);
    if(!settings)throw new AccessError('Choose an inspection.',400);
    const path='cbse/chamber/inspectionObservation'+settings.date.replaceAll('-','');
+   if(inspection==='itanagar'&&input.operation==='chart'){
+    const value=await read(path),chart=sharedItanagarInspection(value);
+    for(const slot of inspectionFormSlots(value))chart.slots[slot.observer][slot.period-1].formKey=slot.key;
+    return {...chart,portraits:await inspectionPortraits(value)};
+   }
+   if(inspection==='itanagar'&&input.operation==='save-observer-photo'){
+    const index=settings.observers.indexOf(input.observer),photo=inspectionPhotoData(input.photoData);
+    if(index<0||!photo)throw new AccessError('Choose an observer and a valid portrait.',400);
+    await db.ref('cbse/chamber/inspectionObserverPhotos/'+index).set(photo);
+    return {ok:true};
+   }
+   if(inspection==='itanagar'&&input.operation==='form-preview'){
+    const slot=inspectionFormSlots(await read(path)).find(item=>item.key===input.slotKey&&item.observer===input.observer);
+    if(!slot)throw new AccessError('This observation is no longer assigned.',404);
+    const record=await read('cbse/chamber/inspectionForms20261216/'+inspectionFormId(slot.observer,slot.key));
+    return {ok:true,slot,values:record?.values||{},revision:record?.revision||0};
+   }
    if(inspection==='itanagar'&&input.operation==='observer-form-link'){
     if(!settings.observers.includes(input.observer))throw new AccessError('Choose an inspector from the panel.',400);
     const shareToken=randomBytes(32).toString('base64url');

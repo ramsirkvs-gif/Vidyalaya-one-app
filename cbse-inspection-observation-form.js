@@ -4,10 +4,20 @@ import {miscProformae} from './cbse-inspection-misc-proforma.js';
 
 const host=document.getElementById('inspection-form'),tools=host.querySelector('.proforma-tools'),status=document.getElementById('proforma-status');
 const [shareToken,slotKey]=location.hash.slice(1).split(':');
+const query=new URLSearchParams(location.search),preview=query.has('observer')&&query.has('slot');
 async function request(operation,values={}){
+ let payload={action:'inspection-form',shareToken,slotKey,operation,...values};
+ const headers={'Content-Type':'application/json'};
+ if(preview){
+  if(operation!=='read')throw Error('Principal preview is read-only.');
+  const {auth}=await import('./firebase-client.js');
+  await auth.authStateReady();
+  if(!auth.currentUser)throw Error('Sign in to the Principal Chamber to view this form.');
+  headers.Authorization='Bearer '+await auth.currentUser.getIdToken();
+  payload={action:'inspection-observation',inspection:'itanagar',operation:'form-preview',observer:query.get('observer'),slotKey:query.get('slot')};
+ }
  const response=await fetch('/api/staff-access',{
-  method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({action:'inspection-form',shareToken,slotKey,operation,...values})
+  method:'POST',credentials:'omit',cache:'no-store',headers,body:JSON.stringify(payload)
  });
  const result=await response.json();
  if(!response.ok)throw Error(result.error||'The observation could not be saved.');
@@ -20,7 +30,8 @@ async function openForm(){
  const data=await request('read'),{slot}=data;
  let revision=data.revision,dirty=false,saving=false,uploading=false;
  const fields=new Map(),values={...data.values};
- const back=el('a','Back to my inspection schedule');back.href='cbse-inspection-kv1.html#'+shareToken;
+ const back=el('a',preview?'Back to Principal inspection planner':'Back to my inspection schedule');
+ back.href=preview?'./?open=inspection-kv1#principal-chamber':'cbse-inspection-kv1.html#'+shareToken;
  tools.append(back,el('h2',slot.teacher+' · '+slot.observerLabel),el('p','P'+slot.period+' · '+slot.time+' · '+slot.lesson));
  const controls=el('div',undefined,'proforma-actions'),upload=el('input'),uploadLabel=el('label','Signed PDF (up to 2 MB)'),uploaded=el('p');
  upload.type='file';upload.accept='application/pdf,.pdf';uploadLabel.append(upload);
@@ -73,7 +84,7 @@ async function openForm(){
   finally{uploading=false;sync();}
  });
  upload.onchange=sync;
- controls.append(save,print,uploadLabel,send,uploaded);
+ if(preview)controls.append(print);else controls.append(save,print,uploadLabel,send,uploaded);
  tools.append(controls);
  const sheets=el('div',undefined,slot.kind==='classroom'?'proforma-sheets classroom-proforma':'proforma-sheets misc-proforma');
  const continuation=el('section',undefined,'proforma-continuation');
@@ -122,8 +133,8 @@ async function openForm(){
    sheets.append(table);
   }
  }
- dirty=!revision;
- status.textContent=revision?'Saved observation loaded.':'Complete the observation and save before printing.';
+ dirty=!preview&&!revision;
+ status.textContent=preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Complete the observation and save before printing.';
  sync();
  function addField(parent,id,label,{check=false,multiline=false}={}){
   const field=el(multiline?'textarea':'input'),output=el('span',undefined,'proforma-print-value');
@@ -145,10 +156,10 @@ async function openForm(){
  }
  function sync(){
   save.disabled=saving||!dirty||uploading;
-  print.disabled=saving||dirty||!revision||uploading;
+  print.disabled=saving||dirty||!preview&&!revision||uploading;
   upload.disabled=!revision||dirty||saving||uploading;
   send.disabled=upload.disabled||!upload.files.length;
-  for(const {field} of fields.values())field.disabled=saving||uploading;
+  for(const {field} of fields.values())field.disabled=preview||saving||uploading;
  }
  window.addEventListener('beforeunload',event=>{if(dirty||saving||uploading){event.preventDefault();event.returnValue='';}});
 }

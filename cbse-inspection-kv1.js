@@ -1,14 +1,15 @@
 import {el} from './cbse-ui.js';
 import {inspectionMeetLink,inspectionCentralMeet} from './cbse-inspection-meet-links.js';
+import {renderInspectionChart} from './cbse-inspection-chart.js';
 
 const host=document.getElementById('inspection-panel'),status=host.querySelector('[role=status]');
 const refreshInterval=3000;
-let timer,loading=false,scheduleKey='',meetSlots=[];
-async function load(shareToken){
+let timer,loading=false,scheduleKey='',meetSlots=[],portraits={},portraitToken='',portraitRequestAt=0,latestSchedule;
+async function load(shareToken,operation){
  if(!shareToken)throw Error('Open the full inspection link shared by the Principal.');
  const response=await fetch('/api/staff-access',{
   method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({action:'inspection-share-read',shareToken})
+  body:JSON.stringify({action:'inspection-share-read',shareToken,operation})
  });
  const data=await response.json();
  if(!response.ok){
@@ -31,41 +32,19 @@ function render(data){
  schedule.append(el('p',data.dateLabel+' · Annual Panel Inspection'));
  const central=inspectionCentralMeet(data.centralMeet);
  if(central)schedule.append(central);
- const visits=data.panel.flatMap(member=>(data.slots[member.name]||[])
-  .flatMap((slot,index)=>slot?[{...slot,index,member}]:[]))
-  .sort((a,b)=>a.index-b.index||a.teacher.localeCompare(b.teacher));
- if(!visits.length)schedule.append(el('p','No classroom observations assigned yet.'));
- else{
-  const scroll=el('div',undefined,'inspection-chart-scroll');
-  scroll.tabIndex=0;
-  scroll.setAttribute('aria-label','Teacher inspection chart');
-  const table=el('table',undefined,'inspection-panel-overview inspection-teacher-chart');
-  table.createCaption().textContent='Teacher inspection chart';
-  const headers=table.createTHead().insertRow();
-  for(const title of ['Teacher being observed','Observer','Mode','Google Meet','Observation form']){
-   const cell=el('th',title);cell.scope='col';headers.append(cell);
+ schedule.append(renderInspectionChart(data,{
+  portraits,
+  meet:(strip,{member,index})=>{
+   strip.setAttribute('aria-live','polite');
+   meetSlots.push({strip,observer:member.name,index,meet:null});
+  },
+  form:(cell,{formKey})=>{
+   if(!formKey){cell.append(el('small','Use the assigned observer’s link'));return;}
+   const link=el('a','Fill observation form','inspection-form-link');
+   link.href='cbse-inspection-observation-form.html#'+location.hash.slice(1)+':'+formKey;
+   cell.append(link);
   }
-  const body=table.createTBody();
-  for(const {index,teacher,designation,lesson,formKey,member} of visits){
-   const row=body.insertRow(),teacherCell=el('th',teacher),virtual=member.mode==='Virtual';
-   teacherCell.scope='row';
-   if(designation)teacherCell.append(el('small',designation));
-   teacherCell.append(el('small','P'+(index+1)+' · '+data.periods[index]+' · '+lesson));
-   row.append(teacherCell);
-   const observer=row.insertCell();observer.append(el('strong',member.title+' '+member.name),el('small',member.role+' · '+member.school));
-   row.insertCell().textContent=virtual?'Virtual':'In person';
-   const strip=row.insertCell();strip.setAttribute('aria-live','polite');
-   if(virtual)meetSlots.push({strip,observer:member.name,index,meet:null});
-   else strip.textContent='—';
-   const forms=row.insertCell();
-   if(formKey){
-    const link=el('a','Fill observation form','inspection-form-link');
-    link.href='cbse-inspection-observation-form.html#'+location.hash.slice(1)+':'+formKey;
-    forms.append(link);
-   }else forms.append(el('small','Use the assigned observer’s link'));
-  }
-  scroll.append(table);schedule.append(scroll);
- }
+ }));
  host.append(schedule);
  refreshMeetLinks(data);
 }
@@ -96,7 +75,17 @@ async function refresh(){
  try{
   const data=await load(shareToken);
   if(shareToken!==location.hash.slice(1))return;
-  render(data);
+  if(portraitToken!==shareToken){portraitToken=shareToken;portraits={};portraitRequestAt=0;scheduleKey='';}
+  latestSchedule=data;render(data);
+  if(Date.now()-portraitRequestAt>=15000){
+   portraitRequestAt=Date.now();
+   void load(shareToken,'photos').then(result=>{
+    if(shareToken!==location.hash.slice(1)||JSON.stringify(portraits)===JSON.stringify(result.portraits))return;
+    portraits=result.portraits||{};scheduleKey='';
+    const current=host.querySelector('[data-panel-schedule]');
+    if(current)render(latestSchedule);
+   }).catch(()=>{});
+  }
   status.hidden=true;
  }catch(error){
   if(shareToken!==location.hash.slice(1))return;
