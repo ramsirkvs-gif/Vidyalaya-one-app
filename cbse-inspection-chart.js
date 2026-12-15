@@ -123,8 +123,8 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters}){
   const search=el('input'),searchLabel=el('label','Find a teacher');
   search.type='search';search.name='inspectionTeacherSearch';search.placeholder='Search by teacher name';search.value=filters.query||'';
   searchLabel.append(search);
-  const picker=el('select'),pickerLabel=el('label','Observer');
-  picker.name='inspectionObserverFilter';picker.setAttribute('aria-label','Observer');
+  const picker=el('select'),pickerLabel=el('label','Select observer’s name');
+  picker.name='inspectionObserverFilter';
   options(picker,[['','All observers'],...data.panel.map(member=>[member.name,member.title+' '+member.name])],filters.observer||'');
   pickerLabel.append(picker);
   const fullPDF=el('button','Download full chart PDF'),observerPDF=el('button','Download observer PDF');
