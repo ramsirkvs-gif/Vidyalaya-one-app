@@ -1,11 +1,11 @@
 import {el,options} from './cbse-ui.js';
-import {pdfLibrary} from './cbse-task-report-pdf.js';
 import {inspectionSessions} from './cbse-inspection-meet-links.js';
 
 const specialProformaLabels={art:'Art',music:'Music',phe:'P&HE',we:'Work Experience',library:'Library'};
 
-export function inspectionPhotoStrip(name,photo){
+export function inspectionPhotoStrip(name,photo,observer){
  const strip=el('div',undefined,'inspection-photo-strip');
+ if(observer)strip.dataset.observerPortrait=observer;
  if(/^data:image\/(?:jpeg|png|webp);base64,/.test(photo||'')){
   const image=el('img');image.src=photo;image.alt='';image.loading='lazy';strip.append(image);
  }else{
@@ -19,6 +19,7 @@ export function inspectionPhotoStrip(name,photo){
 const observationStatus=row=>row.onLeave?'On leave':row.member?'Assigned':'Unassigned';
 
 async function downloadInspectionSchedule(data,rows,observer){
+ const {pdfLibrary}=await import('./cbse-task-report-pdf.js');
  const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
  const title=observer?'Observer schedule · '+observer.title+' '+observer.name:'Teacher inspection chart · Full roster';
  doc.setProperties({title});
@@ -108,7 +109,7 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters,fullC
   if(subject)venueCell.append(el('small',subject));
   for(const note of venueNotes)if(note)venueCell.append(el('small',note));
   const virtual=member.mode==='Virtual';
-  const observerStrip=inspectionPhotoStrip(member.title+' '+member.name,portraits.observers?.[member.name]);
+  const observerStrip=inspectionPhotoStrip(member.title+' '+member.name,portraits.observers?.[member.name],member.name);
   observerStrip.text.append(el('small',member.role+' · '+member.school));row.insertCell().append(observerStrip.strip);
   row.insertCell().textContent=virtual?'Virtual':'In person';
   const meetCell=row.insertCell();
@@ -209,7 +210,7 @@ export function inspectionWelcome(panel,portraits={}){
   el('p','We warmly welcome the Annual Panel Inspection team to PM SHRI Kendriya Vidyalaya No. 1, Itanagar. Thank you for joining us and sharing your guidance.'));
  const list=el('ol',undefined,'inspection-panel-members');
  for(const member of panel){
-  const row=el('li'),{strip,text}=inspectionPhotoStrip(member.title+' '+member.name,portraits.observers?.[member.name]);
+  const row=el('li'),{strip,text}=inspectionPhotoStrip(member.title+' '+member.name,portraits.observers?.[member.name],member.name);
   text.append(el('small',member.role+' · '+member.school),el('small',member.mode==='Virtual'?'Virtual · '+member.participation:'Physical presence'));
   row.append(strip);list.append(row);
  }

@@ -1,9 +1,10 @@
 import {el} from './cbse-ui.js';
 import {inspectionMeetLink,inspectionCentralMeet} from './cbse-inspection-meet-links.js';
-import {renderInspectionChart,inspectionWelcome} from './cbse-inspection-chart.js';
+import {renderInspectionChart,inspectionWelcome,inspectionPhotoStrip} from './cbse-inspection-chart.js';
 
 const host=document.getElementById('inspection-panel'),status=host.querySelector('[role=status]');
 const refreshInterval=2000;
+const portraitRefreshInterval=60000;
 const chartFilters={};
 let timer,loading=false,scheduleKey='',meetSlots=[],portraits={},portraitToken='',portraitRequestAt=0,latestSchedule;
 async function load(shareToken,operation){
@@ -110,14 +111,20 @@ async function refresh(){
   if(shareToken!==location.hash.slice(1))return;
   if(portraitToken!==shareToken){portraitToken=shareToken;portraits={};portraitRequestAt=0;scheduleKey='';chartFilters.query=chartFilters.observer='';}
   latestSchedule=data;render(data);
-  if(data.published!==false&&Date.now()-portraitRequestAt>=15000){
+  if(data.published!==false&&Date.now()-portraitRequestAt>=portraitRefreshInterval){
    portraitRequestAt=Date.now();
    void load(shareToken,'photos').then(result=>{
     if(shareToken!==location.hash.slice(1)||latestSchedule?.published===false||result.published===false||JSON.stringify(portraits)===JSON.stringify(result.portraits))return;
-    portraits=result.portraits||{};scheduleKey='';
-    const current=host.querySelector('[data-panel-schedule]');
-    if(current)render(latestSchedule);
-   }).catch(()=>{});
+    portraits=result.portraits||{};
+    for(const strip of host.querySelectorAll('[data-observer-portrait]')){
+     const member=latestSchedule.panel.find(person=>person.name===strip.dataset.observerPortrait);
+     if(!member)continue;
+     const photo=inspectionPhotoStrip(member.title+' '+member.name,portraits.observers?.[member.name]).strip.firstElementChild;
+     strip.firstElementChild.replaceWith(photo);
+    }
+   }).catch(()=>{
+    if(shareToken===portraitToken)portraitRequestAt=Date.now()-portraitRefreshInterval+15000;
+   });
   }
   status.hidden=true;
  }catch(error){
