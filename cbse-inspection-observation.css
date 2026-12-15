@@ -43,6 +43,25 @@
 .inspection-assignment-section p {margin:0 0 10px}
 .inspection-assignment-section > button {margin-bottom:10px}
 .inspection-assignment-section .inspection-table-actions p {margin:0}
+.roll-workspace form.inspection-planner {max-width:none}
+.inspection-assignment-layout {
+ display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px
+}
+.inspection-assignment-grid-area {flex:1 1 410px;min-width:0}
+.inspection-observer-load {
+ flex:1 1 180px;max-width:220px;padding:12px;
+ border:1px solid #b7cdd0;border-radius:10px;background:#eef6f5
+}
+.inspection-observer-load h5 {margin:0 0 8px;font-size:1rem}
+.inspection-observer-load dl {margin:0}
+.inspection-observer-load dl > div {
+ display:flex;justify-content:space-between;align-items:center;gap:8px;
+ padding:7px 0;border-top:1px solid #c9dedb
+}
+.inspection-observer-load dd {
+ margin:0;min-width:2ch;padding:2px 6px;border-radius:6px;background:#17665c;
+ color:white;text-align:center;font-weight:700;font-variant-numeric:tabular-nums
+}
 .inspection-assignment-grid thead th:nth-child(4n+2),.inspection-assignment-grid thead th:nth-child(4n+3) {background:#17665c}
 .inspection-assignment-grid thead th:nth-child(4n+4),.inspection-assignment-grid thead th:nth-child(4n+5) {background:#453977}
 .inspection-assignment-grid {table-layout:fixed;min-width:1870px!important}

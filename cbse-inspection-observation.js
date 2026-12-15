@@ -141,6 +141,20 @@ export function renderInspectionObservation(host,{data,save}){
  tableActions.append(saveButton);
  if(panel.length)tableActions.append(clearAssignments);
  tableActions.append(status);
+ const assignmentLayout=el('div',undefined,'inspection-assignment-layout');
+ const assignmentGrid=el('div',undefined,'inspection-assignment-grid-area');
+ assignmentGrid.append(scroll,tableActions);
+ const loadSidebar=el('aside',undefined,'inspection-observer-load'),loadList=el('dl');
+ loadSidebar.setAttribute('aria-label','Observer assignment totals');
+ const loadCounts=new Map();
+ for(const observer of observers){
+  const count=el('dd','0'),entry=el('div');
+  entry.append(el('dt',observerLabel(observer)),count);
+  loadCounts.set(observer,count);
+  loadList.append(entry);
+ }
+ loadSidebar.append(el('h5','Observer load'),loadList);
+ assignmentLayout.append(assignmentGrid,loadSidebar);
  const reports=el('div',undefined,'inspection-report-actions');
  const printButtons=observers.map(observer=>button('A4 PDF · '+observerLabel(observer),async()=>{
   const report=periods.map((_,period)=>{
@@ -226,7 +240,7 @@ export function renderInspectionObservation(host,{data,save}){
  assignmentSection.append(el('h4','Assign classroom observers'),
   el('p','Find the teacher and choose an observer in the period cell, then select Save assignments.'),
   ...(virtualObservers.size?[el('p','After saving an online assignment, open Add Google Meet link in that period cell.')]:[]),
-  findLeave,scroll,tableActions);
+  findLeave,assignmentLayout);
  form.append(assignmentSection,reports,attendance);
  if(panel.length){
   const sharing=el('section',undefined,'inspection-table-actions'),message=el('p');
@@ -323,10 +337,14 @@ export function renderInspectionObservation(host,{data,save}){
  }
  function refresh(){
   const bookings=periods.map(()=>new Map());
+  const totals=new Map(observers.map(observer=>[observer,0]));
   for(const [key,observer] of Object.entries(assignments)){
    const [teacher,period]=key.split('-').map(Number);
-   if(!absent.has(teacher))bookings[period]?.set(observer,key);
+   if(absent.has(teacher)||!bookings[period])continue;
+   bookings[period].set(observer,key);
+   if(totals.has(observer))totals.set(observer,totals.get(observer)+1);
   }
+  for(const [observer,count] of loadCounts)count.textContent=totals.get(observer);
   for(const {teacher,availability,cells} of controls){
    const unavailable=absent.has(teacher);
    availability.textContent=unavailable?(onLeave.has(teacher)?'On leave':'Absent'):'';
