@@ -34,13 +34,14 @@ const button=(label,action)=>{
 };
 async function openForm(){
  const data=await request('read'),{slot}=data;
- const canObserve=!readOnly&&!data.shared;
- let teacherSession;
+ const canObserve=!readOnly&&!data.commentsReadOnly;
+ const editedHeader=new Set();
+ const teacherName=el('input'),teacherPin=el('input');
  async function requestTeacher(operation,credentials,values={}){
   const response=await fetch('/api/staff-access',{
    method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({action:'pin-submit',operation:'inspection-meet',meetOperation:operation,
-    observer:slot.observer,period:slot.period,...credentials,...values})
+    observer:slot.observer,period:slot.period,teacher:slot.teacher,...credentials,...values})
   });
   const result=await response.json();
   if(!response.ok)throw Error(result.error||'The lesson details could not be saved.');
@@ -58,16 +59,19 @@ async function openForm(){
  uploaded.textContent=data.signed?'Signed PDF submitted.':'';
  const saveHeader=button('Save lesson details',async()=>{
   if(saving||!headerDirty)return;
+  const credentials=readTeacherCredentials();
+  if(data.shared&&!credentials)return;
   saving=true;status.textContent='Saving lesson details…';sync();
   try{
-   const header=Object.fromEntries(Object.entries(values).filter(([key])=>Object.hasOwn(teacherFields,key)));
+   const header=Object.fromEntries([...editedHeader].map(key=>[key,values[key]]));
    const payload={values:header,expectedRevision:headerRevision};
-   const result=teacherSession
-    ? await requestTeacher('save-details',teacherSession,{slotKey:activeSlotKey,...payload})
+   const result=data.shared
+    ? await requestTeacher('save-details',credentials,{slotKey:activeSlotKey,...payload})
     : await request('save-header',payload);
-   headerRevision=result.revision;headerDirty=false;status.textContent='Lesson details saved.';
+   editedHeader.clear();headerDirty=false;
+   applyTeacherDetails(result);status.textContent='Lesson details saved.';
   }catch(error){status.textContent=error.message;}
-  finally{saving=false;sync();}
+  finally{teacherPin.value='';saving=false;sync();}
  });
  const save=button('Save comments',async()=>{
   if(saving||!dirty)return;
@@ -124,36 +128,45 @@ async function openForm(){
  const editor=el('section',undefined,'proforma-comment-editor');
  if(data.shared)editor.classList.add('proforma-shared-observation');
  editor.append(el('h2','Part 2 · Observation'));
- if(data.shared)editor.append(el('p','The assigned observer uses their editing link to complete and save this part.'));
+ if(data.shared&&!data.commentsReadOnly)editor.append(el('p','Observer: complete Part 2, save comments, then print the form.'));
  const headerStatus=el('span');headerStatus.setAttribute('role','status');
  const headerActions=el('div',undefined,'proforma-actions');
  if(!readOnly)headerActions.append(saveHeader,headerStatus);
  header.append(headerActions);
  tools.append(header);
+ function readTeacherCredentials(){
+  if(!data.shared)return null;
+  if(!teacherName.value.trim()||!teacherPin.value){
+   status.textContent='Enter your registered staff name and PIN below the lesson details.';
+   (teacherName.value.trim()?teacherPin:teacherName).focus();
+   sync();return null;
+  }
+  return {staffName:teacherName.value.trim(),pin:teacherPin.value};
+ }
+ function applyTeacherDetails(result){
+  activeSlotKey=result.key||activeSlotKey;headerRevision=result.revision;
+  for(const [key,value] of Object.entries(result.values||{})){
+   if(!Object.hasOwn(teacherFields,key)||editedHeader.has(key))continue;
+   values[key]=value;
+   const {field,output}=fields.get(key);
+   field.value=output.textContent=value;
+  }
+ }
  if(data.shared){
-  const unlock=el('form',undefined,'proforma-unlock'),nameLabel=el('label','Registered staff name'),pinLabel=el('label','Teacher PIN');
-  const name=el('input'),pin=el('input'),submit=el('button','Edit my lesson details');
-  name.required=pin.required=true;name.autocomplete='off';pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';
-  nameLabel.append(name);pinLabel.append(pin);unlock.append(nameLabel,pinLabel,submit);
-  header.insertBefore(unlock,grid);
-  unlock.onsubmit=async event=>{
-   event.preventDefault();
-   const credentials={staffName:name.value.trim(),pin:pin.value};
-   submit.disabled=true;
+  const identity=el('div',undefined,'proforma-unlock'),nameLabel=el('label','Registered staff name'),pinLabel=el('label','Teacher PIN');
+  teacherName.autocomplete='off';teacherPin.type='password';teacherPin.inputMode='numeric';teacherPin.autocomplete='off';
+  nameLabel.append(teacherName);pinLabel.append(teacherPin);
+  const load=button('Load saved details',async()=>{
+   const credentials=readTeacherCredentials();
+   if(!credentials||saving)return;
+   saving=true;load.disabled=true;status.textContent='Loading saved lesson details…';sync();
    try{
-    const result=await requestTeacher('read-details',credentials);
-    teacherSession=credentials;activeSlotKey=result.key;headerRevision=result.revision;
-    for(const key of Object.keys(teacherFields)){
-     if(!Object.hasOwn(result.values,key))continue;
-     values[key]=result.values[key];
-     const {field,output}=fields.get(key);
-     field.value=output.textContent=values[key];
-    }
-    unlock.remove();status.textContent='Edit your lesson details, then save.';
-    sync();
+    applyTeacherDetails(await requestTeacher('read-details',credentials,{slotKey:activeSlotKey}));
+    status.textContent=editedHeader.size?'Saved details loaded. Your unsaved changes are still in the form.':'Saved lesson details loaded.';
    }catch(error){status.textContent=error.message;}
-   finally{pin.value='';submit.disabled=false;}
-  };
+   finally{saving=false;load.disabled=false;teacherPin.value='';sync();}
+  });
+  identity.append(nameLabel,pinLabel,load);header.insertBefore(identity,headerActions);
  }
  const sheets=el('div',undefined,slot.kind==='classroom'?'proforma-sheets classroom-proforma':'proforma-sheets misc-proforma');
  const continuation=el('section',undefined,'proforma-continuation');
@@ -245,7 +258,7 @@ async function openForm(){
   editor.append(signed);
  }
  dirty=canObserve&&!revision;
- status.textContent=copy?'Print this observation form or save it as a PDF to sign.':data.shared?'Teachers can sign in here to save lesson details.':mock?'Rehearsal only. Entries on this page are never saved.':preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Save lesson details and comments before printing.';
+ status.textContent=copy?'Print this observation form or save it as a PDF to sign.':data.shared?'Fill in Part 1, then enter your staff PIN to save.':mock?'Rehearsal only. Entries on this page are never saved.':preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Save lesson details and comments before printing.';
  sync();
  function addField(parent,id,label,{check=false,multiline=false,fixed=false}={}){
   const field=el(multiline?'textarea':'input'),output=el('span',undefined,'proforma-print-value');
@@ -263,7 +276,7 @@ async function openForm(){
     }
    }
    render();
-   if(Object.hasOwn(teacherFields,id)){headerDirty=true;status.textContent='Unsaved lesson details.';}
+   if(Object.hasOwn(teacherFields,id)){editedHeader.add(id);headerDirty=true;status.textContent='Unsaved lesson details.';}
    else{dirty=true;status.textContent='Unsaved comments.';}
    sync();
   };
@@ -271,14 +284,15 @@ async function openForm(){
  }
  function sync(){
   save.disabled=saving||!dirty||uploading;
-  saveHeader.disabled=(!canObserve&&!teacherSession)||saving||!headerDirty||uploading;
+  saveHeader.disabled=(!canObserve&&!data.shared)||saving||!headerDirty||uploading;
   print.disabled=saving||dirty||headerDirty||canObserve&&!revision||uploading;
   upload.disabled=!revision||dirty||headerDirty||saving||uploading;
   send.disabled=upload.disabled||!upload.files.length;
   for(const [id,{field,fixed}] of fields){
-   const editable=Object.hasOwn(teacherFields,id)?canObserve||teacherSession:canObserve;
+   const editable=Object.hasOwn(teacherFields,id)?canObserve||data.shared:canObserve;
    field.disabled=fixed||!editable||saving||uploading;
   }
+  teacherName.disabled=teacherPin.disabled=saving||uploading;
   headerStatus.textContent=commentsStatus.textContent=status.textContent;
  }
  window.addEventListener('beforeunload',event=>{if(!mock&&(dirty||headerDirty||saving||uploading)){event.preventDefault();event.returnValue='';}});

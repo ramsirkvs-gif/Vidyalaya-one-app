@@ -46,10 +46,10 @@ function render(data){
    strip.setAttribute('aria-live','polite');
    meetSlots.push({strip,observer:member.name,index,meet:null});
   },
-  form:(cell,{formKey,member,index,teacher})=>{
+  form:(cell,{member,index,teacher})=>{
    const page='cbse-inspection-observation-form.html',token=location.hash.slice(1);
    const params={observer:member.name,period:String(index+1)};
-   const fill=el('a',formKey?'Fill observation form':'Open observation form','inspection-form-link inspection-form-primary');
+   const fill=el('a','Open observation form','inspection-form-link inspection-form-primary');
    fill.href=page+'?'+new URLSearchParams(params)+'#'+token;
    fill.setAttribute('aria-label','Open observation form for '+teacher);
    cell.append(fill);

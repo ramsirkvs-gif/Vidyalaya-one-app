@@ -1478,26 +1478,33 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    };
    const saved=restTransaction?await restTransaction(path,update):await db.ref(path).transaction(update);
    if(!saved.committed)throw new AccessError('These lesson details changed elsewhere. Keep your entries and reopen the form.',409);
-   return {ok:true,revision:saved.snapshot.val().revision};
+   const details=saved.snapshot.val();
+   return {ok:true,revision:details.revision,values:details.values||{}};
   }
   if(action==='inspection-form'){
    const share=await resolveInspectionShare(input.shareToken);
    if(!share)throw new AccessError('Open the inspection link shared by the Principal.',403);
-   const canObserve=!!share.grant&&(!input.observer||input.observer===share.grant.observer);
+   const canObserve=share.general||!!share.grant&&(!input.observer||input.observer===share.grant.observer);
    if(!canObserve&&input.operation!=='read')throw new AccessError('Use your individual observer link to save observation comments.',403);
    const value=await read('cbse/chamber/inspectionObservation20261216');
-   const observer=canObserve?share.grant.observer:input.observer;
+   const observer=share.general||!canObserve?input.observer:share.grant.observer;
    const slot=inspectionFormSlots(value).find(item=>item.observer===observer&&
     (input.slotKey?item.key===input.slotKey:input.operation==='read'&&item.period===input.period));
    if(!slot)throw new AccessError('This teacher is not assigned to your inspection schedule.',404);
-   if(!canObserve)return {ok:true,slot:{teacher:slot.teacher,observer:slot.observer,observerLabel:slot.observerLabel,period:slot.period,time:slot.time,lesson:slot.lesson,designation:slot.designation,kind:slot.kind},values:{},revision:0,shared:true};
+   if(!canObserve){
+    const headerRevision=await read(inspectionTeacherDetailsPath(slot)+'/revision');
+    return {ok:true,slot:{teacher:slot.teacher,observer:slot.observer,observerLabel:slot.observerLabel,period:slot.period,time:slot.time,lesson:slot.lesson,designation:slot.designation,kind:slot.kind},values:{},revision:0,headerRevision:headerRevision||0,shared:true,commentsReadOnly:true};
+   }
    const id=inspectionFormId(slot.observer,slot.key),path='cbse/chamber/inspectionForms20261216/'+id;
    const signedPath='cbse/chamber/inspectionSignedForms20261216/'+id;
    if(input.operation==='read'){
     const [record,signed,details]=await Promise.all([read(path),read(signedPath+'/name'),read(inspectionTeacherDetailsPath(slot))]);
-    return {ok:true,slot,values:{...record?.values,...details?.values},revision:record?.revision||0,headerRevision:details?.revision||0,signed:signed||''};
+    return {ok:true,slot,values:{...record?.values,...details?.values},revision:record?.revision||0,headerRevision:details?.revision||0,signed:signed||'',shared:!!share.general};
    }
-   if(input.operation==='save-header')return saveInspectionDetails(slot);
+   if(input.operation==='save-header'){
+    if(share.general)throw new AccessError('Use your registered staff PIN to save lesson details.',403);
+    return saveInspectionDetails(slot);
+   }
    if(input.operation==='upload-signed'){
     const {pdf}=input;
     if(typeof pdf!=='string'||pdf.length>2800000||!/^JVBERi0[A-Za-z0-9+/]+={0,2}$/.test(pdf))throw new AccessError('Choose a signed PDF up to 2 MB.',400);
@@ -1835,7 +1842,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const value=await read(path);
     const slot=inspectionFormSlots(value).find(item=>names.has(inspectionTeacherName(item.teacher))&&
      (input.slotKey?item.key===input.slotKey:
-      input.meetOperation==='read-details'&&item.observer===input.observer&&item.period===input.period));
+      item.observer===input.observer&&item.period===input.period&&inspectionTeacherName(item.teacher)===inspectionTeacherName(input.teacher)));
     if(!slot)throw new AccessError('This observation is no longer assigned to your staff account.',404);
     if(input.meetOperation==='save-details')return saveInspectionDetails(slot);
     const details=await read(inspectionTeacherDetailsPath(slot));

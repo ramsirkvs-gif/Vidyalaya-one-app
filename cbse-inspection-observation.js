@@ -208,7 +208,7 @@ export function renderInspectionObservation(host,{data,save}){
  if(panel.length){
   const sharing=el('section',undefined,'inspection-table-actions'),message=el('p');
   message.setAttribute('role','status');
-  const link=el('input');link.readOnly=true;link.hidden=true;link.setAttribute('aria-label','Read-only inspection link');
+  const link=el('input');link.readOnly=true;link.hidden=true;link.setAttribute('aria-label','Shared inspection link');
   const copy=button('Copy link',async()=>{
    try{await navigator.clipboard.writeText(link.value);message.textContent='Inspection link copied.';}
    catch{link.focus();link.select();message.textContent='The link is selected. Copy it to share.';}
@@ -223,7 +223,7 @@ export function renderInspectionObservation(host,{data,save}){
     if(operation==='share'){
      link.value=new URL('cbse-inspection-kv1.html#'+result.shareToken,location.href).href;
      link.hidden=copy.hidden=false;
-     message.textContent='Share this read-only link with the panel. It expires in seven days. Creating another link replaces it.';
+     message.textContent='Anyone with this link can open the inspection chart and save observation comments. Revoke it when inspections are complete. It expires in seven days.';
     }else{
      link.value='';link.hidden=copy.hidden=true;message.textContent='Inspection link revoked.';
     }
