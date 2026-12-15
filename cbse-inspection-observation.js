@@ -354,6 +354,9 @@ export function renderInspectionObservation(host,{data,save}){
   publicationStatus.textContent=changingPublication?'Updating publication status…':published?
    'Published · Observers can view the shared schedule.':
    dirty||pendingAvailability.size?'Under updation · Save your changes before publishing.':'Under updation · The shared link shows an update notice.';
+  const assignmentsSaved=!dirty&&!saving&&!pendingAvailability.size;
+  saveButton.textContent=assignmentsSaved?'✓ Assignments saved':saving?'Saving changes…':'Save assignments';
+  saveButton.classList.toggle('inspection-assignments-saved',assignmentsSaved);
   saveButton.disabled=!dirty||saving||pendingAvailability.size>0||pendingMeetSaves.size>0;
   clearAssignments.disabled=saving||pendingAvailability.size>0||pendingMeetSaves.size>0||!Object.keys(assignments).length;
   availabilitySave.disabled=!pendingAvailability.size||saving||pendingMeetSaves.size>0;

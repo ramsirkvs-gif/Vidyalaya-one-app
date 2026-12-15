@@ -23,6 +23,10 @@
  padding:10px 12px;background:#eef6f5;border:1px solid #b7cdd0;border-radius:0 0 10px 10px;
 }
 .inspection-table-actions button {font-weight:750}
+.roll-workspace .inspection-planner button:disabled {cursor:default}
+.inspection-planner .inspection-table-actions .inspection-assignments-saved:disabled {
+ opacity:1;background:#d9f2e4;color:#15563d;border-color:#9dc9b2
+}
 .inspection-publication-controls {
  display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid #bdcddf;
  border-radius:10px;background:#edf3fb
