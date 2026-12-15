@@ -892,10 +892,10 @@ test('the public bell schedule only exposes validated times and grants no staff 
  await assert.rejects(service('chamber-read'),{status:401,curtainRequired:true});
 });
 
-test('KV 1 inspection share requires a valid link and only shows current panel assignments',async()=>{
+test('KV 1 inspection share requires a valid link and lists both wings without unassigned lesson details',async()=>{
  const {service,data}=fixture();
  const call=values=>service('inspection-observation',{inspection:'itanagar',...values},'principal');
- const teachers=[['Assigned Teacher','Secondary',['X Science','','','','','','','']],['Private Roster Teacher','Primary',['II Hindi period','','','','','','','']]];
+ const teachers=[['Assigned Teacher','Secondary',['X Science','','','','','','','']],['Unassigned Teacher','Primary',['II Hindi period','','','','','','','']]];
  await call({operation:'import',teachers,observers:['First','Second','Third']});
  data.cbse.chamber.inspectionObservation20261216.plan={revision:1,assignments:{'0-0':'Omprakash','1-0':'Vinay Kumar'}};
  await assert.rejects(service('inspection-observation',{inspection:'itanagar',operation:'share'},'outsider'),{status:403});
@@ -905,7 +905,9 @@ test('KV 1 inspection share requires a valid link and only shows current panel a
  assert.deepEqual(result.panel.map(p=>p.name),['Sanjay Kumar','Om Prakash','Neeraj Singh Meena','Ashutosh Singh','Pramod Parashar']);
  assert.equal(result.panel[3].title,'Dr.');
  assert.equal(result.slots['Om Prakash'][0].teacher,'Assigned Teacher');
- assert.ok(!JSON.stringify(result).includes('Private Roster Teacher'));
+ assert.equal(result.slots['Om Prakash'][0].wing,'Secondary');
+ assert.deepEqual(result.unassigned,[{teacher:'Unassigned Teacher',wing:'Primary',designation:''}]);
+ assert.ok(!JSON.stringify(result).includes('II Hindi period'));
  assert.ok(!JSON.stringify(data.cbse.chamber.inspectionItanagarShare).includes(shareToken));
  await call({operation:'revoke-share'});
  await assert.rejects(service('inspection-share-read',{shareToken}),{status:404});
@@ -921,7 +923,8 @@ test('only the assigned virtual-observation teacher can save a Meet link with th
  await call({operation:'save',expectedRevision:0,assignments:{'0-0':'Sanjay Kumar','1-1':'Om Prakash'},absent:[]});
  await service('set-pin',{staffId:'X:one',pin:'123'},'principal');
  const request={operation:'inspection-meet',staffName:'Synthetic Teacher',pin:'123'};
- const {assignments}=await service('pin-submit',{...request,meetOperation:'read'});
+ const {assignments,chart}=await service('pin-submit',{...request,meetOperation:'read'});
+ assert.equal(chart.unassigned,undefined);
  assert.deepEqual(assignments.map(({key,observer})=>[key,observer]),[['0-0','Sanjay Kumar']]);
  const save={...request,meetOperation:'save',slotKey:'0-0',observer:'Sanjay Kumar'};
  await assert.rejects(service('pin-submit',{...save,meetURL:'https://example.com/abc-defg-hij'}),{status:400});

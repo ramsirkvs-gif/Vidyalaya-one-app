@@ -16,24 +16,33 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
  const visits=data.panel.flatMap(member=>(data.slots[member.name]||[])
   .flatMap((slot,index)=>slot?[{...slot,index,member}]:[]))
   .sort((a,b)=>a.index-b.index||a.teacher.localeCompare(b.teacher));
- if(!visits.length)return el('p','No classroom observations assigned yet.');
+ const rows=[...visits,...(data.unassigned||[])];
+ if(!rows.length)return el('p','No classroom observations assigned yet.');
  const scroll=el('div',undefined,'inspection-chart-scroll');scroll.tabIndex=0;
  scroll.setAttribute('aria-label','Teacher inspection chart');
  const table=el('table',undefined,'inspection-panel-overview inspection-teacher-chart');
  table.createCaption().textContent='Teacher inspection chart';
  const headers=table.createTHead().insertRow();
- for(const title of ['No.','Teacher being observed','Observer','Mode','Google Meet','Observation form']){
+ for(const title of ['No.','Teacher','Observer','Mode','Google Meet','Observation form']){
   const cell=el('th',title);cell.scope='col';headers.append(cell);
  }
  const body=table.createTBody();
- for(const [i,slot] of visits.entries()){
-  const {index,teacher,designation,lesson,member}=slot,row=body.insertRow(),teacherCell=el('th'),virtual=member.mode==='Virtual';
+ for(const [i,slot] of rows.entries()){
+  const {index,teacher,designation,wing,lesson,member}=slot,row=body.insertRow(),teacherCell=el('th');
   row.insertCell().textContent=String(i+1);
   teacherCell.scope='row';
   teacherCell.append(el('strong',teacher));
-  if(designation)teacherCell.append(el('small',designation));
+  const details=[designation,wing].filter(Boolean).join(' · ');
+  if(details)teacherCell.append(el('small',details));
+  row.append(teacherCell);
+  if(!member){
+   row.insertCell().textContent='No classroom observation scheduled · General reporting';
+   for(let column=0;column<3;column++)row.insertCell().textContent='—';
+   continue;
+  }
   const schedule=el('small');schedule.append(el('strong','P'+(index+1)+' · '+data.periods[index]),' · '+lesson);
-  teacherCell.append(schedule);row.append(teacherCell);
+  teacherCell.append(schedule);
+  const virtual=member.mode==='Virtual';
   const observerStrip=inspectionPhotoStrip(member.title+' '+member.name,portraits.observers?.[member.name]);
   observerStrip.text.append(el('small',member.role+' · '+member.school));row.insertCell().append(observerStrip.strip);
   row.insertCell().textContent=virtual?'Virtual':'In person';

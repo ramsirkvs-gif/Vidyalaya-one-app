@@ -47,20 +47,26 @@ export function inspectionFormValues(kind,values){
  return values;
 }
 
-export function sharedItanagarInspection(value){
+export function sharedItanagarInspection(value,{includeRoster=false}={}){
  const {assignments,absent=[]}=inspectionPlanForView(value?.plan,'itanagar');
  const teachers=value?.teachers||[],designations=value?.designations||inspectionDesignations(teachers);
- const absentSet=new Set(absent);
+ const absentSet=new Set(absent),assigned=new Set();
  const slots=Object.fromEntries(itanagarPanel.map(member=>[member.name,[]]));
  for(const [key,observer] of Object.entries(assignments)){
   const [index,period]=key.split('-').map(Number),teacher=teachers[index];
   if(!absentSet.has(index)&&teacher?.[2]?.[period]){
+   assigned.add(index);
    const meet=value.meets?.[key];
-   slots[observer][period]={teacher:teacher[0],designation:designations[index]||'',lesson:teacher[2][period],...(meet?.observer===observer&&itanagarPanel.some(member=>member.name===observer&&member.mode==='Virtual')?{meet:meet.url}:{})};
+   slots[observer][period]={teacher:teacher[0],designation:designations[index]||'',wing:teacher[1],lesson:teacher[2][period],...(meet?.observer===observer&&itanagarPanel.some(member=>member.name===observer&&member.mode==='Virtual')?{meet:meet.url}:{})};
   }
  }
  const settings=inspectionSettingsFor('itanagar');
- return {ok:true,title:settings.title,dateLabel:settings.dateLabel,panel:itanagarPanel,periods:inspectionPeriods,slots,centralMeet:value?.centralMeet||''};
+ const unassigned=includeRoster?teachers.flatMap(([teacher,wing],index)=>{
+  const designation=designations[index]||'';
+  if(assigned.has(index)||/\bvacant\b/i.test(teacher)||/^(principal|vice[ -]principal|vp|nurse)$/i.test(designation.trim()))return [];
+  return [{teacher,wing,designation}];
+ }):[];
+ return {ok:true,...(includeRoster?{unassigned}:{}),title:settings.title,dateLabel:settings.dateLabel,panel:itanagarPanel,periods:inspectionPeriods,slots,centralMeet:value?.centralMeet||''};
 }
 export const inspectionPeriods=['08:20–09:00','09:00–09:40','09:40–10:20','10:20–11:00','11:30–12:10','12:10–12:50','12:50–13:30','13:30–14:10'];
 

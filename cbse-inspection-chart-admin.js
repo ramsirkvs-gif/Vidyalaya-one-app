@@ -1,6 +1,6 @@
 import {el} from './cbse-ui.js';
 import {renderInspectionChart,inspectionWelcome} from './cbse-inspection-chart.js';
-import {inspectionCentralMeet,inspectionRehearsal} from './cbse-inspection-meet-links.js';
+import {inspectionCentralMeet} from './cbse-inspection-meet-links.js';
 
 const button=(text,fn)=>{
  const node=el('button',text);node.type='button';node.onclick=fn;return node;
@@ -40,7 +40,7 @@ export function inspectionChartAdmin(panel,request){
    const data=await request({operation:'chart'});
    const central=el('div',undefined,'inspection-meet-editor'),label=el('label','Central Google Meet · morning assembly and post-inspection meeting'),url=el('input');
    url.type='url';url.value=data.centralMeet||'';label.append(url);
-   const meeting=el('div'),rehearsal=el('div'),centralStatus=el('small');
+   const meeting=el('div'),centralStatus=el('small');
    centralStatus.setAttribute('role','status');
    const saveCentral=button('Save central Meet link',async()=>{
     saveCentral.disabled=url.disabled=true;
@@ -53,10 +53,9 @@ export function inspectionChartAdmin(panel,request){
    function showStatus(){
     const centralLinks=inspectionCentralMeet(data.centralMeet);
     meeting.replaceChildren(...(centralLinks?[centralLinks]:[]));
-    rehearsal.replaceChildren(inspectionRehearsal(data).box);
    }
    central.append(label,saveCentral,centralStatus);showStatus();
-   body.replaceChildren(inspectionWelcome(data.panel,data.portraits),central,meeting,rehearsal,renderInspectionChart(data,{
+   body.replaceChildren(inspectionWelcome(data.panel,data.portraits),central,meeting,renderInspectionChart(data,{
     portraits:data.portraits,
     meet:(cell,{teacher,member,meet,formKey})=>{
      const input=el('input');input.type='url';input.value=meet||'';input.placeholder='Google Meet URL';input.setAttribute('aria-label','Meet link for '+teacher);
@@ -78,9 +77,7 @@ export function inspectionChartAdmin(panel,request){
      const link=el('a','View observation form','inspection-form-link');
      link.href='cbse-inspection-observation-form.html?'+new URLSearchParams({observer:member.name,slot:formKey});
      link.target='_blank';link.rel='noopener';
-     const mock=el('a','Practice form','inspection-form-link');
-     mock.href=link.href+'&mock=1';mock.target='_blank';mock.rel='noopener';
-     cell.append(link,mock);
+     cell.append(link);
     }
    }));
    status.textContent='';

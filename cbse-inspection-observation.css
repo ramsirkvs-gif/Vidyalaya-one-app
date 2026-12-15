@@ -70,9 +70,6 @@
 .inspection-photo-placeholder {display:grid;place-items:center;background:#d9ebe8;color:#174c58;font-size:.82rem;font-weight:750}
 .inspection-teacher-chart td>input {box-sizing:border-box;width:100%;min-width:130px}
 .inspection-teacher-chart td>button {margin-top:4px}
-.inspection-rehearsal {margin:12px 0;padding:12px;border:1px solid #b4d4cf;background:#f3faf8;border-radius:9px}
-.inspection-rehearsal h2 {margin:0 0 5px;font-size:1.05rem}
-.inspection-rehearsal p {margin:5px 0}
 
 .inspection-welcome {
  background:#e6f3ef;
@@ -93,6 +90,7 @@
 }
 .inspection-panel-members {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin:10px 0 18px;padding-left:24px}
 .inspection-panel-members li {padding:8px;background:#fff;border:1px solid #c2dbd4;border-radius:8px}
+.inspection-panel-members .inspection-photo-strip img,.inspection-panel-members .inspection-photo-placeholder {width:64px;height:64px;flex-basis:64px}
 .inspection-panel-members small {display:block}
 .inspection-event-times {display:grid;grid-template-columns:max-content auto;gap:4px 12px;margin:0;font-weight:700}
 .inspection-event-times dd {margin:0}

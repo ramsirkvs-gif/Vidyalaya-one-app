@@ -1506,7 +1506,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!initialLink&&(!share||share.expiresAt<=now()||share.digest!==digest)&&!grant)throw new AccessError('This inspection link is invalid or has expired.',404);
    const value=await read('cbse/chamber/inspectionObservation20261216');
    if(input.operation==='photos')return {ok:true,portraits:await inspectionPortraits()};
-   const result=sharedItanagarInspection(value);
+   const result=sharedItanagarInspection(value,{includeRoster:true});
    if(grant)for(const slot of inspectionFormSlots(value).filter(item=>item.observer===grant.observer)){
     result.slots[slot.observer][slot.period-1].formKey=slot.key;
    }
@@ -1519,7 +1519,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!settings)throw new AccessError('Choose an inspection.',400);
    const path='cbse/chamber/inspectionObservation'+settings.date.replaceAll('-','');
    if(inspection==='itanagar'&&input.operation==='chart'){
-    const value=await read(path),chart=sharedItanagarInspection(value);
+    const value=await read(path),chart=sharedItanagarInspection(value,{includeRoster:true});
     for(const slot of inspectionFormSlots(value))chart.slots[slot.observer][slot.period-1].formKey=slot.key;
     return {...chart,portraits:await inspectionPortraits()};
    }

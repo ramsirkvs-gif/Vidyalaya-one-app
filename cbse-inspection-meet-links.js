@@ -15,19 +15,3 @@ export function inspectionCentralMeet(url){
   el('small','Both sessions use the same meeting link.'));
  return section;
 }
-
-export function inspectionRehearsal(data){
- const box=el('section',undefined,'inspection-rehearsal'),readiness=el('p');
- readiness.setAttribute('role','status');
- box.append(el('h2','Mock check · Tuesday, 15 December 2026'),readiness);
- const join=inspectionMeetLink(data.centralMeet,'Test central Google Meet');
- if(join)box.append(join);
- box.append(el('small','Check camera, microphone and screen sharing. Observers can use Practice form on their assigned rows.'));
- const update=value=>{
-  const virtual=value.panel.filter(member=>member.mode==='Virtual').flatMap(member=>(value.slots[member.name]||[]).filter(Boolean));
-  const ready=virtual.filter(slot=>slot.meet).length;
-  readiness.textContent=(value.centralMeet?'Central Meet link saved':'Central Meet link pending')+' · '+ready+' of '+virtual.length+' virtual classroom links saved';
- };
- update(data);
- return {box,update};
-}

@@ -1,10 +1,10 @@
 import {el} from './cbse-ui.js';
-import {inspectionMeetLink,inspectionCentralMeet,inspectionRehearsal} from './cbse-inspection-meet-links.js';
+import {inspectionMeetLink,inspectionCentralMeet} from './cbse-inspection-meet-links.js';
 import {renderInspectionChart,inspectionWelcome} from './cbse-inspection-chart.js';
 
 const host=document.getElementById('inspection-panel'),status=host.querySelector('[role=status]');
 const refreshInterval=3000;
-let timer,loading=false,scheduleKey='',meetSlots=[],portraits={},portraitToken='',portraitRequestAt=0,latestSchedule,rehearsal;
+let timer,loading=false,scheduleKey='',meetSlots=[],portraits={},portraitToken='',portraitRequestAt=0,latestSchedule;
 async function load(shareToken,operation){
  if(!shareToken)throw Error('Open the full inspection link shared by the Principal.');
  const response=await fetch('/api/staff-access',{
@@ -32,7 +32,6 @@ function render(data){
  schedule.append(inspectionWelcome(data.panel,portraits));
  const central=inspectionCentralMeet(data.centralMeet);
  if(central)schedule.append(central);
- rehearsal=inspectionRehearsal(data);schedule.append(rehearsal.box);
  schedule.append(renderInspectionChart(data,{
   portraits,
   meet:(strip,{member,index})=>{
@@ -43,9 +42,7 @@ function render(data){
    if(!formKey){cell.append(el('small','Use the assigned observer’s link'));return;}
    const link=el('a','Fill observation form','inspection-form-link');
    link.href='cbse-inspection-observation-form.html#'+location.hash.slice(1)+':'+formKey;
-   const practice=el('a','Practice form','inspection-form-link');
-   practice.href='cbse-inspection-observation-form.html?mock=1#'+location.hash.slice(1)+':'+formKey;
-   cell.append(link,practice);
+   cell.append(link);
   }
  }));
  host.append(schedule);
@@ -53,7 +50,6 @@ function render(data){
 }
 
 function refreshMeetLinks(data){
- rehearsal?.update(data);
  for(const slot of meetSlots){
   const url=data.slots[slot.observer]?.[slot.index]?.meet||'';
   if(slot.meet===url)continue;

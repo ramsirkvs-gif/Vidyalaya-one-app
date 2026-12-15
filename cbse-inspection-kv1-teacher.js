@@ -1,5 +1,5 @@
 import {el} from './cbse-ui.js';
-import {inspectionMeetLink,inspectionCentralMeet,inspectionRehearsal} from './cbse-inspection-meet-links.js';
+import {inspectionMeetLink,inspectionCentralMeet} from './cbse-inspection-meet-links.js';
 import {renderInspectionChart} from './cbse-inspection-chart.js';
 
 export function mountTeacherInspection(host){
@@ -11,7 +11,7 @@ export function mountTeacherInspection(host){
  pin.type='password';pin.required=true;pin.inputMode='numeric';pin.maxLength=12;pin.autocomplete='off';pinLabel.append(pin);
  const submit=el('button','Show my inspection chart');
  form.append(nameLabel,pinLabel,submit);
- host.append(el('p','Enter your staff name and PIN to see your assignments, Meet links and the rehearsal check.'),form,status,slots);
+ host.append(el('p','Enter your staff name and PIN to see your assignments, and Meet links.'),form,status,slots);
  async function request(values){
   const response=await fetch('/api/staff-access',{
    method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},
@@ -29,8 +29,7 @@ export function mountTeacherInspection(host){
    status.textContent=assignments.length?'':'No observations match your registered staff name.';
    const central=inspectionCentralMeet(chart.centralMeet);
    if(central)slots.append(central);
-   const rehearsal=inspectionRehearsal(chart);
-   slots.append(rehearsal.box,renderInspectionChart(chart,{
+   slots.append(renderInspectionChart(chart,{
     portraits,
     form:cell=>cell.append(el('small','Completed by the observer')),
     meet:(cell,{member,index,meet})=>{
@@ -47,7 +46,6 @@ export function mountTeacherInspection(host){
       try{
        const {url}=await request({meetOperation:'save',slotKey:assignment.key,observer:assignment.observer,meetURL:input.value});
        const link=inspectionMeetLink(url);joinArea.replaceChildren(...(link?[link]:[]));
-       chart.slots[member.name][index].meet=url;rehearsal.update(chart);
        message.textContent='Saved.';
       }catch(error){message.textContent=error.message;}
       finally{save.disabled=false;pin.value='';}
