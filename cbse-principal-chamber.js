@@ -105,8 +105,16 @@ async function openInspection(inspection,inspectionButton,setupCodeFromLink=''){
   const request=async values=>{
    const user=auth.currentUser;
    if(!uid||user?.uid!==uid||generation!==inspectionGeneration)throw Error('Open the planner from your Principal session.');
-   const response=await fetch('/api/staff-access',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action:'inspection-observation',inspection,...values})});
-   const data=await response.json();
+   const isMeetSave=['save-meet','save-central-meet'].includes(values.operation);
+   let response,data;
+   try{
+    const timeout=isMeetSave?AbortSignal.timeout(12000):undefined;
+    response=await fetch('/api/staff-access',{method:'POST',signal:timeout,headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action:'inspection-observation',inspection,...values})});
+    data=await response.json();
+   }catch(error){
+    if(isMeetSave)throw Error('Could not confirm the Meet link save. Your URL is still in the field. Select Save Meet link to retry.');
+    throw error;
+   }
    if(!response.ok)throw Error(data.error||'The inspection plan could not be opened.');
    return data;
   };

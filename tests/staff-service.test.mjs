@@ -968,6 +968,10 @@ test('only the assigned virtual-observation teacher can save a Meet link with th
  const {shareToken}=await call({operation:'share'});
  const panel=await service('inspection-share-read',{shareToken});
  assert.equal(panel.slots['Sanjay Kumar'][0].meet,url);
+ const stored=data.cbse.chamber.inspectionObservation20261216.meets['0-0'];
+ stored.updatedAt=123;
+ assert.equal((await call({operation:'save-meet',slotKey:'0-0',observer:'Sanjay Kumar',meetURL:url})).url,url);
+ assert.equal(data.cbse.chamber.inspectionObservation20261216.meets['0-0'].updatedAt,123);
  assert.equal(panel.slots['Om Prakash'][1].meet,undefined);
  await call({operation:'save',expectedRevision:1,assignments:{'0-0':'Om Prakash','1-1':'Sanjay Kumar'},absent:[]});
  assert.deepEqual(data.cbse.chamber.inspectionObservation20261216.meets,{});

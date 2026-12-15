@@ -1637,16 +1637,24 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(inspection==='itanagar'&&['save-meet','save-central-meet'].includes(input.operation)){
     const url=typeof input.meetURL==='string'?input.meetURL.trim():null;
     if(url===null||url!==''&&!validInspectionMeetURL(url))throw new AccessError('Paste a full Google Meet link, or clear the field to remove it.',400);
-    const apply=current=>{
-     if(!current?.teachers?.length)return;
-     if(input.operation==='save-central-meet')return {...current,centralMeet:url||null};
-     const slot=inspectionMeetAssignments(current).find(item=>item.virtual&&item.key===input.slotKey&&item.observer===input.observer);
-     if(!slot)return;
-     return {...current,meets:{...current.meets,[slot.key]:url?{observer:slot.observer,url,updatedAt:now(),staffId:'principal'}:null}};
-    };
-    const result=restTransaction?await restTransaction(path,apply):await db.ref(path).transaction(apply);
-    if(!result.committed)throw new AccessError('Choose a saved observation assigned to a virtual observer. Reload the meeting links and try again.',409);
-    return {ok:true,url};
+    let alreadySaved=false;
+   const apply=current=>{
+    alreadySaved=false;
+    if(!current?.teachers?.length)return;
+    if(input.operation==='save-central-meet'){
+     if((current.centralMeet||'')===url){alreadySaved=true;return;}
+     return {...current,centralMeet:url||null};
+    }
+    const slot=inspectionMeetAssignments(current).find(item=>item.virtual&&item.key===input.slotKey&&item.observer===input.observer);
+    if(!slot)return;
+    if(slot.url===url){alreadySaved=true;return;}
+    return {...current,meets:{...current.meets,[slot.key]:url?{observer:slot.observer,url,updatedAt:now(),staffId:'principal'}:null}};
+   };
+   const result=restTransaction
+    ? await restTransaction(path,apply,{retryTransport:true,timeoutMs:9000})
+    : await db.ref(path).transaction(apply);
+   if(!result.committed&&!alreadySaved)throw new AccessError('Choose a saved observation assigned to a virtual observer. Reload the meeting links and try again.',409);
+   return {ok:true,url};
    }
    if(input.operation==='read'){
     const value=await read(path);

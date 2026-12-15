@@ -91,7 +91,7 @@ export function renderInspectionObservation(host,{data,save}){
   name,observerLabel(name)+(virtualObservers.has(name)?' · Online':'')
  ])];
  let revision=data.plan.revision,saving=false,dirty=false;
- const pendingAvailability=new Map();
+ const pendingAvailability=new Map(),pendingMeetSaves=new Set();
  const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]),onLeave=new Set(scheduledLeave);
  let savedAssignments={...assignments};
  const savedMeetLinks=new Map((data.meetAssignments||[]).map(({key,observer,url})=>[key,{observer,url}]));
@@ -280,10 +280,13 @@ export function renderInspectionObservation(host,{data,save}){
   summary.textContent=input.value?'Edit Google Meet link':'Add Google Meet link';
   message.setAttribute('role','status');
   const controlSave=button('Save Meet link',async()=>{
-   if(saving)return;
+   if(saving||pendingMeetSaves.has(key))return;
    const meetURL=input.value.trim();
-   saving=true;form.setAttribute('inert','');refresh();
+   pendingMeetSaves.add(key);
+   input.disabled=controlSave.disabled=true;
+   controlSave.textContent='Saving Meet link…';
    message.textContent='Saving Google Meet link…';
+   refresh();
    try{
     const result=await save({operation:'save-meet',slotKey:key,observer,meetURL});
     savedMeetLinks.set(key,{observer,url:result.url});
@@ -291,7 +294,11 @@ export function renderInspectionObservation(host,{data,save}){
     summary.textContent=result.url?'Edit Google Meet link':'Add Google Meet link';
     message.textContent=result.url?'Google Meet link saved.':'Google Meet link removed.';
    }catch(error){message.textContent=error.message;}
-   finally{saving=false;form.removeAttribute('inert');refresh();}
+   finally{
+    pendingMeetSaves.delete(key);
+    input.disabled=controlSave.disabled=false;
+    controlSave.textContent='Save Meet link';refresh();
+   }
   });
   box.append(summary,label,controlSave,message);cell.append(box);
   control.meetEditor={observer,box};
@@ -314,19 +321,19 @@ export function renderInspectionObservation(host,{data,save}){
     }
     const observer=assignments[key]||'';
     select.value=observer;
-    select.disabled=saving||unavailable;
+    select.disabled=saving||unavailable||pendingMeetSaves.has(key);
     mode.hidden=!virtualObservers.has(observer);
     showMeetEditor(cellControl,!unavailable&&savedAssignments[key]===observer&&virtualObservers.has(observer)?observer:'');
     mode.textContent=!mode.hidden&&savedAssignments[key]!==observer?'Online · save assignment to add Meet link':'Online';
    }
   }
   for(const {i,availability} of checks){
-   availability.disabled=saving;
+   availability.disabled=saving||pendingMeetSaves.size>0;
    availability.value=absent.has(i)?(onLeave.has(i)?'leave':'absent'):'available';
   }
-  saveButton.disabled=!dirty||saving||pendingAvailability.size>0;
-  clearAssignments.disabled=saving||pendingAvailability.size>0||!Object.keys(assignments).length;
-  availabilitySave.disabled=!pendingAvailability.size||saving;
+  saveButton.disabled=!dirty||saving||pendingAvailability.size>0||pendingMeetSaves.size>0;
+  clearAssignments.disabled=saving||pendingAvailability.size>0||pendingMeetSaves.size>0||!Object.keys(assignments).length;
+  availabilitySave.disabled=!pendingAvailability.size||saving||pendingMeetSaves.size>0;
   for(const print of printButtons)print.disabled=dirty||saving||pendingAvailability.size>0;
   status.textContent=saving?'Saving changes…':dirty?'Unsaved assignments':'All assignments saved';
   availabilityStatus.textContent=saving?'Saving changes…':pendingAvailability.size?'Availability not saved':'Availability saved';

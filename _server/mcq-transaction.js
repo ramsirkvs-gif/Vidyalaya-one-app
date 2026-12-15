@@ -6,10 +6,10 @@ export async function mcqTransaction(db,path,update,{restTransaction,canRecover=
 }
 export function mcqEvaluationTransaction(db,update,options){return mcqTransaction(db,'cbse',update,options);}
 export function createRESTTransaction({databaseURL,credential,fetchImpl=fetch}){
- return async(path,update,{retryTransport=false}={})=>{
+ return async(path,update,{retryTransport=false,timeoutMs=20000}={})=>{
   const {access_token}=await credential.getAccessToken(),url=databaseURL.replace(/\/$/,'')+'/'+path+'.json';
   const unavailable=(retryable=false)=>Object.assign(Error('The database connection is unavailable. Your save could not be confirmed. Keep this page open and retry the same save or upload.'),{code:'MCQ_DATABASE_UNAVAILABLE',retryable});
-  const signal=AbortSignal.timeout(20000);
+  const signal=AbortSignal.timeout(timeoutMs);
   const request=async(method,headers={},body)=>{
    let response;
    try{response=await fetchImpl(url,{method,headers:{Authorization:'Bearer '+access_token,...headers},
