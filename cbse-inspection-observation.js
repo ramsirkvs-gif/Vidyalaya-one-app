@@ -130,8 +130,15 @@ export function renderInspectionObservation(host,{data,save}){
  }
 
  const saveButton=button('Save assignments',savePlan);
+ const clearAssignments=button('Clear all assignments',()=>{
+  for(const key of Object.keys(assignments))delete assignments[key];
+  change();
+  status.textContent='All observers cleared. Select Save assignments to apply.';
+ });
  const tableActions=el('div',undefined,'inspection-table-actions');
- tableActions.append(saveButton,status);
+ tableActions.append(saveButton);
+ if(panel.length)tableActions.append(clearAssignments);
+ tableActions.append(status);
  const reports=el('div',undefined,'inspection-report-actions');
  const printButtons=observers.map(observer=>button('A4 PDF · '+observerLabel(observer),async()=>{
   const report=periods.map((_,period)=>{
@@ -275,6 +282,7 @@ export function renderInspectionObservation(host,{data,save}){
    availability.value=absent.has(i)?(onLeave.has(i)?'leave':'absent'):'available';
   }
   saveButton.disabled=!dirty||saving||pendingAvailability.size>0;
+  clearAssignments.disabled=saving||pendingAvailability.size>0||!Object.keys(assignments).length;
   availabilitySave.disabled=!pendingAvailability.size||saving;
   for(const print of printButtons)print.disabled=dirty||saving||pendingAvailability.size>0;
   status.textContent=saving?'Saving changes…':dirty?'Unsaved assignments':'All assignments saved';
