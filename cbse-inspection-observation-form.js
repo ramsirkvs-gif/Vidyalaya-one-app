@@ -50,7 +50,7 @@ async function openForm(){
  let revision=data.revision,headerRevision=data.headerRevision||0,dirty=false,headerDirty=false,saving=false,uploading=false;
  activeSlotKey=slot.key||activeSlotKey;
  const fields=new Map(),values={...data.values},teacherFields=inspectionTeacherFields(slot.kind);
- const back=el('a',principalMode?'Back to Principal inspection planner':'Back to inspection schedule');
+ const back=el('a',principalMode?'← Back to Principal inspection planner':'← Back to main inspection page','proforma-back-link');
  back.href=principalMode?'./?open=inspection-kv1#principal-chamber':'cbse-inspection-kv1.html#'+shareToken;
  tools.append(back,el('h2',slot.teacher+' · '+slot.observerLabel),el('p','P'+slot.period+' · '+slot.time+' · '+slot.lesson));
  if(copy){
@@ -262,6 +262,7 @@ async function openForm(){
   signed.append(el('summary','Upload a signed PDF'),uploadLabel,send,uploaded);
   editor.append(signed);
  }
+ editor.append(back.cloneNode(true));
  dirty=canObserve&&!revision;
  status.textContent=copy?'Print this observation form or save it as a PDF to sign.':data.shared?'Fill in Part 1, then enter your staff PIN to save.':mock?'Rehearsal only. Entries on this page are never saved.':revision?'Saved observation loaded.':'Save lesson details and comments before printing.';
  sync();

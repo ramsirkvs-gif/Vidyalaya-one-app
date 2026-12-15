@@ -1,5 +1,12 @@
 body{margin:0;background:#edf4f4;color:#163744;font:16px/1.5 system-ui,sans-serif}
 .proforma-tools{padding:16px 20px;max-width:68rem;margin:auto}
+.proforma-back-link {
+ display:block;box-sizing:border-box;margin:12px 0;padding:14px 18px;
+ border-radius:10px;background:linear-gradient(105deg,#174f86,#17665c);
+ color:#fff;text-decoration:none;font-size:1.12rem;font-weight:750;
+}
+.proforma-back-link:hover {text-decoration:underline}
+.proforma-back-link:focus-visible {outline:3px solid #144eae;outline-offset:3px}
 .proforma-tools h1,.proforma-tools h2{margin:0 0 6px}
 .proforma-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
 .proforma-actions button{font:inherit;padding:10px 14px;border:1px solid #23675b;border-radius:8px;background:#17665c;color:white}
