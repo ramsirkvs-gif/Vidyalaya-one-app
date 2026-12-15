@@ -24,8 +24,16 @@ body{margin:0;background:#edf4f4;color:#163744;font:16px/1.5 system-ui,sans-seri
 .proforma-tick input {width:19px;height:19px;flex:none;margin:3px 0;accent-color:#17665c}
 .proforma-comment-editor textarea:not(.proforma-overlay textarea) {box-sizing:border-box;width:100%;min-height:84px;padding:10px;border:1px solid #97bab4;border-radius:6px;font:inherit;resize:vertical}
 .proforma-comment-editor textarea:disabled {background:#edf5f3;color:#23444e}
-.proforma-comment-editor .proforma-page-save {position:sticky;bottom:0;margin:14px 0 0}
-@media screen {.classroom-proforma {display:none}}
+.proforma-comment-editor .proforma-page-save {margin:18px 0 0}
+.proforma-signed-upload {margin-top:12px}
+.proforma-signed-upload summary {cursor:pointer;font-weight:650}
+.proforma-signed-upload label {display:flex;flex-wrap:wrap}
+.proforma-signed-upload button {padding:8px 12px;border:1px solid #97bab4;border-radius:8px;font:inherit}
+.proforma-readable-header .proforma-actions {margin-bottom:0}
+.proforma-readable-header .proforma-actions button {margin-top:0}
+@media screen {
+ .classroom-proforma,.proforma-shared-observation > :is(fieldset,label,.misc-proforma) {display:none}
+}
 .proforma-sheets{overflow:auto;padding:8px 12px 24px}
 .proforma-classroom-page{position:relative;width:869px;height:1228px;margin:0 auto 12px;background:white;color:#111}
 .proforma-classroom-page img{width:100%;height:100%;position:absolute;inset:0}

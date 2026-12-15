@@ -53,7 +53,7 @@ async function openForm(){
  const back=el('a',preview?'Back to Principal inspection planner':'Back to inspection schedule');
  back.href=preview?'./?open=inspection-kv1#principal-chamber':'cbse-inspection-kv1.html#'+shareToken;
  tools.append(back,el('h2',slot.teacher+' · '+slot.observerLabel),el('p','P'+slot.period+' · '+slot.time+' · '+slot.lesson));
- const controls=el('div',undefined,'proforma-actions'),upload=el('input'),uploadLabel=el('label','Signed PDF (up to 2 MB)'),uploaded=el('p');
+ const upload=el('input'),uploadLabel=el('label','Signed PDF (up to 2 MB)'),uploaded=el('p');
  upload.type='file';upload.accept='application/pdf,.pdf';uploadLabel.append(upload);
  uploaded.textContent=data.signed?'Signed PDF submitted.':'';
  const saveHeader=button('Save lesson details',async()=>{
@@ -118,15 +118,17 @@ async function openForm(){
   finally{uploading=false;sync();}
  });
  upload.onchange=sync;
- if(!mock){controls.append(print);if(canObserve)controls.append(uploadLabel,send,uploaded);}
- tools.append(controls);
  const header=el('section',undefined,'proforma-readable-header');
  const grid=el('div',undefined,'proforma-header-grid');
  header.append(el('h2','Part 1 · Lesson details'),grid);
  const editor=el('section',undefined,'proforma-comment-editor');
+ if(data.shared)editor.classList.add('proforma-shared-observation');
  editor.append(el('h2','Part 2 · Observation'));
  if(data.shared)editor.append(el('p','The assigned observer uses their editing link to complete and save this part.'));
- if(!readOnly)header.append(saveHeader);
+ const headerStatus=el('span');headerStatus.setAttribute('role','status');
+ const headerActions=el('div',undefined,'proforma-actions');
+ if(!readOnly)headerActions.append(saveHeader,headerStatus);
+ header.append(headerActions);
  tools.append(header);
  if(data.shared){
   const unlock=el('form',undefined,'proforma-unlock'),nameLabel=el('label','Registered staff name'),pinLabel=el('label','Teacher PIN');
@@ -159,7 +161,7 @@ async function openForm(){
  if(slot.kind==='classroom'){
   const original=el('a','Open original proforma PDF');
   original.href='cbse-inspection-classroom-original.pdf';original.target='_blank';original.rel='noopener';
-  tools.append(original);
+  editor.append(original);
   values.teacher??=slot.teacher;values.designation??=slot.designation;values.period??=String(slot.period);
   values.date??='16/12/2026';values.date2??='16/12/2026';
   const groups={
@@ -232,7 +234,16 @@ async function openForm(){
  }
  const commentsActions=el('div',undefined,'proforma-page-save');
  const commentsStatus=el('span');commentsStatus.setAttribute('role','status');
- if(canObserve&&!mock){commentsActions.append(save,button('Print / Save as PDF',()=>print.click()),commentsStatus);editor.append(commentsActions);}
+ if(!mock){
+  if(canObserve)commentsActions.append(save);
+  commentsActions.append(print,commentsStatus);
+  editor.append(commentsActions);
+ }
+ if(canObserve&&!mock){
+  const signed=el('details',undefined,'proforma-signed-upload');
+  signed.append(el('summary','Upload a signed PDF'),uploadLabel,send,uploaded);
+  editor.append(signed);
+ }
  dirty=canObserve&&!revision;
  status.textContent=copy?'Print this observation form or save it as a PDF to sign.':data.shared?'Teachers can sign in here to save lesson details.':mock?'Rehearsal only. Entries on this page are never saved.':preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Save lesson details and comments before printing.';
  sync();
@@ -268,8 +279,7 @@ async function openForm(){
    const editable=Object.hasOwn(teacherFields,id)?canObserve||teacherSession:canObserve;
    field.disabled=fixed||!editable||saving||uploading;
   }
-  for(const control of commentsActions.querySelectorAll('button'))control.disabled=control===save?save.disabled:print.disabled;
-  commentsStatus.textContent=status.textContent;
+  headerStatus.textContent=commentsStatus.textContent=status.textContent;
  }
  window.addEventListener('beforeunload',event=>{if(!mock&&(dirty||headerDirty||saving||uploading)){event.preventDefault();event.returnValue='';}});
 }

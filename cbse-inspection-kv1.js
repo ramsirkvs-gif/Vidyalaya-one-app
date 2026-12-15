@@ -52,10 +52,7 @@ function render(data){
    const fill=el('a',formKey?'Fill observation form':'Open observation form','inspection-form-link inspection-form-primary');
    fill.href=page+'?'+new URLSearchParams(params)+'#'+token;
    fill.setAttribute('aria-label','Open observation form for '+teacher);
-   const print=el('a','Print blank form / Save PDF','inspection-form-link');
-   print.href=page+'?'+new URLSearchParams({...params,copy:'1'})+'#'+token;
-   print.setAttribute('aria-label','Print blank observation form or save PDF for '+teacher);
-   cell.append(fill,print);
+   cell.append(fill);
   }
  }));
  host.append(schedule);
