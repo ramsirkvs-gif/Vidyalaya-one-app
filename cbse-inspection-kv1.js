@@ -32,6 +32,11 @@ function render(data){
  schedule.append(inspectionWelcome(data.panel,portraits));
  const central=inspectionCentralMeet(data.centralMeet);
  if(central)schedule.append(central);
+ const lessonPlans=el('a',undefined,'inspection-session-link inspection-lesson-plans');
+ lessonPlans.href='https://drive.google.com/drive/folders/1kurYeqhafnSJ4PBwL3v6nMoKwOxy9aZD';
+ lessonPlans.target='_blank';lessonPlans.rel='noopener noreferrer';
+ lessonPlans.append(el('strong','Lesson plans · 16 December 2026'),el('span','Open Google Drive','inspection-session-action'));
+ schedule.append(lessonPlans);
  const teacherDetails=el('a','Teachers: fill basic lesson details','inspection-form-link');
  teacherDetails.href='cbse-inspection-kv1-teacher.html';
  schedule.append(teacherDetails);
