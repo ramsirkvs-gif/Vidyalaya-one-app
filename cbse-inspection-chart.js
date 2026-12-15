@@ -174,6 +174,31 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters,fullC
   observerPDF.onclick=()=>download(data.panel.find(member=>member.name===picker.value));
   update();
  }
+ const guide=el('div',undefined,'inspection-scroll-guide');
+ guide.hidden=true;
+ const hint=el('p','Scroll right for Google Meet and observation forms. Scroll down for more teachers.');
+ const controls=el('div',undefined,'inspection-scroll-controls');
+ const left=el('button','← Left'),right=el('button','Right →'),position=el('input');
+ left.type=right.type='button';
+ position.type='range';position.min='0';
+ position.setAttribute('aria-label','Scroll the teacher table left or right');
+ controls.append(left,position,right);
+ guide.append(hint,controls);
+ chart.insertBefore(guide,scroll);
+ function syncScrollGuide(){
+  const max=scroll.scrollWidth-scroll.clientWidth;
+  guide.hidden=max<=0;
+  position.max=String(Math.max(0,max));
+  position.value=String(Math.round(scroll.scrollLeft));
+  left.disabled=scroll.scrollLeft<=0;
+  right.disabled=scroll.scrollLeft>=max-1;
+ }
+ left.onclick=()=>scroll.scrollBy({left:-scroll.clientWidth*.8});
+ right.onclick=()=>scroll.scrollBy({left:scroll.clientWidth*.8});
+ position.oninput=()=>{scroll.scrollLeft=Number(position.value);};
+ scroll.addEventListener('scroll',syncScrollGuide,{passive:true});
+ const resize=new ResizeObserver(syncScrollGuide);
+ resize.observe(scroll);
  return chart;
 }
 
