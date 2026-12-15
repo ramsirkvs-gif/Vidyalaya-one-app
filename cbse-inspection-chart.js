@@ -28,12 +28,9 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
  scroll.setAttribute('role','region');
  scroll.setAttribute('aria-label','Teacher inspection chart');
  const toolbar=el('div',undefined,'inspection-chart-toolbar');
- toolbar.append(el('h2','Teacher inspection chart'));
- for(const [label,right] of [['Teacher columns',false],['Observation forms',true]]){
-  const jump=el('button',label);jump.type='button';
-  jump.onclick=()=>{scroll.scrollLeft=right?scroll.scrollWidth:0;scroll.focus({preventScroll:true});};
-  toolbar.append(jump);
- }
+ const jump=el('button','Observation forms');jump.type='button';
+ jump.onclick=()=>{scroll.scrollLeft=scroll.scrollWidth;scroll.focus({preventScroll:true});};
+ toolbar.append(el('h2','Teacher inspection chart'),jump);
  chart.append(toolbar,scroll);
  const table=el('table',undefined,'inspection-panel-overview inspection-teacher-chart');
  table.setAttribute('aria-label','Teacher inspection chart');
