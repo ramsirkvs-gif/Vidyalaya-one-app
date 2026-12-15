@@ -1790,7 +1790,13 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const path='cbse/chamber/inspectionObservation20261216';
    if(input.meetOperation==='read'){
     const value=await read(path);
-    return {ok:true,assignments:inspectionMeetAssignments(value,names),centralMeet:value?.centralMeet||''};
+    const assignments=inspectionMeetAssignments(value,names);
+    const filtered={...value,plan:{...value?.plan,assignments:Object.fromEntries(assignments.map(slot=>[slot.key,slot.observer]))}};
+    const chart=sharedItanagarInspection(filtered);
+    chart.panel=chart.panel.filter(member=>assignments.some(slot=>slot.observer===member.name));
+    const portraits=await inspectionPortraits(filtered);
+    portraits.observers=Object.fromEntries(Object.entries(portraits.observers).filter(([observer])=>chart.panel.some(member=>member.name===observer)));
+    return {ok:true,assignments,centralMeet:chart.centralMeet,chart,portraits};
    }
    if(input.meetOperation!=='save'||typeof input.slotKey!=='string'||!/^(?:0|[1-9]\d{0,2})-[0-7]$/.test(input.slotKey))throw new AccessError('Choose your virtual classroom observation.',400);
    const url=typeof input.meetURL==='string'?input.meetURL.trim():'';

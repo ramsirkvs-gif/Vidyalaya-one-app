@@ -1,5 +1,6 @@
 import {el} from './cbse-ui.js';
 import {renderInspectionChart} from './cbse-inspection-chart.js';
+import {inspectionCentralMeet,inspectionRehearsal} from './cbse-inspection-meet-links.js';
 
 const button=(text,fn)=>{
  const node=el('button',text);node.type='button';node.onclick=fn;return node;
@@ -7,10 +8,12 @@ const button=(text,fn)=>{
 
 export function inspectionChartAdmin(panel,request){
  const details=el('details',undefined,'inspection-meet-setup'),body=el('div'),status=el('p');
+ details.open=true;
  status.setAttribute('role','status');
  const reload=button('Reload saved chart',load);
  details.append(el('summary','Teacher inspection chart · edit Meet links and view forms'),reload,status,body);
  details.ontoggle=()=>{if(details.open&&!body.children.length)void load();};
+ void load();
  const upload=el('details'),label=el('label','Observer'),select=el('select'),input=el('input');
  for(const member of panel){const option=el('option',member.title+' '+member.name);option.value=member.name;select.append(option);}
  label.append(select);
@@ -35,7 +38,25 @@ export function inspectionChartAdmin(panel,request){
   reload.disabled=true;status.textContent='Loading saved chart…';
   try{
    const data=await request({operation:'chart'});
-   body.replaceChildren(renderInspectionChart(data,{
+   const central=el('div',undefined,'inspection-meet-editor'),label=el('label','Central Google Meet · morning assembly and post-inspection meeting'),url=el('input');
+   url.type='url';url.value=data.centralMeet||'';label.append(url);
+   const meeting=el('div'),rehearsal=el('div'),centralStatus=el('small');
+   centralStatus.setAttribute('role','status');
+   const saveCentral=button('Save central Meet link',async()=>{
+    saveCentral.disabled=url.disabled=true;
+    try{
+     const result=await request({operation:'save-central-meet',meetURL:url.value.trim()});
+     data.centralMeet=url.value=result.url;showStatus();centralStatus.textContent='Saved.';
+    }catch(error){centralStatus.textContent=error.message;}
+    finally{saveCentral.disabled=url.disabled=false;}
+   });
+   function showStatus(){
+    const centralLinks=inspectionCentralMeet(data.centralMeet);
+    meeting.replaceChildren(...(centralLinks?[centralLinks]:[]));
+    rehearsal.replaceChildren(inspectionRehearsal(data).box);
+   }
+   central.append(label,saveCentral,centralStatus);showStatus();
+   body.replaceChildren(central,meeting,rehearsal,renderInspectionChart(data,{
     portraits:data.portraits,
     meet:(cell,{teacher,member,meet,formKey})=>{
      const input=el('input');input.type='url';input.value=meet||'';input.placeholder='Google Meet URL';input.setAttribute('aria-label','Meet link for '+teacher);
@@ -43,8 +64,11 @@ export function inspectionChartAdmin(panel,request){
      const save=button('Save Meet link',async()=>{
       save.disabled=input.disabled=true;
       try{
-       await request({operation:'save-meet',slotKey:formKey,observer:member.name,meetURL:input.value.trim()});
-       message.textContent=input.value.trim()?'Saved':'Removed';
+       const result=await request({operation:'save-meet',slotKey:formKey,observer:member.name,meetURL:input.value.trim()});
+       const slot=data.slots[member.name].find(item=>item?.formKey===formKey);
+       if(slot)slot.meet=result.url;
+       showStatus();
+       message.textContent=result.url?'Saved':'Removed';
       }catch(error){message.textContent=error.message;}
       finally{save.disabled=input.disabled=false;}
      });
@@ -54,7 +78,9 @@ export function inspectionChartAdmin(panel,request){
      const link=el('a','View observation form','inspection-form-link');
      link.href='cbse-inspection-observation-form.html?'+new URLSearchParams({observer:member.name,slot:formKey});
      link.target='_blank';link.rel='noopener';
-     cell.append(link);
+     const mock=el('a','Practice form','inspection-form-link');
+     mock.href=link.href+'&mock=1';mock.target='_blank';mock.rel='noopener';
+     cell.append(link,mock);
     }
    }));
    status.textContent='';

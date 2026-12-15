@@ -4,7 +4,7 @@ import {miscProformae} from './cbse-inspection-misc-proforma.js';
 
 const host=document.getElementById('inspection-form'),tools=host.querySelector('.proforma-tools'),status=document.getElementById('proforma-status');
 const [shareToken,slotKey]=location.hash.slice(1).split(':');
-const query=new URLSearchParams(location.search),preview=query.has('observer')&&query.has('slot');
+const query=new URLSearchParams(location.search),preview=query.has('observer')&&query.has('slot'),mock=query.get('mock')==='1';
 async function request(operation,values={}){
  let payload={action:'inspection-form',shareToken,slotKey,operation,...values};
  const headers={'Content-Type':'application/json'};
@@ -28,6 +28,7 @@ const button=(label,action)=>{
 };
 async function openForm(){
  const data=await request('read'),{slot}=data;
+ if(mock){data.values={};data.revision=0;}
  let revision=data.revision,dirty=false,saving=false,uploading=false;
  const fields=new Map(),values={...data.values};
  const back=el('a',preview?'Back to Principal inspection planner':'Back to my inspection schedule');
@@ -84,7 +85,7 @@ async function openForm(){
   finally{uploading=false;sync();}
  });
  upload.onchange=sync;
- if(preview)controls.append(print);else controls.append(save,print,uploadLabel,send,uploaded);
+ if(!mock){if(preview)controls.append(print);else controls.append(save,print,uploadLabel,send,uploaded);}
  tools.append(controls);
  const sheets=el('div',undefined,slot.kind==='classroom'?'proforma-sheets classroom-proforma':'proforma-sheets misc-proforma');
  const continuation=el('section',undefined,'proforma-continuation');
@@ -134,7 +135,7 @@ async function openForm(){
   }
  }
  dirty=!preview&&!revision;
- status.textContent=preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Complete the observation and save before printing.';
+ status.textContent=mock?'Rehearsal only. Entries on this page are never saved.':preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Complete the observation and save before printing.';
  sync();
  function addField(parent,id,label,{check=false,multiline=false}={}){
   const field=el(multiline?'textarea':'input'),output=el('span',undefined,'proforma-print-value');
@@ -159,8 +160,8 @@ async function openForm(){
   print.disabled=saving||dirty||!preview&&!revision||uploading;
   upload.disabled=!revision||dirty||saving||uploading;
   send.disabled=upload.disabled||!upload.files.length;
-  for(const {field} of fields.values())field.disabled=preview||saving||uploading;
+  for(const {field} of fields.values())field.disabled=preview&&!mock||saving||uploading;
  }
- window.addEventListener('beforeunload',event=>{if(dirty||saving||uploading){event.preventDefault();event.returnValue='';}});
+ window.addEventListener('beforeunload',event=>{if(!mock&&(dirty||saving||uploading)){event.preventDefault();event.returnValue='';}});
 }
 openForm().catch(error=>{status.textContent=error.message;});

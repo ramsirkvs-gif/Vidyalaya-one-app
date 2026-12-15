@@ -1,10 +1,10 @@
 import {el} from './cbse-ui.js';
-import {inspectionMeetLink,inspectionCentralMeet} from './cbse-inspection-meet-links.js';
+import {inspectionMeetLink,inspectionCentralMeet,inspectionRehearsal} from './cbse-inspection-meet-links.js';
 import {renderInspectionChart} from './cbse-inspection-chart.js';
 
 const host=document.getElementById('inspection-panel'),status=host.querySelector('[role=status]');
 const refreshInterval=3000;
-let timer,loading=false,scheduleKey='',meetSlots=[],portraits={},portraitToken='',portraitRequestAt=0,latestSchedule;
+let timer,loading=false,scheduleKey='',meetSlots=[],portraits={},portraitToken='',portraitRequestAt=0,latestSchedule,rehearsal;
 async function load(shareToken,operation){
  if(!shareToken)throw Error('Open the full inspection link shared by the Principal.');
  const response=await fetch('/api/staff-access',{
@@ -30,8 +30,10 @@ function render(data){
  existing?.remove();
  const schedule=el('div');schedule.dataset.panelSchedule='';
  schedule.append(el('p',data.dateLabel+' · Annual Panel Inspection'));
+ const teacher=el('a','Teacher access · personal PIN');teacher.href='cbse-inspection-kv1.html?view=teacher';schedule.append(teacher);
  const central=inspectionCentralMeet(data.centralMeet);
  if(central)schedule.append(central);
+ rehearsal=inspectionRehearsal(data);schedule.append(rehearsal.box);
  schedule.append(renderInspectionChart(data,{
   portraits,
   meet:(strip,{member,index})=>{
@@ -42,7 +44,9 @@ function render(data){
    if(!formKey){cell.append(el('small','Use the assigned observer’s link'));return;}
    const link=el('a','Fill observation form','inspection-form-link');
    link.href='cbse-inspection-observation-form.html#'+location.hash.slice(1)+':'+formKey;
-   cell.append(link);
+   const practice=el('a','Practice form','inspection-form-link');
+   practice.href='cbse-inspection-observation-form.html?mock=1#'+location.hash.slice(1)+':'+formKey;
+   cell.append(link,practice);
   }
  }));
  host.append(schedule);
@@ -50,6 +54,7 @@ function render(data){
 }
 
 function refreshMeetLinks(data){
+ rehearsal?.update(data);
  for(const slot of meetSlots){
   const url=data.slots[slot.observer]?.[slot.index]?.meet||'';
   if(slot.meet===url)continue;
@@ -99,6 +104,11 @@ async function refresh(){
   else if(retry&&!document.hidden)timer=setTimeout(refresh,refreshInterval);
  }
 }
-document.addEventListener('visibilitychange',refresh);
-window.addEventListener('hashchange',refresh);
-void refresh();
+if(new URLSearchParams(location.search).get('view')==='teacher'){
+ status.remove();
+ import('./cbse-inspection-kv1-teacher.js').then(({mountTeacherInspection})=>mountTeacherInspection(host));
+}else{
+ document.addEventListener('visibilitychange',refresh);
+ window.addEventListener('hashchange',refresh);
+ void refresh();
+}

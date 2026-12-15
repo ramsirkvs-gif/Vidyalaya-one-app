@@ -70,3 +70,6 @@
 .inspection-photo-placeholder {display:grid;place-items:center;background:#d9ebe8;color:#174c58;font-size:.82rem;font-weight:750}
 .inspection-teacher-chart td>input {box-sizing:border-box;width:100%;min-width:130px}
 .inspection-teacher-chart td>button {margin-top:4px}
+.inspection-rehearsal {margin:12px 0;padding:12px;border:1px solid #b4d4cf;background:#f3faf8;border-radius:9px}
+.inspection-rehearsal h2 {margin:0 0 5px;font-size:1.05rem}
+.inspection-rehearsal p {margin:5px 0}

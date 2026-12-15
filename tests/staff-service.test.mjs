@@ -954,6 +954,8 @@ test('Principal can share the central Meet and classroom links are restricted to
  const teacher={operation:'inspection-meet',staffName:'Synthetic Teacher',pin:'123'};
  const own=await service('pin-submit',{...teacher,meetOperation:'read'});
  assert.equal(own.centralMeet,central);
+ assert.deepEqual(own.chart.panel.map(member=>member.name),['Om Prakash']);
+ assert.deepEqual(Object.keys(own.chart.slots).filter(observer=>own.chart.slots[observer].length),['Om Prakash']);
  assert.equal(own.assignments[0].url,'');
  assert.equal(own.assignments[0].virtual,false);
  await assert.rejects(service('pin-submit',{...teacher,meetOperation:'save',slotKey:'0-0',observer:'Om Prakash',meetURL:central}),{status:409});
