@@ -51,6 +51,7 @@ export function sharedItanagarInspection(value,{includeRoster=false}={}){
  const {assignments,absent=[]}=inspectionPlanForView(value?.plan,'itanagar');
  const teachers=value?.teachers||[],designations=value?.designations||inspectionDesignations(teachers);
  const absentSet=new Set(absent),assigned=new Set();
+ const rosterPositions=new Map(includeRoster?inspectionRosterOrder(teachers).map((index,position)=>[index,position]):[]);
  const slots=Object.fromEntries(itanagarPanel.map(member=>[member.name,[]]));
  for(const [key,observer] of Object.entries(assignments)){
   const [index,period]=key.split('-').map(Number),teacher=teachers[index];
@@ -58,7 +59,7 @@ export function sharedItanagarInspection(value,{includeRoster=false}={}){
    assigned.add(index);
    const meet=value.meets?.[key];
    const designation=designations[index]||'';
-   slots[observer][period]={teacher:teacher[0],designation,formKind:inspectionProformaKind(designation),wing:teacher[1],lesson:teacher[2][period],...(meet?.observer===observer&&itanagarPanel.some(member=>member.name===observer&&member.mode==='Virtual')?{meet:meet.url}:{})};
+   slots[observer][period]={teacher:teacher[0],designation,formKind:inspectionProformaKind(designation),wing:teacher[1],lesson:teacher[2][period],...(includeRoster?{rosterPosition:rosterPositions.get(index)}:{}),...(meet?.observer===observer&&itanagarPanel.some(member=>member.name===observer&&member.mode==='Virtual')?{meet:meet.url}:{})};
   }
  }
  const settings=inspectionSettingsFor('itanagar');
@@ -66,7 +67,7 @@ export function sharedItanagarInspection(value,{includeRoster=false}={}){
   const designation=designations[index]||'';
   if(assigned.has(index)||/\bvacant\b/i.test(teacher)||/^(principal|vice[ -]principal|vp|nurse)$/i.test(designation.trim()))return [];
   const onLeave=absentSet.has(index)&&value?.scheduledLeave?.includes(index);
-  return [{teacher,wing,designation,...(onLeave?{onLeave:true}:{})}];
+  return [{teacher,wing,designation,rosterPosition:rosterPositions.get(index),...(onLeave?{onLeave:true}:{})}];
  }):[];
  return {ok:true,...(includeRoster?{unassigned}:{}),title:settings.title,dateLabel:settings.dateLabel,panel:itanagarPanel,periods:inspectionPeriods,slots,centralMeet:value?.centralMeet||''};
 }

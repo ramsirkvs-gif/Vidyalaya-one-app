@@ -20,8 +20,8 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
   .flatMap((slot,index)=>slot?[{...slot,index,member}]:[]))
   .sort((a,b)=>a.index-b.index||a.teacher.localeCompare(b.teacher));
  const consolidated=Array.isArray(data.unassigned);
- const unassigned=[...(data.unassigned||[])].sort((a,b)=>Number(!!b.onLeave)-Number(!!a.onLeave));
- const rows=[...visits,...unassigned];
+ const rows=[...visits,...(data.unassigned||[])];
+ if(consolidated)rows.sort((a,b)=>(a.rosterPosition??Number.MAX_SAFE_INTEGER)-(b.rosterPosition??Number.MAX_SAFE_INTEGER));
  if(!rows.length)return el('p','No classroom observations assigned yet.');
  const chart=el('div',undefined,'inspection-chart');
  const scroll=el('div',undefined,'inspection-chart-scroll');scroll.tabIndex=0;

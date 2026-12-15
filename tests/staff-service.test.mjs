@@ -906,7 +906,8 @@ test('KV 1 inspection share requires a valid link and lists both wings without u
  assert.equal(result.panel[3].title,'Dr.');
  assert.equal(result.slots['Om Prakash'][0].teacher,'Assigned Teacher');
  assert.equal(result.slots['Om Prakash'][0].wing,'Secondary');
- assert.deepEqual(result.unassigned,[{teacher:'Unassigned Teacher',wing:'Primary',designation:''}]);
+ assert.equal(result.slots['Om Prakash'][0].rosterPosition,0);
+ assert.deepEqual(result.unassigned,[{teacher:'Unassigned Teacher',wing:'Primary',designation:'',rosterPosition:1}]);
  assert.ok(!JSON.stringify(result).includes('II Hindi period'));
  const markLeave={operation:'save',expectedRevision:1,assignments:{},absent:[0],scheduledLeave:[0]};
  await assert.rejects(call({...markLeave,absent:[]}),/Choose leave only for unavailable teachers/);
@@ -921,7 +922,7 @@ test('KV 1 inspection share requires a valid link and lists both wings without u
  assert.deepEqual(reopened.plan.assignments,{'1-0':'Sanjay Kumar'});
  const updated=await service('inspection-share-read',{shareToken});
  assert.equal(updated.slots['Om Prakash'][0],undefined);
- assert.equal(updated.unassigned.find(row=>row.teacher==='Assigned Teacher').onLeave,true);
+ assert.deepEqual(updated.unassigned.find(row=>row.teacher==='Assigned Teacher'),{teacher:'Assigned Teacher',wing:'Secondary',designation:'',rosterPosition:0,onLeave:true});
  await call({operation:'save-availability',expectedRevision:3,changes:{0:'available'}});
  const restored=await call({operation:'read'});
  assert.deepEqual(restored.scheduledLeave,[]);
