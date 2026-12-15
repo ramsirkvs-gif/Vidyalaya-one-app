@@ -65,14 +65,16 @@ export function inspectionChartAdmin(panel,request){
     portraits:data.portraits,
     meet:(cell,{teacher,member,meet,formKey})=>{
      let savedURL=meet||'';
-     const input=el('input');input.type='url';input.value=meet||'';input.placeholder='Google Meet URL';input.setAttribute('aria-label','Meet link for '+teacher);
+     const input=el('input');input.inputMode='url';input.value=savedURL;input.placeholder='Google Meet link or code';input.setAttribute('aria-label','Meet link for '+teacher);
      const message=el('small');message.setAttribute('role','status');
+     message.textContent=savedURL?'Saved':'';
+     input.oninput=()=>{message.textContent=savedURL&&input.value.trim()===savedURL?'Saved':'';};
      const save=button('Save Meet link',async()=>{
       save.disabled=input.disabled=true;
       try{
        const result=await request({operation:'save-meet',slotKey:formKey,observer:member.name,meetURL:input.value.trim(),previousMeetURL:savedURL});
        savedURL=input.value=result.url;
-       message.textContent=result.url?'Google Meet link saved.':'Google Meet link removed.';
+       message.textContent=result.url?'Saved':'Removed';
       }catch(error){message.textContent=error.message;}
       finally{save.disabled=input.disabled=false;}
      });

@@ -1057,10 +1057,10 @@ test('A stale inspection editor cannot remove or overwrite a saved classroom Mee
  await call({operation:'save',expectedRevision:0,assignments:{'0-0':'Sanjay Kumar'},absent:[]});
  const save={operation:'save-meet',slotKey:'0-0',observer:'Sanjay Kumar',previousMeetURL:''};
  const meetURL='https://meet.google.com/abc-defg-hij';
- await call({...save,meetURL});
+ assert.equal((await call({...save,meetURL:'Video call link: meet.google.com/ABC-DEFG-HIJ/?hs=224&extra=one+two'})).url,meetURL);
  await assert.rejects(call({...save,meetURL:''}),{status:409});
  await assert.rejects(call({...save,meetURL:'https://meet.google.com/aaa-bbbb-ccc'}),{status:409});
- await call({...save,meetURL});
+ await call({...save,meetURL:'abc-defg-hij'});
  await call({operation:'save',expectedRevision:1,assignments:{'0-0':'Sanjay Kumar'},absent:[]});
  const {shareToken}=await call({operation:'share'});
  const read=()=>service('inspection-share-read',{shareToken});

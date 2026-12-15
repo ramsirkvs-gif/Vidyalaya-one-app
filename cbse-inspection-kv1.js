@@ -3,7 +3,7 @@ import {inspectionMeetLink,inspectionCentralMeet} from './cbse-inspection-meet-l
 import {renderInspectionChart,inspectionWelcome} from './cbse-inspection-chart.js';
 
 const host=document.getElementById('inspection-panel'),status=host.querySelector('[role=status]');
-const refreshInterval=3000;
+const refreshInterval=2000;
 const chartFilters={};
 let timer,loading=false,scheduleKey='',meetSlots=[],portraits={},portraitToken='',portraitRequestAt=0,latestSchedule;
 async function load(shareToken,operation){
@@ -136,6 +136,10 @@ if(new URLSearchParams(location.search).get('view')==='teacher'){
  status.remove();
  import('./cbse-inspection-kv1-teacher.js').then(({mountTeacherInspection})=>mountTeacherInspection(host));
 }else{
+ if(typeof BroadcastChannel==='function'){
+  const updates=new BroadcastChannel('kv1-inspection-meet-updates');
+  updates.onmessage=()=>void refresh();
+ }
  document.addEventListener('visibilitychange',refresh);
  window.addEventListener('hashchange',refresh);
  void refresh();

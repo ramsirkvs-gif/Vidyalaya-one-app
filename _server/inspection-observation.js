@@ -18,7 +18,14 @@ export function inspectionPlanForView(plan,inspection){
 }
 
 export const inspectionTeacherName=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/^(?:(?:MR|MRS|MS|MISS|SHRI|SH|SMT|DR)\b[.\s]*)+/,'').replace(/[^\p{L}\p{N}]/gu,'');
-export const validInspectionMeetURL=url=>typeof url==='string'&&/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}(?:\?[a-zA-Z0-9&%=_-]{1,200})?$/.test(url);
+export function normalizeInspectionMeetURL(value){
+ if(typeof value!=='string')return null;
+ const text=value.trim();
+ if(!text)return '';
+ const code=/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/i.test(text)?text:
+  text.match(/(?:^|[\s<(])(?:https:\/\/)?meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?=$|[\s/?#>),.])/i)?.[1];
+ return code?'https://meet.google.com/'+code.toLowerCase():null;
+}
 
 export function inspectionMeetAssignments(value,names){
  const {assignments,absent=[]}=inspectionPlanForView(value?.plan,'itanagar');

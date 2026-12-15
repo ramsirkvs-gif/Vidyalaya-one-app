@@ -1,7 +1,7 @@
 import {inspectionTeacherFields} from '../cbse-inspection-proforma-model.js';
 import {recordStudentTransfers} from '../cbse-student-transfer.js';
 import {openInspectionTimetable} from './inspection-observation-sealed.js';
-import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionEmploymentTypes,inspectionRosterOrder,inspectionSettingsFor,inspectionPlanForView,sharedItanagarInspection,inspectionTeacherName,inspectionMeetAssignments,validInspectionMeetURL,inspectionFormSlots,inspectionFormId,inspectionFormValues} from './inspection-observation.js';
+import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionEmploymentTypes,inspectionRosterOrder,inspectionSettingsFor,inspectionPlanForView,sharedItanagarInspection,inspectionTeacherName,inspectionMeetAssignments,normalizeInspectionMeetURL,inspectionFormSlots,inspectionFormId,inspectionFormValues} from './inspection-observation.js';
 import {samagamPerformersSnapshot,perfectAttendanceSnapshot,redZoneAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
@@ -123,6 +123,9 @@ function rollBoardStatus(value,date,{detailed=false,actorId='',lookupId=actorId,
 }
 export function createStaffService({db,auth,restTransaction,uploadSignedSlip=uploadTaskSignedSlip,readVemsAttendance=readPublishedVemsAttendance,now=Date.now,displayKey,viewSecret=defaultViewSecret}){
  const read=async path=>(await db.ref(path).get()).val();
+ // Use the same fresh database reads as Meet saves for inspection views.
+ const readInspection=async path=>restTransaction?
+  (await restTransaction(path,()=>undefined,{retryTransport:true,timeoutMs:8000})).snapshot.val():read(path);
  const readVersioned=createRevisionReadCache({read});
  async function context(){const [draft,faculty,mission]=await Promise.all([read('cbse/draft'),read('cbse/facultyDraft'),read('cbse/mission')]);return {draft,...resolvedViewingData(draft,faculty,mission||emptyMission())};}
  function attendanceRoster(draft,ix,xi){
@@ -1565,7 +1568,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const share=await resolveInspectionShare(input.shareToken);
    if(!share)throw new AccessError('This inspection link is invalid or has expired.',404);
    const {grant}=share;
-   const value=await read('cbse/chamber/inspectionObservation20261216');
+   const value=await readInspection('cbse/chamber/inspectionObservation20261216');
    if(value?.published===false){
     if(input.operation==='blank-form')throw new AccessError('Under updation. Reopen the inspection schedule after the Principal publishes it.',409);
     return {ok:true,published:false};
@@ -1595,7 +1598,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     return {ok:true,published:input.published};
    }
    if(inspection==='itanagar'&&input.operation==='chart'){
-    const value=await read(path),chart=sharedItanagarInspection(value,{includeRoster:true});
+    const value=await readInspection(path),chart=sharedItanagarInspection(value,{includeRoster:true});
     for(const slot of inspectionFormSlots(value))chart.slots[slot.observer][slot.period-1].formKey=slot.key;
     return {...chart,portraits:await inspectionPortraits()};
    }
@@ -1645,8 +1648,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     return {ok:true,shareToken,expiresAt};
    }
    if(inspection==='itanagar'&&['save-meet','save-central-meet'].includes(input.operation)){
-    const url=typeof input.meetURL==='string'?input.meetURL.trim():null;
-    if(url===null||url!==''&&!validInspectionMeetURL(url))throw new AccessError('Paste a full Google Meet link, or clear the field to remove it.',400);
+    const url=normalizeInspectionMeetURL(input.meetURL);
+    if(url===null)throw new AccessError('Enter a Google Meet link or meeting code.',400);
     let alreadySaved=false,meetChanged=false;
    const apply=current=>{
     alreadySaved=false;
@@ -1667,10 +1670,14 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     : await db.ref(path).transaction(apply);
    if(meetChanged)throw new AccessError('This Meet link changed since you opened the editor. Reload the saved chart to see the current link before editing.',409);
    if(!result.committed&&!alreadySaved)throw new AccessError('Choose a saved observation assigned to a virtual observer. Reload the meeting links and try again.',409);
-   return {ok:true,url};
+   const saved=result.snapshot?.val()||await readInspection(path),chart=sharedItanagarInspection(saved);
+   const period=Number(String(input.slotKey||'').split('-')[1]);
+   const savedURL=input.operation==='save-central-meet'?chart.centralMeet:chart.slots[input.observer]?.[period]?.meet||'';
+   if(savedURL!==url)throw new AccessError('The saved Meet link could not be confirmed on the inspection chart. Reload the chart and try again.',409);
+   return {ok:true,url:savedURL,published:saved.published!==false};
    }
    if(input.operation==='read'){
-    const value=await read(path);
+    const value=inspection==='itanagar'?await readInspection(path):await read(path);
     const teachers=value?.teachers||[];
     return {ok:true,teachers,rosterUpdateAvailable:inspection==='nerist'&&!!teachers.length&&!value?.rosterUpdated,scheduledLeave:value?.scheduledLeave||[],designations:value?.designations||inspectionDesignations(teachers),...settings,periods:inspectionPeriods,...(inspection==='itanagar'?{published:value?.published!==false,employmentTypes:inspectionEmploymentTypes(teachers),rosterOrder:inspectionRosterOrder(teachers),meetAssignments:inspectionMeetAssignments(value).filter(slot=>slot.virtual),centralMeet:value?.centralMeet||''}:{}),plan:inspectionPlanForView(value?.plan,inspection)};
    }
@@ -1927,8 +1934,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     return {ok:true,key:slot.key,values:details?.values||{},revision:details?.revision||0};
    }
    if(input.meetOperation!=='save'||typeof input.slotKey!=='string'||!/^(?:0|[1-9]\d{0,2})-[0-7]$/.test(input.slotKey))throw new AccessError('Choose your virtual classroom observation.',400);
-   const url=typeof input.meetURL==='string'?input.meetURL.trim():'';
-   if(!validInspectionMeetURL(url))throw new AccessError('Paste the full Google Meet link.',400);
+   const url=normalizeInspectionMeetURL(input.meetURL);
+   if(!url)throw new AccessError('Enter a Google Meet link or meeting code.',400);
    const apply=current=>{
     const assignment=inspectionMeetAssignments(current,names).find(slot=>slot.virtual&&slot.key===input.slotKey&&slot.observer===input.observer);
     if(!assignment)return;

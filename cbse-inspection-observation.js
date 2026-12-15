@@ -335,14 +335,16 @@ export function renderInspectionObservation(host,{data,save}){
   control.meetEditor?.box.remove();
   control.meetEditor=null;
   if(!observer)return;
-  const box=el('details',undefined,'inspection-cell-meet'),summary=el('summary'),label=el('label','Google Meet URL');
+  const box=el('details',undefined,'inspection-cell-meet'),summary=el('summary'),label=el('label','Google Meet link or code');
   const input=el('input'),message=el('small');
-  input.type='url';
+  input.inputMode='url';
   input.value=savedMeetLinks.get(key)?.url||'';
   input.setAttribute('aria-label','Google Meet link for '+teachers[Number(key.split('-')[0])][0]+' · Period '+(period+1));
   label.append(input);
   summary.textContent=input.value?'Edit Google Meet link':'Add Google Meet link';
   message.setAttribute('role','status');
+  message.textContent=input.value?'Saved':'';
+  input.oninput=()=>{message.textContent=input.value.trim()===savedMeetLinks.get(key)?.url?'Saved':'';};
   const controlSave=button('Save Meet link',async()=>{
    if(saving||pendingMeetSaves.has(key))return;
    const meetURL=input.value.trim();
@@ -356,7 +358,7 @@ export function renderInspectionObservation(host,{data,save}){
     savedMeetLinks.set(key,{observer,url:result.url});
     input.value=result.url;
     summary.textContent=result.url?'Edit Google Meet link':'Add Google Meet link';
-    message.textContent=result.url?'Google Meet link saved.':'Google Meet link removed.';
+    message.textContent=result.url?'Saved':'Removed';
    }catch(error){message.textContent=error.message;}
    finally{
     pendingMeetSaves.delete(key);

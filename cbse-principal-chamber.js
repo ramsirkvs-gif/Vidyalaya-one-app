@@ -122,6 +122,11 @@ async function openInspection(inspection,inspectionButton,setupCodeFromLink=''){
     throw error;
    }
    if(!response.ok)throw Error(data.error||'The inspection plan could not be opened.');
+   if(isMeetSave&&typeof BroadcastChannel==='function'){
+    const updates=new BroadcastChannel('kv1-inspection-meet-updates');
+    updates.postMessage('refresh');
+    updates.close();
+   }
    return data;
   };
   const isCurrent=()=>generation===inspectionGeneration&&principalSignedIn&&auth.currentUser?.uid===uid;
