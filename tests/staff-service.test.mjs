@@ -849,7 +849,7 @@ test('inspection assignments save through a cold transaction with an already imp
  const teachers=[['Synthetic Teacher','Primary',['1A English','','','','','','','']]];
  await call({operation:'import',teachers,observers:['First','Second','Third']});
  const {plan}=await call({operation:'read'});
- const input={operation:'save',expectedRevision:plan.revision,assignments:{'0-0':'Omprakash'},absent:[]};
+ const input={operation:'save',expectedRevision:plan.revision,assignments:{'0-0':'Om Prakash'},absent:[]};
  assert.deepEqual((await call(input)).plan.assignments,input.assignments);
  const reopened=await call({operation:'read'});
  assert.deepEqual(reopened.plan.assignments,input.assignments);
@@ -890,4 +890,23 @@ test('the public bell schedule only exposes validated times and grants no staff 
  await assert.rejects(service('remember-view',{},'outsider'),{status:403});
  await assert.rejects(service('view-data'),{status:401,curtainRequired:true});
  await assert.rejects(service('chamber-read'),{status:401,curtainRequired:true});
+});
+
+test('KV 1 inspection share requires a valid link and only shows current panel assignments',async()=>{
+ const {service,data}=fixture();
+ const call=values=>service('inspection-observation',{inspection:'itanagar',...values},'principal');
+ const teachers=[['Assigned Teacher','Secondary',['X Science','','','','','','','']],['Private Roster Teacher','Primary',['II Hindi period','','','','','','','']]];
+ await call({operation:'import',teachers,observers:['First','Second','Third']});
+ data.cbse.chamber.inspectionObservation20261216.plan={revision:1,assignments:{'0-0':'Omprakash','1-0':'Vinay Kumar'}};
+ await assert.rejects(service('inspection-observation',{inspection:'itanagar',operation:'share'},'outsider'),{status:403});
+ await assert.rejects(service('inspection-share-read',{shareToken:'x'.repeat(43)}),{status:404});
+ const {shareToken}=await call({operation:'share'});
+ const result=await service('inspection-share-read',{shareToken});
+ assert.deepEqual(result.panel.map(p=>p.name),['Sanjay Kumar','Om Prakash','Neeraj Singh Meena','Ashutosh Singh','Pramod Parashar']);
+ assert.equal(result.panel[3].title,'Dr.');
+ assert.equal(result.slots['Om Prakash'][0].teacher,'Assigned Teacher');
+ assert.ok(!JSON.stringify(result).includes('Private Roster Teacher'));
+ assert.ok(!JSON.stringify(data.cbse.chamber.inspectionItanagarShare).includes(shareToken));
+ await call({operation:'revoke-share'});
+ await assert.rejects(service('inspection-share-read',{shareToken}),{status:404});
 });

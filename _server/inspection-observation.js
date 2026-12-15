@@ -1,16 +1,38 @@
 import {createHash} from 'node:crypto';
 
-export const inspectionObservers=['Omprakash','Vinay Kumar','Neeraj Singh Meena','Pramod Parashar'];
-const observerAliases={'Om Prakash':'Omprakash','Neeraj Meena':'Neeraj Singh Meena'};
+const itanagarPanel=[
+ {name:'Sanjay Kumar',title:'Sh.',role:'Principal',school:'PM SHRI KV Miao',mode:'Virtual',participation:'Morning assembly, selected classroom observations and post-inspection meeting'},
+ {name:'Om Prakash',title:'Sh.',role:'Principal',school:'PM SHRI KV Teju',mode:'Physical presence'},
+ {name:'Neeraj Singh Meena',title:'Sh.',role:'Principal',school:'KV NERIST',mode:'Physical presence'},
+ {name:'Ashutosh Singh',title:'Dr.',role:'Principal',school:'KV No. 2, Imphal',mode:'Virtual',participation:'Morning assembly, selected classroom observations and post-inspection meeting'},
+ {name:'Pramod Parashar',title:'Sh.',role:'HM',school:'PM SHRI KV No. 2, Itanagar',mode:'Physical presence'}
+];
+export const inspectionObservers=itanagarPanel.map(member=>member.name);
+const observerAliases={'Omprakash':'Om Prakash','Neeraj Meena':'Neeraj Singh Meena'};
 export function inspectionPlanForView(plan,inspection){
- const assignments=Object.fromEntries(Object.entries(plan?.assignments||{}).map(([key,name])=>[key,inspection==='nerist'?name:observerAliases[name]||name]));
+ const assignments=Object.fromEntries(Object.entries(plan?.assignments||{})
+  .map(([key,name])=>[key,inspection==='nerist'?name:observerAliases[name]||name])
+  .filter(([,name])=>inspection==='nerist'||inspectionObservers.includes(name)));
  return {...plan,revision:plan?.revision||0,assignments};
+}
+
+export function sharedItanagarInspection(value){
+ const {assignments,absent=[]}=inspectionPlanForView(value?.plan,'itanagar');
+ const teachers=value?.teachers||[],designations=value?.designations||inspectionDesignations(teachers);
+ const absentSet=new Set(absent);
+ const slots=Object.fromEntries(itanagarPanel.map(member=>[member.name,[]]));
+ for(const [key,observer] of Object.entries(assignments)){
+  const [index,period]=key.split('-').map(Number),teacher=teachers[index];
+  if(!absentSet.has(index)&&teacher?.[2]?.[period])slots[observer][period]={teacher:teacher[0],designation:designations[index]||'',lesson:teacher[2][period]};
+ }
+ const settings=inspectionSettingsFor('itanagar');
+ return {ok:true,title:settings.title,dateLabel:settings.dateLabel,panel:itanagarPanel,periods:inspectionPeriods,slots};
 }
 export const inspectionPeriods=['08:20–09:00','09:00–09:40','09:40–10:20','10:20–11:00','11:30–12:10','12:10–12:50','12:50–13:30','13:30–14:10'];
 
 const inspectionSettings={
  itanagar:{date:'2026-12-16',dateLabel:'Wednesday, 16 December 2026',title:'Inspection KV 1 Itanagar',
-  school:'PM SHRI Kendriya Vidyalaya No. 1, Itanagar',observers:inspectionObservers,headmaster:'Pramod Parashar'},
+  school:'PM SHRI Kendriya Vidyalaya No. 1, Itanagar',observers:inspectionObservers,panel:itanagarPanel,headmaster:'Pramod Parashar'},
  nerist:{date:'2026-12-17',dateLabel:'Thursday, 17 December 2026',title:'Inspection KV NERIST',
   school:'Kendriya Vidyalaya NERIST, Nirjuli',observers:['Om Prakash','Ramkumar Singh','Rohtash'],headmaster:'Rohtash'}
 };
@@ -43,7 +65,7 @@ export function inspectionDraft(current,input,now,{teachers,observers}){
   if(!teachers[teacher]?.[2]?.[period]||!observers.includes(observer))throw Error('Choose a listed inspector and a scheduled period.');
   if(absentTeachers.has(teacher))continue;
   const earlier=assignedTeachers.get(teacher);
-  if(earlier)throw Error(teachers[teacher][0]+' is already assigned to Sh. '+earlier.observer+' in Period '+(earlier.period+1)+'. Remove the duplicate before saving.');
+  if(earlier)throw Error(teachers[teacher][0]+' is already assigned to '+earlier.observer+' in Period '+(earlier.period+1)+'. Remove the duplicate before saving.');
   assignedTeachers.set(teacher,{observer,period});
   const booking=period+':'+observer;
   if(bookings.has(booking))throw Error(observer+' is already assigned to another teacher in Period '+(period+1)+'.');

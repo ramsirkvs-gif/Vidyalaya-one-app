@@ -72,6 +72,7 @@ function closeInspection(){
 window.addEventListener('chamber-principal-session',event=>{
  for(const button of Object.values(inspectionButtons))button.hidden=!event.detail.signedIn;
  if(!event.detail.signedIn)closeInspection();
+ else if(inspectionHost.hidden&&location.hash==='#principal-chamber'&&new URLSearchParams(location.search).get('open')==='inspection-kv1')inspectionButtons.itanagar.click();
 });
 for(const [inspection,button] of Object.entries(inspectionButtons))button.onclick=()=>openInspection(inspection,button);
 function applyPendingNeristUpdate(){

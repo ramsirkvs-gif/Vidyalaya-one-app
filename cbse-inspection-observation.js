@@ -1,7 +1,7 @@
 import {el,options} from './cbse-ui.js';
 import {pdfLibrary} from './cbse-task-report-pdf.js';
 
-const observerLabel=name=>'Sh. '+name;
+const labelFor=(name,panel=[]) => (panel.find(member=>member.name===name)?.title||'Sh.')+' '+name;
 const button=(text,handler)=>{
  const node=el('button',text);
  node.type='button';
@@ -9,7 +9,7 @@ const button=(text,handler)=>{
  return node;
 };
 
-async function downloadReport(observer,periods,assignments,{date,dateLabel,school,headmaster}){
+async function downloadReport(observer,periods,assignments,{date,dateLabel,school,headmaster,panel}){
  const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
  const width=doc.internal.pageSize.getWidth(),height=doc.internal.pageSize.getHeight();
  doc.setProperties({title:'Classroom Observation — '+observer});
@@ -19,7 +19,7 @@ async function downloadReport(observer,periods,assignments,{date,dateLabel,schoo
  doc.setFontSize(19).text('Classroom Observation Schedule',12,23);
  doc.setFont('helvetica','normal').setFontSize(10).text('Annual Panel Inspection 2026–27  |  '+dateLabel,12,33);
  doc.setTextColor('#173646').setFont('helvetica','bold').setFontSize(12);
- doc.text('Observer: '+observerLabel(observer)+(observer===headmaster?', Headmaster':', Principal'),12,53);
+ doc.text('Observer: '+labelFor(observer,panel)+(observer===headmaster?', Headmaster':', Principal'),12,53);
  doc.autoTable({
   startY:59,margin:{left:12,right:12,top:15,bottom:15},
   head:[periods.map((time,index)=>'P'+(index+1)+'\n'+time)],
@@ -39,7 +39,7 @@ async function downloadReport(observer,periods,assignments,{date,dateLabel,schoo
  doc.save('Classroom-Observation-'+date+'-'+observer.replaceAll(' ','-')+'.pdf');
 }
 
-async function downloadTeacherReport({teachers,designations,periods,assignments,absent,scheduledLeave=[],date,dateLabel,school}){
+async function downloadTeacherReport({teachers,designations,periods,assignments,absent,scheduledLeave=[],date,dateLabel,school,panel}){
  const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
  const width=doc.internal.pageSize.getWidth(),height=doc.internal.pageSize.getHeight();
  doc.setProperties({title:'Classroom Observation — All Teachers'});
@@ -50,7 +50,7 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
   const isAbsent=absent.has(i);
   const visits=isAbsent?[]:periods.flatMap((time,period)=>{
    const observer=assignments[i+'-'+period];
-   return observer?[[observerLabel(observer),'P'+(period+1)+' · '+time,slots[period].replaceAll('📍','Venue: ')]]:[];
+   return observer?[[labelFor(observer,panel),'P'+(period+1)+' · '+time,slots[period].replaceAll('📍','Venue: ')]]:[];
   });
   const details=visits.length?[0,1,2].map(column=>visits.map(visit=>visit[column]).join('\n')):['—','—','—'];
   const remark=isAbsent?(scheduledLeave.includes(i)?'On leave · no observation':'Absent · no observation'):visits.length?'Assigned':'No observation assigned';
@@ -79,7 +79,8 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
 }
 
 export function renderInspectionObservation(host,{data,save}){
- const {teachers,observers,periods,designations=[],scheduledLeave=[],dateLabel,title}=data;
+ const {teachers,observers,periods,designations=[],scheduledLeave=[],dateLabel,title,panel=[]}=data;
+ const observerLabel=name=>labelFor(name,panel);
  let revision=data.plan.revision,saving=false,dirty=false;
  const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]);
  const form=el('form',undefined,'inspection-planner'),status=el('p');
@@ -97,7 +98,10 @@ export function renderInspectionObservation(host,{data,save}){
  const controls=[];
  for(const observer of observers){
   const row=body.insertRow(),heading=el('th',observerLabel(observer));
-  heading.scope='row';row.append(heading);
+  heading.scope='row';
+  const member=panel.find(p=>p.name===observer);
+  if(member)heading.append(el('small',member.role+' · '+member.school),el('small',member.mode+(member.participation?' · '+member.participation:'')));
+  row.append(heading);
   for(const [period] of periods.entries()){
    const select=el('select');
    select.setAttribute('aria-label',observerLabel(observer)+' · Period '+(period+1));
@@ -166,7 +170,35 @@ export function renderInspectionObservation(host,{data,save}){
  };
  attendance.append(search,roster);
 
- form.append(el('h3',title),el('p',dateLabel+' · Annual Panel Inspection'),scroll,tableActions,reports,attendance);
+ form.append(el('h3',title),el('p',dateLabel+' · Annual Panel Inspection'));
+ if(panel.length){
+  const sharing=el('section',undefined,'inspection-table-actions'),message=el('p');
+  message.setAttribute('role','status');
+  const link=el('input');link.readOnly=true;link.hidden=true;link.setAttribute('aria-label','Read-only inspection link');
+  const copy=button('Copy link',async()=>{
+   try{await navigator.clipboard.writeText(link.value);message.textContent='Inspection link copied.';}
+   catch{link.focus();link.select();message.textContent='The link is selected. Copy it to share.';}
+  });
+  copy.hidden=true;
+  const create=button('Create or replace inspection link',()=>changeShare('share'));
+  const revoke=button('Revoke inspection link',()=>changeShare('revoke-share'));
+  async function changeShare(operation){
+   create.disabled=revoke.disabled=true;
+   try{
+    const result=await save({operation});
+    if(operation==='share'){
+     link.value=new URL('cbse-inspection-kv1.html#'+result.shareToken,location.href).href;
+     link.hidden=copy.hidden=false;
+     message.textContent='Share this read-only link with the panel. It expires in seven days. Creating another link replaces it.';
+    }else{
+     link.value='';link.hidden=copy.hidden=true;message.textContent='Inspection link revoked.';
+    }
+   }catch(error){message.textContent=error.message;}
+   finally{create.disabled=revoke.disabled=false;}
+  }
+  sharing.append(create,revoke,link,copy,message);form.append(sharing);
+ }
+ form.append(scroll,tableActions,reports,attendance);
  host.append(form);
 
  function assign(observer,period,key){

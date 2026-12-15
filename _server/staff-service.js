@@ -1,6 +1,6 @@
 import {recordStudentTransfers} from '../cbse-student-transfer.js';
 import {openInspectionTimetable} from './inspection-observation-sealed.js';
-import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionSettingsFor,inspectionPlanForView} from './inspection-observation.js';
+import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionSettingsFor,inspectionPlanForView,sharedItanagarInspection} from './inspection-observation.js';
 import {samagamPerformersSnapshot,perfectAttendanceSnapshot,redZoneAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
@@ -1449,12 +1449,26 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!result.committed||!next)throw new AccessError(conflict?'Another session updated the ring times. Reopen School Bell System and retry.':'Ring times could not be saved.',409);
    return {ok:true,revision:next.revision,times:next.times||{}};
   }
+  if(action==='inspection-share-read'){
+   const shareToken=input.shareToken;
+   if(typeof shareToken!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(shareToken))throw new AccessError('Open the full inspection link shared by the Principal.',404);
+   const share=await read('cbse/chamber/inspectionItanagarShare');
+   if(!share||share.expiresAt<=now()||share.digest!==createHash('sha256').update(shareToken).digest('hex'))throw new AccessError('This inspection link is invalid or has expired.',404);
+   return sharedItanagarInspection(await read('cbse/chamber/inspectionObservation20261216'));
+  }
   if(action==='inspection-observation'){
    await principal(token);
    const inspection=input.inspection;
    const settings=inspectionSettingsFor(inspection);
    if(!settings)throw new AccessError('Choose an inspection.',400);
    const path='cbse/chamber/inspectionObservation'+settings.date.replaceAll('-','');
+   if(inspection==='itanagar'&&['share','revoke-share'].includes(input.operation)){
+    const share=db.ref('cbse/chamber/inspectionItanagarShare');
+    if(input.operation==='revoke-share'){await share.remove();return {ok:true};}
+    const shareToken=randomBytes(32).toString('base64url'),expiresAt=now()+7*86400000;
+    await share.set({digest:createHash('sha256').update(shareToken).digest('hex'),expiresAt});
+    return {ok:true,shareToken,expiresAt};
+   }
    if(input.operation==='read'){
     const value=await read(path);
     const teachers=value?.teachers||[];
