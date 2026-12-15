@@ -100,6 +100,8 @@ table.inspection-teacher-chart {border-collapse:separate;border-spacing:0;table-
 .inspection-teacher-chart thead th {position:sticky;top:0;z-index:1;background:#e1efed;color:#163744}
 .inspection-teacher-chart tbody tr:nth-child(even) {background:#f5f9f9}
 .inspection-teacher-chart tbody th {position:static;background:#f1f8f7;color:#163744}
+.inspection-teacher-chart tbody th > strong {font-size:14px}
+.inspection-teacher-chart tbody td .inspection-photo-strip strong {font-size:17px;line-height:1.25}
 .inspection-teacher-chart small {display:block;margin-top:3px;font-size:.875rem;font-weight:400}
 .inspection-teacher-chart .inspection-meet-strip,.inspection-teacher-chart .inspection-form-link {margin:0;white-space:normal}
 .inspection-teacher-chart .inspection-meet-strip {padding:8px}
