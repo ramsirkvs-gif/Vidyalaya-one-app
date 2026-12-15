@@ -1,6 +1,8 @@
 import {el} from './cbse-ui.js';
 import {inspectionSessions} from './cbse-inspection-meet-links.js';
 
+const specialProformaLabels={art:'Art',music:'Music',phe:'P&HE',we:'Work Experience',library:'Library'};
+
 export function inspectionPhotoStrip(name,photo){
  const strip=el('div',undefined,'inspection-photo-strip');
  if(/^data:image\/(?:jpeg|png|webp);base64,/.test(photo||'')){
@@ -21,12 +23,31 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
  const unassigned=[...(data.unassigned||[])].sort((a,b)=>Number(!!b.onLeave)-Number(!!a.onLeave));
  const rows=[...visits,...unassigned];
  if(!rows.length)return el('p','No classroom observations assigned yet.');
+ const chart=el('div',undefined,'inspection-chart');
  const scroll=el('div',undefined,'inspection-chart-scroll');scroll.tabIndex=0;
+ scroll.setAttribute('role','region');
  scroll.setAttribute('aria-label','Teacher inspection chart');
+ const toolbar=el('div',undefined,'inspection-chart-toolbar');
+ toolbar.append(el('h2','Teacher inspection chart'));
+ for(const [label,right] of [['Teacher columns',false],['Observation forms',true]]){
+  const jump=el('button',label);jump.type='button';
+  jump.onclick=()=>{scroll.scrollLeft=right?scroll.scrollWidth:0;scroll.focus({preventScroll:true});};
+  toolbar.append(jump);
+ }
+ chart.append(toolbar,scroll);
  const table=el('table',undefined,'inspection-panel-overview inspection-teacher-chart');
- table.createCaption().textContent='Teacher inspection chart';
+ table.setAttribute('aria-label','Teacher inspection chart');
+ const columns=[
+  ['No.',44],['Teacher',184],...(consolidated?[['Observation status',114]]:[]),
+  ['Period No.',60],['Time',108],['Room / venue',106],['Observer',196],['Mode',76],
+  ['Google Meet',120],['Observation form',210]
+ ];
+ table.style.minWidth=columns.reduce((width,[,size])=>width+size,0)+'px';
+ const widths=el('colgroup');
+ table.append(widths);
  const headers=table.createTHead().insertRow();
- for(const title of ['No.','Teacher',...(consolidated?['Observation status']:[]),'Period No.','Time','Room / venue','Observer','Mode','Google Meet','Observation form']){
+ for(const [title,width] of columns){
+  const col=el('col');col.style.width=width+'px';widths.append(col);
   const cell=el('th',title);cell.scope='col';
   if(title==='Observation form')cell.className='inspection-form-column';
   headers.append(cell);
@@ -66,10 +87,12 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
   const meetCell=row.insertCell();
   if(virtual)meet(meetCell,slot);else meetCell.textContent='—';
   const formCell=row.insertCell();formCell.className='inspection-form-column';
+  const formLabel=specialProformaLabels[slot.formKind];
+  if(formLabel)formCell.append(el('small',formLabel+' proforma','inspection-special-proforma'));
   form(formCell,slot);
  }
  scroll.append(table);
- return scroll;
+ return chart;
 }
 
 export function inspectionWelcome(panel,portraits={}){

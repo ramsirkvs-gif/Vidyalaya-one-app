@@ -86,16 +86,23 @@
 .inspection-meet-editor button {justify-self:start}
 .inspection-form-link {display:inline-block;padding:8px 12px;margin:6px 0;border:1px solid #17665c;border-radius:8px;color:#17665c;font-weight:700}
 
-.inspection-chart-scroll {overflow-x:auto}
-.inspection-teacher-chart {min-width:930px}
+.inspection-chart {min-width:0;margin:20px 0}
+.inspection-chart-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.inspection-chart-toolbar h2 {flex:1 1 200px;margin:0;font-size:1.25rem}
+.inspection-chart-toolbar button {min-height:40px;padding:6px 10px;border:1px solid #b4d1cb;border-radius:8px;background:#e7f4f1;color:#174c58;font-weight:700;cursor:pointer}
+.inspection-chart-scroll {max-height:66vh;overflow:auto;border:1px solid #c0d9d8;border-radius:10px;background:#fff}
+.inspection-chart-scroll:focus-visible {outline:3px solid #144eae;outline-offset:2px}
+table.inspection-teacher-chart {border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0;font-size:15px;line-height:1.4}
 .inspection-leave-badge {display:inline-block;white-space:nowrap;padding:3px 8px;border-radius:6px;background:#ffe6ae;color:#713900}
 .inspection-period-time {white-space:nowrap}
-.inspection-teacher-chart caption {text-align:left;font-size:1.25rem;font-weight:750;padding:10px 0}
-.inspection-teacher-chart th,.inspection-teacher-chart td {vertical-align:top;padding:12px}
-.inspection-teacher-chart thead {background:#e1efed}
-.inspection-teacher-chart tbody th {background:#f7fbfa}
-.inspection-teacher-chart small {display:block;margin-top:4px;font-weight:400}
-.inspection-teacher-chart .inspection-meet-strip,.inspection-teacher-chart .inspection-form-link {margin:0;white-space:nowrap}
+.inspection-teacher-chart th,.inspection-teacher-chart td {vertical-align:top;padding:10px;overflow-wrap:break-word}
+.inspection-teacher-chart thead th {position:sticky;top:0;z-index:1;background:#e1efed;color:#163744}
+.inspection-teacher-chart tbody tr:nth-child(even) {background:#f5f9f9}
+.inspection-teacher-chart tbody th {position:static;background:#f1f8f7;color:#163744}
+.inspection-teacher-chart small {display:block;margin-top:3px;font-size:.875rem;font-weight:400}
+.inspection-teacher-chart .inspection-meet-strip,.inspection-teacher-chart .inspection-form-link {margin:0;white-space:normal}
+.inspection-teacher-chart .inspection-meet-strip {padding:8px}
+.inspection-teacher-chart .inspection-special-proforma {margin:0 0 6px;color:#543b79;font-weight:700}
 #inspection-panel {max-width:76rem}
 .inspection-teacher-chart th.inspection-form-column {background:#d7eae7}
 .inspection-teacher-chart td.inspection-form-column {min-width:190px;background:#f0f8f6}

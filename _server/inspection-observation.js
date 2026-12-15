@@ -57,7 +57,8 @@ export function sharedItanagarInspection(value,{includeRoster=false}={}){
   if(!absentSet.has(index)&&teacher?.[2]?.[period]){
    assigned.add(index);
    const meet=value.meets?.[key];
-   slots[observer][period]={teacher:teacher[0],designation:designations[index]||'',wing:teacher[1],lesson:teacher[2][period],...(meet?.observer===observer&&itanagarPanel.some(member=>member.name===observer&&member.mode==='Virtual')?{meet:meet.url}:{})};
+   const designation=designations[index]||'';
+   slots[observer][period]={teacher:teacher[0],designation,formKind:inspectionProformaKind(designation),wing:teacher[1],lesson:teacher[2][period],...(meet?.observer===observer&&itanagarPanel.some(member=>member.name===observer&&member.mode==='Virtual')?{meet:meet.url}:{})};
   }
  }
  const settings=inspectionSettingsFor('itanagar');
