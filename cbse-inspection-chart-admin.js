@@ -11,28 +11,34 @@ export function inspectionChartAdmin(panel,request){
  details.open=true;
  status.setAttribute('role','status');
  const reload=button('Reload saved chart',load);
- details.append(el('summary','Teacher inspection chart · edit Meet links and view forms'),reload,status,body);
- details.ontoggle=()=>{if(details.open&&!body.children.length)void load();};
- void load();
- const upload=el('details'),label=el('label','Observer'),select=el('select'),input=el('input');
+ const upload=el('section',undefined,'inspection-meet-editor');
+ const label=el('label','Panel member'),select=el('select'),input=el('input'),photoStatus=el('p');
+ photoStatus.setAttribute('role','status');
+ const prompt=el('option','Choose a panel member');prompt.value='';select.append(prompt);
  for(const member of panel){const option=el('option',member.title+' '+member.name);option.value=member.name;select.append(option);}
  label.append(select);
- const file=el('label','Portrait');input.type='file';input.accept='image/jpeg,image/png,image/webp';file.append(input);
- upload.append(el('summary','Set observer portraits'),label,file,button('Save observer photo',async event=>{
-  if(!input.files[0]){status.textContent='Choose a photo first.';return;}
-  const control=event.currentTarget,observer=select.value;control.disabled=true;
+ const file=el('label','Photo');input.type='file';input.accept='image/jpeg,image/png,image/webp';file.append(input);
+ upload.append(el('strong','Upload inspection panel photos'),label,file,button('Save photo',async event=>{
+  const observer=select.value,photo=input.files[0];
+  if(!observer||!photo){photoStatus.textContent='Choose a panel member and a photo.';return;}
+  const control=event.currentTarget;
+  control.disabled=select.disabled=input.disabled=true;
+  photoStatus.textContent='Saving photo…';
   try{
-   const image=await createImageBitmap(input.files[0]);
+   const image=await createImageBitmap(photo);
    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=160;
    const size=Math.min(image.width,image.height);
    canvas.getContext('2d').drawImage(image,(image.width-size)/2,(image.height-size)/2,size,size,0,0,160,160);
    image.close();
    await request({operation:'save-observer-photo',observer,photoData:canvas.toDataURL('image/jpeg',.74)});
-   input.value='';await load();status.textContent='Observer photo saved.';
-  }catch(error){status.textContent=error.message;}
-  finally{control.disabled=false;}
- }));
- details.append(upload);
+   photoStatus.textContent='Photo saved for '+observer+'. It will appear on the shared inspection page.';
+   input.value='';select.value='';await load();
+  }catch(error){photoStatus.textContent=error.message;}
+  finally{control.disabled=select.disabled=input.disabled=false;}
+ }),photoStatus);
+ details.append(el('summary','Teacher inspection chart · edit Meet links and view forms'),upload,reload,status,body);
+ details.ontoggle=()=>{if(details.open&&!body.children.length)void load();};
+ void load();
  async function load(){
   if(reload.disabled)return;
   reload.disabled=true;status.textContent='Loading saved chart…';
