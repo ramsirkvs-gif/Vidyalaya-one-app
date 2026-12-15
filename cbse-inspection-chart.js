@@ -64,7 +64,13 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters}){
  const toolbar=el('div',undefined,'inspection-chart-toolbar');
  const jump=el('button','Observation forms');jump.type='button';
  jump.onclick=()=>{scroll.scrollLeft=scroll.scrollWidth;scroll.focus({preventScroll:true});};
- toolbar.append(el('h2','Teacher inspection chart'),jump);
+ const jumpToMeet=el('button','Google Meet links');jumpToMeet.type='button';
+ jumpToMeet.onclick=()=>{
+  const column=headers.querySelector('.inspection-meet-column');
+  scroll.scrollLeft=column.offsetLeft;
+  scroll.focus({preventScroll:true});
+ };
+ toolbar.append(el('h2','Teacher inspection chart'),jumpToMeet,jump);
  chart.append(toolbar,scroll);
  const table=el('table',undefined,'inspection-panel-overview inspection-teacher-chart');
  table.setAttribute('aria-label','Teacher inspection chart');
@@ -80,6 +86,7 @@ export function renderInspectionChart(data,{portraits={},meet,form,filters}){
  for(const [title,width] of columns){
   const col=el('col');col.style.width=width+'px';widths.append(col);
   const cell=el('th',title);cell.scope='col';
+  if(title==='Google Meet')cell.className='inspection-meet-column';
   if(title==='Observation form')cell.className='inspection-form-column';
   headers.append(cell);
  }

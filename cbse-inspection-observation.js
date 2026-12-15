@@ -352,7 +352,7 @@ export function renderInspectionObservation(host,{data,save}){
    message.textContent='Saving Google Meet link…';
    refresh();
    try{
-    const result=await save({operation:'save-meet',slotKey:key,observer,meetURL});
+    const result=await save({operation:'save-meet',slotKey:key,observer,meetURL,previousMeetURL:savedMeetLinks.get(key)?.url||''});
     savedMeetLinks.set(key,{observer,url:result.url});
     input.value=result.url;
     summary.textContent=result.url?'Edit Google Meet link':'Add Google Meet link';

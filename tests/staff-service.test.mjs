@@ -1050,6 +1050,25 @@ test('Principal can share the central Meet and classroom links are restricted to
  await assert.rejects(service('pin-submit',{...teacher,meetOperation:'save',slotKey:'0-0',observer:'Om Prakash',meetURL:central}),{status:409});
 });
 
+test('A stale inspection editor cannot remove or overwrite a saved classroom Meet link',async()=>{
+ const {service}=fixture();
+ const call=input=>service('inspection-observation',{inspection:'itanagar',...input},'principal');
+ await call({operation:'import',teachers:[['Synthetic Teacher','Secondary',['X English','','','','','','','']]],observers:['First','Second','Third']});
+ await call({operation:'save',expectedRevision:0,assignments:{'0-0':'Sanjay Kumar'},absent:[]});
+ const save={operation:'save-meet',slotKey:'0-0',observer:'Sanjay Kumar',previousMeetURL:''};
+ const meetURL='https://meet.google.com/abc-defg-hij';
+ await call({...save,meetURL});
+ await assert.rejects(call({...save,meetURL:''}),{status:409});
+ await assert.rejects(call({...save,meetURL:'https://meet.google.com/aaa-bbbb-ccc'}),{status:409});
+ await call({...save,meetURL});
+ await call({operation:'save',expectedRevision:1,assignments:{'0-0':'Sanjay Kumar'},absent:[]});
+ const {shareToken}=await call({operation:'share'});
+ const read=()=>service('inspection-share-read',{shareToken});
+ assert.equal((await read()).slots['Sanjay Kumar'][0].meet,meetURL);
+ await call({...save,previousMeetURL:meetURL,meetURL:''});
+ assert.equal((await read()).slots['Sanjay Kumar'][0].meet,undefined);
+});
+
 test('observer form links isolate assigned teachers, route the post-specific form, and accept signed copies',async()=>{
  const {service,data}=fixture();
  const admin=values=>service('inspection-observation',{inspection:'itanagar',...values},'principal');
