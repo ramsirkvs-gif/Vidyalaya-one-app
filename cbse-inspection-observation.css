@@ -110,6 +110,10 @@
 .inspection-session-central {background:linear-gradient(110deg,#06475e,#0b6555 60%,#463078)}
 .inspection-session-times {display:flex;flex-wrap:wrap;gap:12px clamp(18px,4vw,44px)}
 .inspection-lesson-plans {background:linear-gradient(110deg,#173d78,#205b93)}
+.inspection-self-assessment {background:linear-gradient(110deg,#51316f,#713575)}
+.inspection-resource-links {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.inspection-resource-links .inspection-session-link {margin:0}
+@media(max-width:560px){.inspection-resource-links {grid-template-columns:1fr}}
 .inspection-session-link strong {display:block;font-size:clamp(1.1rem,3vw,1.4rem)}
 .inspection-session-link small {display:block;margin-top:4px;color:inherit;font-size:.95rem}
 .inspection-session-action {padding:8px 12px;border:1px solid #fff;border-radius:8px;font-size:.9rem}

@@ -48,11 +48,18 @@ function render(data){
  schedule.append(inspectionWelcome(data.panel,portraits));
  const central=inspectionCentralMeet(data.centralMeet);
  if(central)schedule.append(central);
- const lessonPlans=el('a',undefined,'inspection-session-link inspection-lesson-plans');
- lessonPlans.href='https://drive.google.com/drive/folders/1kurYeqhafnSJ4PBwL3v6nMoKwOxy9aZD';
- lessonPlans.target='_blank';lessonPlans.rel='noopener noreferrer';
- lessonPlans.append(el('strong','Lesson plans · 16 December 2026'),el('span','Open Google Drive','inspection-session-action'));
- schedule.append(lessonPlans);
+ const resources=el('div',undefined,'inspection-resource-links');
+ for(const [title,folder,style] of [
+  ['Lesson plans · 16 December 2026','1kurYeqhafnSJ4PBwL3v6nMoKwOxy9aZD','inspection-lesson-plans'],
+  ['Self-assessment by teachers','1I8KARQ5DDegCCFvlRaIigYNaV-Xe_NNj?usp=sharing','inspection-self-assessment']
+ ]){
+  const link=el('a',undefined,'inspection-session-link '+style);
+  link.href='https://drive.google.com/drive/folders/'+folder;
+  link.target='_blank';link.rel='noopener noreferrer';
+  link.append(el('strong',title),el('span','Open Google Drive','inspection-session-action'));
+  resources.append(link);
+ }
+ schedule.append(resources);
  schedule.append(renderInspectionChart(data,{
   portraits,filters:chartFilters,
   meet:(strip,{member,index})=>{
