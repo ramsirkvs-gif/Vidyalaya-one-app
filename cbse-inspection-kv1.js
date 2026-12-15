@@ -32,7 +32,7 @@ function render(data){
  existing?.remove();
  const schedule=el('div');schedule.dataset.panelSchedule='';
  if(data.published===false){
-  const explanation='The Principal is updating teacher assignments. The schedule will appear when it is published.';
+  const explanation='The observers are updating teacher assignments. The schedule will appear when it is published.';
   const notice=el('section',undefined,'inspection-update-notice');
   notice.setAttribute('role','status');
   notice.append(el('h2','Under updation'),el('p',explanation));
