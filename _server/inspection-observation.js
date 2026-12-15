@@ -64,7 +64,8 @@ export function sharedItanagarInspection(value,{includeRoster=false}={}){
  const unassigned=includeRoster?teachers.flatMap(([teacher,wing],index)=>{
   const designation=designations[index]||'';
   if(assigned.has(index)||/\bvacant\b/i.test(teacher)||/^(principal|vice[ -]principal|vp|nurse)$/i.test(designation.trim()))return [];
-  return [{teacher,wing,designation}];
+  const onLeave=absentSet.has(index)&&value?.scheduledLeave?.includes(index);
+  return [{teacher,wing,designation,...(onLeave?{onLeave:true}:{})}];
  }):[];
  return {ok:true,...(includeRoster?{unassigned}:{}),title:settings.title,dateLabel:settings.dateLabel,panel:itanagarPanel,periods:inspectionPeriods,slots,centralMeet:value?.centralMeet||''};
 }

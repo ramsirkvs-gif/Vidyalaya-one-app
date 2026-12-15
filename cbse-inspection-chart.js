@@ -40,7 +40,7 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
   timeCell.className='inspection-period-time';
   if(!member){
    periodCell.textContent=timeCell.textContent=venueCell.textContent='—';
-   row.insertCell().textContent='No classroom observation scheduled · General reporting';
+   row.insertCell().textContent=slot.onLeave?'On leave · no observation':'No classroom observation scheduled · General reporting';
    for(let column=0;column<3;column++)row.insertCell().textContent='—';
    continue;
   }

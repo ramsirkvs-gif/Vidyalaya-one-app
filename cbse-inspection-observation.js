@@ -90,7 +90,7 @@ export function renderInspectionObservation(host,{data,save}){
   name,observerLabel(name)+(virtualObservers.has(name)?' · Online':'')
  ])];
  let revision=data.plan.revision,saving=false,dirty=false;
- const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]);
+ const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]),onLeave=new Set(scheduledLeave);
  const form=el('form',undefined,'inspection-planner'),status=el('p');
  status.setAttribute('role','status');
  form.onsubmit=event=>event.preventDefault();
@@ -142,31 +142,27 @@ export function renderInspectionObservation(host,{data,save}){
   catch(error){if(host.isConnected)status.textContent=error.message;}
  }));
  const allTeachersPDF=button('A4 PDF · All teachers',async()=>{
-  try{await downloadTeacherReport({...data,designations,assignments,absent});}
+  try{await downloadTeacherReport({...data,designations,assignments,absent,scheduledLeave:[...onLeave]});}
   catch(error){if(host.isConnected)status.textContent=error.message;}
  });
  printButtons.unshift(allTeachersPDF);
  reports.append(...printButtons);
 
  const attendance=el('details',undefined,'inspection-teacher-availability');
- attendance.append(el('summary','Teacher availability · mark last-minute absences'));
+ attendance.append(el('summary','Teacher availability · mark leave or absence'),
+  el('p','Choose On leave or Absent to clear any observation for that teacher. Select Save assignments to update the schedule.'));
  const search=el('input');search.type='search';search.placeholder='Find a teacher';search.setAttribute('aria-label','Find a teacher');
  const roster=el('div',undefined,'inspection-availability-list');
  const checks=[];
  for(const [i,[name,wing]] of teachers.entries()){
   if(!isObservationRosterEntry(name,designations[i]))continue;
-  const row=el('label'),check=el('input');
-  check.type='checkbox';check.checked=absent.has(i);check.setAttribute('aria-label','Absent: '+name);
-  const leaveLabel=el('small','On leave');
-  row.append(check,el('span',[name,designations[i],wing].filter(Boolean).join(' · ')),leaveLabel);
-  check.onchange=()=>{
-   if(check.checked){
-    absent.add(i);
-    for(const period of periods.keys()){
-     const key=i+'-'+period;
-     if(assignments[key])delete assignments[key];
-    }
-   }else{
+  const row=el('label'),availability=el('select');
+  availability.setAttribute('aria-label','Availability: '+name);
+  options(availability,[['available','Available'],['leave','On leave'],['absent','Absent']],'available');
+  row.append(el('span',[name,designations[i],wing].filter(Boolean).join(' · ')),availability);
+  availability.onchange=()=>{
+   onLeave.delete(i);
+   if(availability.value==='available'){
     absent.delete(i);
     for(const period of periods.keys()){
      const key=i+'-'+period,observer=assignments[key];
@@ -175,11 +171,15 @@ export function renderInspectionObservation(host,{data,save}){
       delete assignments[key];
      }
     }
+   }else{
+    absent.add(i);
+    if(availability.value==='leave')onLeave.add(i);
+    for(const period of periods.keys())delete assignments[i+'-'+period];
    }
    change();
   };
   roster.append(row);
-  checks.push({i,row,check,name,leaveLabel});
+  checks.push({i,row,name,availability});
  }
  search.oninput=()=>{
   const query=search.value.trim().toLowerCase();
@@ -246,7 +246,7 @@ export function renderInspectionObservation(host,{data,save}){
  function refresh(){
   for(const {teacher,availability,cells} of controls){
    const unavailable=absent.has(teacher);
-   availability.textContent=unavailable?(scheduledLeave.includes(teacher)?'On leave':'Absent'):'';
+   availability.textContent=unavailable?(onLeave.has(teacher)?'On leave':'Absent'):'';
    for(const {key,select,mode} of cells){
     const observer=assignments[key]||'';
     select.value=observer;
@@ -254,9 +254,9 @@ export function renderInspectionObservation(host,{data,save}){
     mode.hidden=!virtualObservers.has(observer);
    }
   }
-  for(const {i,check,leaveLabel} of checks){
-   check.disabled=saving;
-   leaveLabel.hidden=!scheduledLeave.includes(i)||!absent.has(i);
+  for(const {i,availability} of checks){
+   availability.disabled=saving;
+   availability.value=absent.has(i)?(onLeave.has(i)?'leave':'absent'):'available';
   }
   saveButton.disabled=!dirty||saving;
   for(const print of printButtons)print.disabled=dirty||saving;
@@ -271,7 +271,7 @@ export function renderInspectionObservation(host,{data,save}){
   saving=true;form.setAttribute('inert','');refresh();
   let failure='';
   try{
-   const result=await save({operation:'save',expectedRevision:revision,assignments,absent:[...absent].sort((a,b)=>a-b)});
+   const result=await save({operation:'save',expectedRevision:revision,assignments,absent:[...absent].sort((a,b)=>a-b),scheduledLeave:[...onLeave].filter(i=>absent.has(i)).sort((a,b)=>a-b)});
    revision=result.plan.revision;
    form.dataset.portalDirty='false';dirty=false;
   }catch(error){failure=error.message;}

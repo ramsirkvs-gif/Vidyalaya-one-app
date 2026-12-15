@@ -1611,8 +1611,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
       return {...current,...roster,rosterUpdated:true,scheduledLeave:source.initialAbsent,plan};
      }
      const plan=inspectionDraft(current.plan,input,now(),{teachers:current.teachers,observers:settings.observers});
+     const {scheduledLeave=(current.scheduledLeave||[]).filter(index=>plan.absent.includes(index))}=input;
+     if(!Array.isArray(scheduledLeave)||new Set(scheduledLeave).size!==scheduledLeave.length||
+      scheduledLeave.some(index=>!plan.absent.includes(index)))throw Error('Choose leave only for unavailable teachers.');
      const meets=Object.fromEntries(Object.entries(current.meets||{}).filter(([key,meet])=>meet&&plan.assignments[key]===meet.observer&&!plan.absent.includes(Number(key.split('-')[0]))));
-     return {...current,plan,meets};
+     return {...current,plan,meets,scheduledLeave};
     }catch(error){failure=error.message;return;}
    },{restTransaction});
    if(!saved.committed||!saved.snapshot?.val()?.plan)throw new AccessError(failure||'Inspection plan could not be saved.',409);

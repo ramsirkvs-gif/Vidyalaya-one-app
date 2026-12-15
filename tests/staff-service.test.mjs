@@ -908,6 +908,15 @@ test('KV 1 inspection share requires a valid link and lists both wings without u
  assert.equal(result.slots['Om Prakash'][0].wing,'Secondary');
  assert.deepEqual(result.unassigned,[{teacher:'Unassigned Teacher',wing:'Primary',designation:''}]);
  assert.ok(!JSON.stringify(result).includes('II Hindi period'));
+ const markLeave={operation:'save',expectedRevision:1,assignments:{},absent:[0],scheduledLeave:[0]};
+ await assert.rejects(call({...markLeave,absent:[]}),/Choose leave only for unavailable teachers/);
+ await call(markLeave);
+ assert.deepEqual((await call({operation:'read'})).scheduledLeave,[0]);
+ const updated=await service('inspection-share-read',{shareToken});
+ assert.equal(updated.slots['Om Prakash'][0],undefined);
+ assert.equal(updated.unassigned.find(row=>row.teacher==='Assigned Teacher').onLeave,true);
+ await call({...markLeave,expectedRevision:2,absent:[],scheduledLeave:[]});
+ assert.deepEqual((await call({operation:'read'})).scheduledLeave,[]);
  assert.ok(!JSON.stringify(data.cbse.chamber.inspectionItanagarShare).includes(shareToken));
  await call({operation:'revoke-share'});
  await assert.rejects(service('inspection-share-read',{shareToken}),{status:404});
