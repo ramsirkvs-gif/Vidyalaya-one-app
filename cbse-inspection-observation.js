@@ -181,6 +181,12 @@ export function renderInspectionObservation(host,{data,save}){
  attendance.append(search,roster);
 
  form.append(el('h3',title),el('p',dateLabel+' · Annual Panel Inspection'));
+ const assignmentSection=el('section',undefined,'inspection-assignment-section');
+ assignmentSection.setAttribute('aria-label','Assign classroom observers');
+ assignmentSection.append(el('h4','Assign classroom observers'),
+  el('p','Find the teacher and choose an observer in the period cell, then select Save assignments.'),
+  scroll,tableActions);
+ form.append(assignmentSection,reports,attendance);
  if(panel.length){
   const sharing=el('section',undefined,'inspection-table-actions'),message=el('p');
   message.setAttribute('role','status');
@@ -208,7 +214,6 @@ export function renderInspectionObservation(host,{data,save}){
   }
   sharing.append(create,revoke,link,copy,message);form.append(sharing,inspectionChartAdmin(panel,save),inspectionFormAdmin(panel,save));
  }
- form.append(scroll,tableActions,reports,attendance);
  host.append(form);
 
  function assign(teacher,period,key,observer){

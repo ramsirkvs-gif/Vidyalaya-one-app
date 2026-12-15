@@ -23,6 +23,12 @@
  padding:10px 12px;background:#eef6f5;border:1px solid #b7cdd0;border-radius:0 0 10px 10px;
 }
 .inspection-table-actions button {font-weight:750}
+.inspection-assignment-section {margin:16px 0}
+.inspection-assignment-section h4 {font-size:1.2rem;margin:0 0 4px;color:#173646}
+.inspection-assignment-section p {margin:0 0 10px}
+.inspection-assignment-section .inspection-table-actions p {margin:0}
+.inspection-assignment-grid thead th:nth-child(4n+2),.inspection-assignment-grid thead th:nth-child(4n+3) {background:#17665c}
+.inspection-assignment-grid thead th:nth-child(4n+4),.inspection-assignment-grid thead th:nth-child(4n+5) {background:#453977}
 .inspection-assignment-grid {table-layout:fixed;min-width:1870px!important}
 .inspection-assignment-grid th[scope="col"]:first-child,.inspection-assignment-grid th[scope="row"] {width:170px;left:0;z-index:2}
 .inspection-assignment-grid th[scope="row"] {top:auto;background:#e8f1f3;color:#173646;z-index:1}
