@@ -42,7 +42,7 @@ export function inspectionFormValues(kind,values){
  if(!values||typeof values!=='object'||Array.isArray(values))throw Error('Enter valid observation fields.');
  const fields=inspectionFormFields(kind);
  for(const [key,value] of Object.entries(values)){
-  if(!Object.hasOwn(fields,key)||!(fields[key]==='check'?typeof value==='boolean':typeof value==='string'&&value.length<=2500))throw Error('An observation entry is invalid or too long.');
+  if(!Object.hasOwn(fields,key)||!(fields[key]==='check'?typeof value==='boolean':typeof value==='string'))throw Error('An observation entry is invalid or too long.');
  }
  return values;
 }

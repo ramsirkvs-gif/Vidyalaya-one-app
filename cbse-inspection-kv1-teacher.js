@@ -46,7 +46,7 @@ export function mountTeacherInspection(host){
      const save=el('button','Save lesson details');save.type='button';save.disabled=true;
      for(const [key,title] of Object.entries(inspectionTeacherFields(details.kind))){
       const label=el('label',title),input=el('input');
-      input.maxLength=2500;input.value=details.values[key]??(key==='m0_2_0'?assignment.lesson+' · P'+assignment.period:'');
+      input.value=details.values[key]??(key==='m0_2_0'?assignment.lesson+' · P'+assignment.period:'');
       input.oninput=()=>{drafts.add(editor);save.disabled=false;message.textContent='Unsaved lesson details.';};
       fields.set(key,input);label.append(input);editor.append(label);
      }

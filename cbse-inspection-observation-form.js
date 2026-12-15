@@ -6,9 +6,9 @@ const host=document.getElementById('inspection-form'),tools=host.querySelector('
 const [shareToken,slotKey]=location.hash.slice(1).split(':');
 const query=new URLSearchParams(location.search),preview=query.has('observer')&&query.has('slot');
 const copy=!preview&&query.get('copy')==='1',mock=!copy&&query.get('mock')==='1',readOnly=preview||copy;
-let observerPIN='',activeSlotKey=slotKey;
+let activeSlotKey=slotKey;
 async function request(operation,values={}){
- let payload={action:'inspection-form',shareToken,slotKey:activeSlotKey,pin:observerPIN,observer:query.get('observer'),period:Number(query.get('period')),operation,...values};
+ let payload={action:'inspection-form',shareToken,slotKey:activeSlotKey,observer:query.get('observer'),period:Number(query.get('period')),operation,...values};
  const headers={'Content-Type':'application/json'};
  if(copy){
   if(operation!=='read')throw Error('This copy is for printing.');
@@ -24,6 +24,7 @@ async function request(operation,values={}){
  const response=await fetch('/api/staff-access',{
   method:'POST',credentials:'omit',cache:'no-store',headers,body:JSON.stringify(payload)
  });
+ if(response.status===413)throw Error('The saved form is too large for one request. Keep a copy of your text before retrying.');
  const result=await response.json();
  if(!response.ok)throw Error(result.error||'The observation could not be saved.');
  return result;
@@ -33,10 +34,22 @@ const button=(label,action)=>{
 };
 async function openForm(){
  const data=await request('read'),{slot}=data;
+ const canObserve=!readOnly&&!data.shared;
+ let teacherSession;
+ async function requestTeacher(operation,credentials,values={}){
+  const response=await fetch('/api/staff-access',{
+   method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action:'pin-submit',operation:'inspection-meet',meetOperation:operation,
+    observer:slot.observer,period:slot.period,...credentials,...values})
+  });
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error||'The lesson details could not be saved.');
+  return result;
+ }
  if(mock){data.values={};data.revision=0;}
  let revision=data.revision,headerRevision=data.headerRevision||0,dirty=false,headerDirty=false,saving=false,uploading=false;
  activeSlotKey=slot.key||activeSlotKey;
- const fields=new Map(),values={...data.values},teacherFields=inspectionTeacherFields(slot.kind),pageSaves=[];
+ const fields=new Map(),values={...data.values},teacherFields=inspectionTeacherFields(slot.kind);
  const back=el('a',preview?'Back to Principal inspection planner':'Back to inspection schedule');
  back.href=preview?'./?open=inspection-kv1#principal-chamber':'cbse-inspection-kv1.html#'+shareToken;
  tools.append(back,el('h2',slot.teacher+' · '+slot.observerLabel),el('p','P'+slot.period+' · '+slot.time+' · '+slot.lesson));
@@ -48,7 +61,10 @@ async function openForm(){
   saving=true;status.textContent='Saving lesson details…';sync();
   try{
    const header=Object.fromEntries(Object.entries(values).filter(([key])=>Object.hasOwn(teacherFields,key)));
-   const result=await request('save-header',{values:header,expectedRevision:headerRevision});
+   const payload={values:header,expectedRevision:headerRevision};
+   const result=teacherSession
+    ? await requestTeacher('save-details',teacherSession,{slotKey:activeSlotKey,...payload})
+    : await request('save-header',payload);
    headerRevision=result.revision;headerDirty=false;status.textContent='Lesson details saved.';
   }catch(error){status.textContent=error.message;}
   finally{saving=false;sync();}
@@ -65,20 +81,20 @@ async function openForm(){
  });
  const print=button('Print / Save as PDF',async()=>{
   continuation.replaceChildren();
-  if(slot.kind==='classroom'){
-   for(const field of classroomPages.flat()){
-    if(field.check)continue;
-    const value=String(values[field.id]||'');
-    const columns=Math.max(5,Math.floor(field.width/5));
-    const lines=Math.max(1,Math.floor(field.height/15));
-    const used=value.split('\n').reduce((sum,line)=>sum+Math.max(1,Math.ceil(line.length/columns)),0);
-    const {output}=fields.get(field.id);
-    output.textContent=value;
-    if(used>lines){
-     if(!continuation.children.length)continuation.append(el('h2','Observation responses continued'),el('p','* Full responses from the proforma'));
-     continuation.append(el('h3',field.label),el('p',value));
-     output.textContent='*';
-    }
+  const printFields=slot.kind==='classroom'?classroomPages.flat():[];
+  const printLayout=new Map(printFields.map(field=>[field.id,field]));
+  for(const [key,{field,output,check}] of fields){
+   if(check)continue;
+   const value=String(values[key]||'');
+   const layout=printLayout.get(key);
+   const columns=layout?Math.max(5,Math.floor(layout.width/5)):80;
+   const lines=layout?Math.max(1,Math.floor(layout.height/15)):12;
+   const used=value.split('\n').reduce((sum,line)=>sum+Math.max(1,Math.ceil(line.length/columns)),0);
+   output.textContent=value;
+   if(used>lines){
+    if(!continuation.children.length)continuation.append(el('h2','Observation responses continued'),el('p','* Full responses from the proforma'));
+    continuation.append(el('h3',field.getAttribute('aria-label')),el('p',value));
+    output.textContent='*';
    }
   }
   try{await Promise.all([...sheets.querySelectorAll('img')].map(image=>image.decode()));window.print();}
@@ -102,49 +118,91 @@ async function openForm(){
   finally{uploading=false;sync();}
  });
  upload.onchange=sync;
- if(!mock){if(readOnly)controls.append(print);else controls.append(...(slot.kind==='classroom'?[]:[saveHeader]),save,print,uploadLabel,send,uploaded);}
+ if(!mock){controls.append(print);if(canObserve)controls.append(uploadLabel,send,uploaded);}
  tools.append(controls);
- function appendPageSave(){
-  if(readOnly||mock)return;
-  const bar=el('div',undefined,'proforma-page-save');
-  const control=button('Save comments',()=>save.click()),message=el('span');
-  message.setAttribute('role','status');bar.append(control,message);pageSaves.push({control,message});sheets.append(bar);
+ const header=el('section',undefined,'proforma-readable-header');
+ const grid=el('div',undefined,'proforma-header-grid');
+ header.append(el('h2','Part 1 · Lesson details'),grid);
+ const editor=el('section',undefined,'proforma-comment-editor');
+ editor.append(el('h2','Part 2 · Observation'));
+ if(data.shared)editor.append(el('p','The assigned observer uses their editing link to complete and save this part.'));
+ if(!readOnly)header.append(saveHeader);
+ tools.append(header);
+ if(data.shared){
+  const unlock=el('form',undefined,'proforma-unlock'),nameLabel=el('label','Registered staff name'),pinLabel=el('label','Teacher PIN');
+  const name=el('input'),pin=el('input'),submit=el('button','Edit my lesson details');
+  name.required=pin.required=true;name.autocomplete='off';pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';
+  nameLabel.append(name);pinLabel.append(pin);unlock.append(nameLabel,pinLabel,submit);
+  header.insertBefore(unlock,grid);
+  unlock.onsubmit=async event=>{
+   event.preventDefault();
+   const credentials={staffName:name.value.trim(),pin:pin.value};
+   submit.disabled=true;
+   try{
+    const result=await requestTeacher('read-details',credentials);
+    teacherSession=credentials;activeSlotKey=result.key;headerRevision=result.revision;
+    for(const key of Object.keys(teacherFields)){
+     if(!Object.hasOwn(result.values,key))continue;
+     values[key]=result.values[key];
+     const {field,output}=fields.get(key);
+     field.value=output.textContent=values[key];
+    }
+    unlock.remove();status.textContent='Edit your lesson details, then save.';
+    sync();
+   }catch(error){status.textContent=error.message;}
+   finally{pin.value='';submit.disabled=false;}
+  };
  }
  const sheets=el('div',undefined,slot.kind==='classroom'?'proforma-sheets classroom-proforma':'proforma-sheets misc-proforma');
  const continuation=el('section',undefined,'proforma-continuation');
- host.append(sheets,continuation);
+ host.append(editor,sheets,continuation);
  if(slot.kind==='classroom'){
   const original=el('a','Open original proforma PDF');
   original.href='cbse-inspection-classroom-original.pdf';original.target='_blank';original.rel='noopener';
   tools.append(original);
   values.teacher??=slot.teacher;values.designation??=slot.designation;values.period??=String(slot.period);
   values.date??='16/12/2026';values.date2??='16/12/2026';
-  const header=el('section',undefined,'proforma-readable-header');
-  header.append(el('h2','Basic lesson details'));
-  const grid=el('div',undefined,'proforma-header-grid');
-  const headerFields=classroomPages[0].filter(field=>['teacher','designation','date','period'].includes(field.id)||Object.hasOwn(teacherFields,field.id));
-  for(const field of headerFields){
-   const label=el('label',field.label);
-   addField(label,field.id,field.label,{fixed:!Object.hasOwn(teacherFields,field.id)});
-   grid.append(label);
-  }
-  header.append(grid);
-  if(!readOnly&&!mock)header.append(saveHeader);
-  tools.append(header);
+  const groups={
+   i:'3. Introduction to the lesson / topic',p:'4. Observations on the Lesson Plan',
+   q:'5(i). Interaction between the teacher & the student',ict:'5(ii). Application of TLM & use of audio-visual aid including ICT',
+   s:'5(iii). Involvement of the students',c:'7. Communication skills of the teacher in English and Hindi',
+   n:'8. Observations on maintenance of notebooks and Records',b:'10. Areas which require improvement in the teacher',
+   o:'11. Any other specific observation on the classroom teaching',m:'11. Classroom management',
+   a:'11. Assessment',w:'12. Planning',t:'12. Instruction',r:'12. Classroom management',
+   e:'12. Assessment',g:'13. Overall grading of the teacher',d:'14. Whether debriefing was done with the teacher after observation',
+   v:'15. The level of improvement shown by the teacher after considering the suggestions given during the first inspection'
+  };
+  const sections=new Map();
   for(const [index,page] of classroomPages.entries()){
    const sheet=el('div',undefined,'proforma-classroom-page'),image=el('img');
    image.alt='KENDRIYA VIDYALAYA SANGATHAN · CLASSROOM OBSERVATION TOOL · Page '+(index+1);
    image.src='inspection-classroom-'+(index+1)+'.png';
    sheet.append(image);
-   if(index===0)sheet.classList.add('proforma-first-page');
    for(const field of page){
     const area=el('div',undefined,'proforma-overlay');
     area.style.cssText='left:'+(field.x/869*100)+'%;top:'+(field.y/1228*100)+'%;width:'+(field.width/869*100)+'%;height:'+(field.height/1228*100)+'%';
-    if(index===0&&fields.has(field.id))area.append(fields.get(field.id).output);
-    else addField(area,field.id,field.label,{check:field.check,multiline:field.height>24});
-    sheet.append(area);
+    const fixed=['teacher','designation','date','period'].includes(field.id);
+    const basic=fixed||Object.hasOwn(teacherFields,field.id);
+    const label=el('label');
+    if(field.check)label.className='proforma-tick';
+    addField(label,field.id,field.label,{check:field.check,multiline:!basic&&!field.check,fixed});
+    const {field:control,output}=fields.get(field.id);
+    const text=el('span',field.label);
+    if(field.check)label.append(text);else label.prepend(text);
+    if(basic)grid.append(label);
+    else if(field.check||field.id==='planning'){
+     const key=field.id==='planning'?'p':field.id.replace(/\d+$/,'');
+     if(!sections.has(key)){
+      const group=el('fieldset');
+      group.append(el('legend',groups[key]));
+      sections.set(key,group);editor.append(group);
+     }
+     sections.get(key).append(label);
+    }else editor.append(label);
+    if(!field.check&&!basic)control.rows=field.id==='suggestion'?6:3;
+    area.append(output);sheet.append(area);
    }
-   sheets.append(sheet);appendPageSave();
+   sheets.append(sheet);
   }
  }else{
   values[slot.kind==='library'?'m1_0_2':'m0_1_0']??=slot.teacher;
@@ -160,23 +218,30 @@ async function openForm(){
      for(const text of cell.paragraphs)if(text)td.append(el('div',text,'proforma-original-text'));
      if(cell.field){
       const label=cell.paragraphs.filter(Boolean).join(' ')||row.flatMap(part=>part.paragraphs).filter(Boolean).join(' ');
-      addField(td,cell.field,label,{multiline:cell.field.startsWith('m1_')});
+      if(Object.hasOwn(teacherFields,cell.field)){
+       const basic=el('label',teacherFields[cell.field]);
+       addField(basic,cell.field,label);
+       grid.append(basic);td.append(fields.get(cell.field).output);
+      }else addField(td,cell.field,label,{multiline:true});
      }
     }
    }
    sheets.append(table);
   }
-  appendPageSave();
+  editor.append(sheets);
  }
- dirty=!readOnly&&!revision;
- status.textContent=copy?'Print this observation form or save it as a PDF to sign.':mock?'Rehearsal only. Entries on this page are never saved.':preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Save lesson details and comments before printing.';
+ const commentsActions=el('div',undefined,'proforma-page-save');
+ const commentsStatus=el('span');commentsStatus.setAttribute('role','status');
+ if(canObserve&&!mock){commentsActions.append(save,button('Print / Save as PDF',()=>print.click()),commentsStatus);editor.append(commentsActions);}
+ dirty=canObserve&&!revision;
+ status.textContent=copy?'Print this observation form or save it as a PDF to sign.':data.shared?'Teachers can sign in here to save lesson details.':mock?'Rehearsal only. Entries on this page are never saved.':preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Save lesson details and comments before printing.';
  sync();
  function addField(parent,id,label,{check=false,multiline=false,fixed=false}={}){
   const field=el(multiline?'textarea':'input'),output=el('span',undefined,'proforma-print-value');
   field.setAttribute('aria-label',label);
-  if(Object.hasOwn(teacherFields,id)&&!mock)field.title='Basic details saved by the teacher';
+  if(Object.hasOwn(teacherFields,id)&&!mock)field.title='Basic lesson details';
   if(check){field.type='checkbox';field.checked=values[id]===true;}
-  else{field.value=values[id]||'';field.maxLength=2500;}
+  else field.value=values[id]||'';
   fields.set(id,{field,output,check,fixed});
   const render=()=>{output.textContent=check?(field.checked?'✓':''):field.value;};
   field.oninput=()=>{
@@ -195,33 +260,17 @@ async function openForm(){
  }
  function sync(){
   save.disabled=saving||!dirty||uploading;
-  saveHeader.disabled=saving||!headerDirty||uploading;
-  print.disabled=saving||dirty||headerDirty||!readOnly&&!revision||uploading;
+  saveHeader.disabled=(!canObserve&&!teacherSession)||saving||!headerDirty||uploading;
+  print.disabled=saving||dirty||headerDirty||canObserve&&!revision||uploading;
   upload.disabled=!revision||dirty||headerDirty||saving||uploading;
   send.disabled=upload.disabled||!upload.files.length;
-  for(const {field,fixed} of fields.values())field.disabled=fixed||readOnly&&!mock||saving||uploading;
-  for(const {control,message} of pageSaves){
-   control.disabled=save.disabled;
-   message.textContent=status.textContent;
+  for(const [id,{field,fixed}] of fields){
+   const editable=Object.hasOwn(teacherFields,id)?canObserve||teacherSession:canObserve;
+   field.disabled=fixed||!editable||saving||uploading;
   }
+  for(const control of commentsActions.querySelectorAll('button'))control.disabled=control===save?save.disabled:print.disabled;
+  commentsStatus.textContent=status.textContent;
  }
  window.addEventListener('beforeunload',event=>{if(!mock&&(dirty||headerDirty||saving||uploading)){event.preventDefault();event.returnValue='';}});
 }
-if(readOnly){
- openForm().catch(error=>{status.textContent=error.message;});
-}else{
- const unlock=el('form',undefined,'proforma-unlock'),label=el('label','Observer PIN'),pin=el('input');
- pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';pin.pattern='[0-9]{8}';pin.maxLength=8;pin.required=true;
- label.append(pin);
- const submit=el('button','Open observation form');submit.type='submit';
- unlock.append(label,submit);
- tools.append(unlock);
- status.textContent='Enter the PIN issued by the Principal for the observer assigned to this row.';
- unlock.onsubmit=async event=>{
-  event.preventDefault();
-  submit.disabled=true;observerPIN=pin.value;status.textContent='Opening observation form…';
-  try{await openForm();unlock.remove();}
-  catch(error){observerPIN='';status.textContent=error.message;pin.focus();}
-  finally{submit.disabled=false;pin.value='';}
- };
-}
+openForm().catch(error=>{status.textContent=error.message;});

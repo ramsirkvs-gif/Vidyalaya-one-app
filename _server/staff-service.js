@@ -1482,19 +1482,15 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(action==='inspection-form'){
    const share=await resolveInspectionShare(input.shareToken);
-   const index=inspectionSettingsFor('itanagar').observers.indexOf(input.observer);
-   const grant=share?.grant||(share?.general&&index>=0?await read('cbse/chamber/inspectionObserverGrants/'+index):null);
-   if(!grant||grant.expiresAt<=now())throw new AccessError('Ask the Principal for your current observer PIN.',403);
-   if(!grant.pin?.hash)throw new AccessError('Ask the Principal for a new observer link and PIN.',403);
-   if(!/^\d{8}$/.test(String(input.pin||'')))throw new AccessError('Enter your eight-digit observer PIN.',401);
-   const ticket=await throttle('inspection:'+grant.observer,'inspection|'+ip);
-   if(!await verifyPIN(input.pin,grant.pin))throw new AccessError('The observer PIN is incorrect.',401);
-   await pinDatabase(()=>pinAttempts.clear(ticket));
+   if(!share)throw new AccessError('Open the inspection link shared by the Principal.',403);
+   const canObserve=!!share.grant&&(!input.observer||input.observer===share.grant.observer);
+   if(!canObserve&&input.operation!=='read')throw new AccessError('Use your individual observer link to save observation comments.',403);
    const value=await read('cbse/chamber/inspectionObservation20261216');
-   const slot=inspectionFormSlots(value).find(item=>item.observer===grant.observer&&
-    (share.general?item.period===input.period:item.key===input.slotKey||input.observer===grant.observer&&item.period===input.period)&&
-    (input.operation==='read'||item.key===input.slotKey));
+   const observer=canObserve?share.grant.observer:input.observer;
+   const slot=inspectionFormSlots(value).find(item=>item.observer===observer&&
+    (input.slotKey?item.key===input.slotKey:input.operation==='read'&&item.period===input.period));
    if(!slot)throw new AccessError('This teacher is not assigned to your inspection schedule.',404);
+   if(!canObserve)return {ok:true,slot:{teacher:slot.teacher,observer:slot.observer,observerLabel:slot.observerLabel,period:slot.period,time:slot.time,lesson:slot.lesson,designation:slot.designation,kind:slot.kind},values:{},revision:0,shared:true};
    const id=inspectionFormId(slot.observer,slot.key),path='cbse/chamber/inspectionForms20261216/'+id;
    const signedPath='cbse/chamber/inspectionSignedForms20261216/'+id;
    if(input.operation==='read'){
@@ -1580,11 +1576,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     if(!settings.observers.includes(input.observer))throw new AccessError('Choose an inspector from the panel.',400);
     const index=settings.observers.indexOf(input.observer);
     const shareToken=randomBytes(32).toString('base64url');
-    const pin=String(randomInt(0,10000000)).padStart(7,'0')+index;
     await db.ref('cbse/chamber/inspectionObserverGrants/'+index).set({
-     observer:input.observer,digest:createHash('sha256').update(shareToken).digest('hex'),pin:await hashPIN(pin),expiresAt:now()+7*86400000
+     observer:input.observer,digest:createHash('sha256').update(shareToken).digest('hex'),expiresAt:now()+7*86400000
     });
-    return {ok:true,shareToken,pin};
+    return {ok:true,shareToken};
    }
    if(inspection==='itanagar'&&['list-forms','download-signed-form'].includes(input.operation)){
     const slots=inspectionFormSlots(await read(path));
@@ -1836,11 +1831,15 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     }));
     return {ok:true,assignments,centralMeet:chart.centralMeet,chart,portraits,teacherDetails};
    }
-   if(input.meetOperation==='save-details'){
+   if(['read-details','save-details'].includes(input.meetOperation)){
     const value=await read(path);
-    const slot=inspectionFormSlots(value).find(item=>item.key===input.slotKey&&names.has(inspectionTeacherName(item.teacher)));
+    const slot=inspectionFormSlots(value).find(item=>names.has(inspectionTeacherName(item.teacher))&&
+     (input.slotKey?item.key===input.slotKey:
+      input.meetOperation==='read-details'&&item.observer===input.observer&&item.period===input.period));
     if(!slot)throw new AccessError('This observation is no longer assigned to your staff account.',404);
-    return saveInspectionDetails(slot);
+    if(input.meetOperation==='save-details')return saveInspectionDetails(slot);
+    const details=await read(inspectionTeacherDetailsPath(slot));
+    return {ok:true,key:slot.key,values:details?.values||{},revision:details?.revision||0};
    }
    if(input.meetOperation!=='save'||typeof input.slotKey!=='string'||!/^(?:0|[1-9]\d{0,2})-[0-7]$/.test(input.slotKey))throw new AccessError('Choose your virtual classroom observation.',400);
    const url=typeof input.meetURL==='string'?input.meetURL.trim():'';
