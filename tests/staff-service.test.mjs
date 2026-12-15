@@ -1020,6 +1020,11 @@ test('observer form links isolate assigned teachers, route the post-specific for
  assert.equal(saved.revision,1);
  assert.equal((await open({operation:'read'})).values.m1_0_2,feedback);
  assert.equal((await service('inspection-form',{...sharedObserver,operation:'read'})).values.m1_0_2,feedback);
+ const otherRow={shareToken,observer:'Om Prakash',period:2};
+ const otherForm=await service('inspection-form',{...otherRow,operation:'read'});
+ assert.equal(otherForm.slot.key,'1-1');
+ assert.equal(otherForm.commentsReadOnly,undefined);
+ await service('inspection-form',{...otherRow,operation:'save',slotKey:'1-1',expectedRevision:0,values:{ict1:true}});
  const blank=input=>service('inspection-share-read',{operation:'blank-form',shareToken:general,...input});
  const copy=await blank({observer:'Sanjay Kumar',period:1});
  assert.equal(copy.slot.kind,'art');
@@ -1031,6 +1036,8 @@ test('observer form links isolate assigned teachers, route the post-specific for
  await assert.rejects(blank({shareToken:'x'.repeat(43),observer:'Sanjay Kumar',period:1}),{status:404});
  await admin({operation:'revoke-share'});
  await assert.rejects(service('inspection-form',{...sharedObserver,operation:'read'}),{status:403});
+ assert.equal((await service('inspection-form',{...otherRow,operation:'read'})).commentsReadOnly,true);
+ await assert.rejects(service('inspection-form',{...otherRow,operation:'save',slotKey:'1-1',expectedRevision:1,values:{ict1:false}}),{status:403});
  await assert.rejects(open({operation:'save',expectedRevision:0,values:{}}),{status:409});
  await open({operation:'upload-signed',pdf:Buffer.from('%PDF-1.4\n%%EOF').toString('base64')});
  const {forms}=await admin({operation:'list-forms'});

@@ -1460,10 +1460,12 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(typeof shareToken!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(shareToken))return null;
    const share=await read('cbse/chamber/inspectionItanagarShare');
    const digest=createHash('sha256').update(shareToken).digest('hex');
-   const initialLink=!share?.initialDisabled&&now()<Date.parse('2026-12-22T18:30:00Z')&&digest==='c373bae78b852aae4858ec62b5e6838711dab25f8c29375c2191b31b6c6638dd';
-   if(initialLink||share?.expiresAt>now()&&share.digest===digest)return {general:true};
+   const initialActive=!share?.initialDisabled&&now()<Date.parse('2026-12-22T18:30:00Z');
+   const sharedActive=!!share?.digest&&share.expiresAt>now();
+   const initialLink=initialActive&&digest==='c373bae78b852aae4858ec62b5e6838711dab25f8c29375c2191b31b6c6638dd';
+   if(initialLink||sharedActive&&share.digest===digest)return {general:true};
    const grant=await observerFormGrant(shareToken);
-   return grant?{grant}:null;
+   return grant?{grant,collaboration:initialActive||sharedActive}:null;
   };
   const inspectionTeacherDetailsPath=slot=>'cbse/chamber/inspectionTeacherDetails20261216/'+inspectionFormId(inspectionTeacherName(slot.teacher),slot.key);
   async function saveInspectionDetails(slot){
@@ -1488,10 +1490,12 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     share={principal:true};
    }else share=await resolveInspectionShare(input.shareToken);
    if(!share)throw new AccessError('Open the inspection link shared by the Principal.',403);
-   const canObserve=share.principal||share.general||!!share.grant&&(!input.observer||input.observer===share.grant.observer);
-   if(!canObserve&&input.operation!=='read')throw new AccessError('Use your individual observer link to save observation comments.',403);
+   const ownsRow=!!share.grant&&(!input.observer||input.observer===share.grant.observer);
+   const sharedEditing=share.general||share.collaboration&&!!input.observer&&!ownsRow;
+   const canObserve=share.principal||sharedEditing||ownsRow;
+   if(!canObserve&&input.operation!=='read')throw new AccessError('Use the link for the assigned observer to save observation comments.',403);
    const value=await read('cbse/chamber/inspectionObservation20261216');
-   const observer=share.principal||share.general||!canObserve?input.observer:share.grant.observer;
+   const observer=ownsRow?share.grant.observer:input.observer;
    const slot=inspectionFormSlots(value).find(item=>item.observer===observer&&
     (input.slotKey?item.key===input.slotKey:input.operation==='read'&&item.period===input.period));
    if(!slot)throw new AccessError('This teacher is not assigned to your inspection schedule.',404);
@@ -1503,10 +1507,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const signedPath='cbse/chamber/inspectionSignedForms20261216/'+id;
    if(input.operation==='read'){
     const [record,signed,details]=await Promise.all([read(path),read(signedPath+'/name'),read(inspectionTeacherDetailsPath(slot))]);
-    return {ok:true,slot,values:{...record?.values,...details?.values},revision:record?.revision||0,headerRevision:details?.revision||0,signed:signed||'',shared:!!share.general};
+    return {ok:true,slot,values:{...record?.values,...details?.values},revision:record?.revision||0,headerRevision:details?.revision||0,signed:signed||'',shared:!!sharedEditing};
    }
    if(input.operation==='save-header'){
-    if(share.general)throw new AccessError('Use your registered staff PIN to save lesson details.',403);
+    if(sharedEditing)throw new AccessError('Use your registered staff PIN to save lesson details.',403);
     return saveInspectionDetails(slot);
    }
    if(input.operation==='upload-signed'){

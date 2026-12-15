@@ -34,6 +34,7 @@ const button=(label,action)=>{
 async function openForm(){
  const data=await request('read'),{slot}=data;
  const canObserve=!readOnly&&!data.commentsReadOnly;
+ let headerMessage='',observationMessage='';
  const editedHeader=new Set();
  const teacherName=el('input'),teacherPin=el('input');
  async function requestTeacher(operation,credentials,values={}){
@@ -66,7 +67,7 @@ async function openForm(){
   if(saving||!headerDirty)return;
   const credentials=readTeacherCredentials();
   if(data.shared&&!credentials)return;
-  saving=true;status.textContent='Saving lesson details…';sync();
+  saving=true;headerMessage='Saving lesson details…';sync();
   try{
    const header=Object.fromEntries([...editedHeader].map(key=>[key,values[key]]));
    const payload={values:header,expectedRevision:headerRevision};
@@ -74,18 +75,18 @@ async function openForm(){
     ? await requestTeacher('save-details',credentials,{slotKey:activeSlotKey,...payload})
     : await request('save-header',payload);
    editedHeader.clear();headerDirty=false;
-   applyTeacherDetails(result);status.textContent='Lesson details saved.';
-  }catch(error){status.textContent=error.message;}
+   applyTeacherDetails(result);headerMessage='Lesson details saved.';
+  }catch(error){headerMessage=error.message;}
   finally{teacherPin.value='';saving=false;sync();}
  });
  const save=button('Save comments',async()=>{
   if(saving||!dirty)return;
-  saving=true;status.textContent='Saving comments…';sync();
+  saving=true;observationMessage='Saving comments…';sync();
   try{
    const comments=Object.fromEntries(Object.entries(values).filter(([key])=>!Object.hasOwn(teacherFields,key)));
    const result=await request('save',{values:comments,expectedRevision:revision});
-   revision=result.revision;dirty=false;status.textContent='Observation saved.';
-  }catch(error){status.textContent=error.message;}
+   revision=result.revision;dirty=false;observationMessage='Observation saved.';
+  }catch(error){observationMessage=error.message;}
   finally{saving=false;sync();}
  });
  const print=button('Print / Save as PDF',async()=>{
@@ -107,12 +108,12 @@ async function openForm(){
    }
   }
   try{await Promise.all([...sheets.querySelectorAll('img')].map(image=>image.decode()));window.print();}
-  catch{status.textContent='The original form pages could not load. Reopen the form before printing.';}
+  catch{observationMessage='The original form pages could not load. Reopen the form before printing.';sync();}
  });
  const send=button('Send signed PDF',async()=>{
   const file=upload.files[0];
   if(!file||uploading||dirty||headerDirty)return;
-  if(file.size>2097152){status.textContent='Choose a signed PDF up to 2 MB.';return;}
+  if(file.size>2097152){observationMessage='Choose a signed PDF up to 2 MB.';sync();return;}
   uploading=true;sync();
   try{
    const pdf=await new Promise((resolve,reject)=>{
@@ -122,8 +123,8 @@ async function openForm(){
     reader.readAsDataURL(file);
    });
    await request('upload-signed',{pdf});
-   upload.value='';uploaded.textContent='Signed PDF submitted to the Principal.';status.textContent='Signed copy sent.';
-  }catch(error){status.textContent=error.message;}
+   upload.value='';uploaded.textContent='Signed PDF submitted to the Principal.';observationMessage='Signed copy sent.';
+  }catch(error){observationMessage=error.message;}
   finally{uploading=false;sync();}
  });
  upload.onchange=sync;
@@ -142,7 +143,7 @@ async function openForm(){
  function readTeacherCredentials(){
   if(!data.shared)return null;
   if(!teacherName.value.trim()||!teacherPin.value){
-   status.textContent='Enter your registered staff name and PIN below the lesson details.';
+   headerMessage='Enter your registered staff name and PIN below the lesson details.';
    (teacherName.value.trim()?teacherPin:teacherName).focus();
    sync();return null;
   }
@@ -164,11 +165,11 @@ async function openForm(){
   const load=button('Load saved details',async()=>{
    const credentials=readTeacherCredentials();
    if(!credentials||saving)return;
-   saving=true;load.disabled=true;status.textContent='Loading saved lesson details…';sync();
+   saving=true;load.disabled=true;headerMessage='Loading saved lesson details…';sync();
    try{
     applyTeacherDetails(await requestTeacher('read-details',credentials,{slotKey:activeSlotKey}));
-    status.textContent=editedHeader.size?'Saved details loaded. Your unsaved changes are still in the form.':'Saved lesson details loaded.';
-   }catch(error){status.textContent=error.message;}
+    headerMessage=editedHeader.size?'Saved details loaded. Your unsaved changes are still in the form.':'Saved lesson details loaded.';
+   }catch(error){headerMessage=error.message;}
    finally{saving=false;load.disabled=false;teacherPin.value='';sync();}
   });
   identity.append(nameLabel,pinLabel,load);header.insertBefore(identity,headerActions);
@@ -264,7 +265,12 @@ async function openForm(){
  }
  editor.append(back.cloneNode(true));
  dirty=canObserve&&!revision;
- status.textContent=copy?'Print this observation form or save it as a PDF to sign.':data.shared?'Fill in Part 1, then enter your staff PIN to save.':mock?'Rehearsal only. Entries on this page are never saved.':revision?'Saved observation loaded.':'Save lesson details and comments before printing.';
+ status.hidden=true;
+ if(data.shared)headerMessage='Enter your staff PIN to save Part 1.';
+ observationMessage=copy?'Print this blank proforma or save it as a PDF.':
+  data.commentsReadOnly?'Shared editing has closed. Open the assigned observer’s link to save Part 2.':
+  mock?'Rehearsal only. Entries on this page are never saved.':
+  revision?'Saved observation loaded.':'Save comments before printing.';
  sync();
  function addField(parent,id,label,{check=false,multiline=false,fixed=false}={}){
   const field=el(multiline?'textarea':'input'),output=el('span',undefined,'proforma-print-value');
@@ -282,8 +288,8 @@ async function openForm(){
     }
    }
    render();
-   if(Object.hasOwn(teacherFields,id)){editedHeader.add(id);headerDirty=true;status.textContent='Unsaved lesson details.';}
-   else{dirty=true;status.textContent='Unsaved comments.';}
+   if(Object.hasOwn(teacherFields,id)){editedHeader.add(id);headerDirty=true;headerMessage='Unsaved lesson details.';}
+   else{dirty=true;observationMessage='Unsaved comments.';}
    sync();
   };
   render();parent.append(field,output);
@@ -299,7 +305,8 @@ async function openForm(){
    field.disabled=fixed||!editable||saving||uploading;
   }
   teacherName.disabled=teacherPin.disabled=saving||uploading;
-  headerStatus.textContent=commentsStatus.textContent=status.textContent;
+  headerStatus.textContent=headerMessage;
+  commentsStatus.textContent=observationMessage;
  }
  window.addEventListener('beforeunload',event=>{if(!mock&&(dirty||headerDirty||saving||uploading)){event.preventDefault();event.returnValue='';}});
 }
