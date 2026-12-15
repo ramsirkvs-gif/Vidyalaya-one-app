@@ -99,8 +99,15 @@ export function renderInspectionObservation(host,{data,save}){
  status.setAttribute('role','status');
  form.onsubmit=event=>event.preventDefault();
 
+ const periodLabels=periods.map((time,i)=>'P'+(i+1)+' · '+time);
+ const freePeriod=el('select'),freePeriodLabel=el('label','Find teachers free in a period');
+ options(freePeriod,[['','All teachers · Full timetable'],...periodLabels.map((label,i)=>[String(i),label])],'');
+ freePeriodLabel.append(freePeriod);
+ const freeCount=el('p',undefined,'inspection-free-count');
+ freeCount.setAttribute('aria-live','polite');
+ freePeriod.onchange=()=>{refreshDutyView();scroll.scrollLeft=0;scroll.scrollTop=0;};
  const table=el('table',undefined,'inspection-assignment-grid'),head=table.createTHead().insertRow();
- for(const caption of ['Teacher',...periods.map((time,i)=>'P'+(i+1)+' · '+time)]){
+ for(const caption of ['Teacher',...periodLabels]){
   const title=el('th',caption);title.scope='col';head.append(title);
  }
  const body=table.createTBody(),scroll=el('div',undefined,'inspection-table-scroll');
@@ -117,10 +124,15 @@ export function renderInspectionObservation(host,{data,save}){
   if(employmentTypes)heading.append(el('small',employmentTypes[teacher]||'Employment type not recorded'));
   heading.append(availability);
   row.append(heading);
-  const cells=[];
+  const cells=[],openPeriods=[];
   for(const [period] of periods.entries()){
    const cell=row.insertCell(),lesson=slots[period];
-   if(!lesson){cell.textContent='—';continue;}
+   if(!lesson){
+    const badge=el('span',undefined,'inspection-free-badge');
+    cell.append(badge);
+    openPeriods.push({period,badge});
+    continue;
+   }
    const key=teacher+'-'+period,select=el('select'),mode=el('small','Online');
    select.setAttribute('aria-label',name+' · Period '+(period+1)+' observer');
    options(select,observerChoices,assignments[key]||'');
@@ -128,7 +140,7 @@ export function renderInspectionObservation(host,{data,save}){
    cell.append(el('span',lesson.replaceAll('📍','Room / note: ')),select,mode);
    cells.push({key,period,select,mode,cell});
   }
-  controls.push({teacher,availability,cells});
+  controls.push({teacher,row,availability,cells,openPeriods});
  }
 
  const saveButton=button('Save assignments',savePlan);
@@ -237,10 +249,10 @@ export function renderInspectionObservation(host,{data,save}){
  }
  const assignmentSection=el('section',undefined,'inspection-assignment-section');
  assignmentSection.setAttribute('aria-label','Assign classroom observers');
- assignmentSection.append(el('h4','Assign classroom observers'),
+ assignmentSection.append(el('h4','Day timetable and inspection assignments'),
   el('p','Find the teacher and choose an observer in the period cell, then select Save assignments.'),
   ...(virtualObservers.size?[el('p','After saving an online assignment, open Add Google Meet link in that period cell.')]:[]),
-  findLeave,assignmentLayout);
+  findLeave,freePeriodLabel,freeCount,assignmentLayout);
  form.append(assignmentSection,reports,attendance);
  if(panel.length){
   const sharing=el('section',undefined,'inspection-table-actions'),message=el('p');
@@ -335,7 +347,28 @@ export function renderInspectionObservation(host,{data,save}){
   box.append(summary,label,controlSave,message);cell.append(box);
   control.meetEditor={observer,box};
  }
+ function refreshDutyView(){
+  const period=freePeriod.value===''?null:Number(freePeriod.value);
+  table.classList.toggle('inspection-single-period',period!==null);
+  for(const column of periods.keys())head.cells[column+1].hidden=period!==null&&column!==period;
+  let visible=0;
+  for(const {teacher,row,openPeriods} of controls){
+   const unavailable=absent.has(teacher)||onLeave.has(teacher);
+   row.hidden=period!==null&&(unavailable||!openPeriods.some(slot=>slot.period===period&&!assignments[teacher+'-'+period]));
+   if(!row.hidden)visible++;
+   for(const column of periods.keys())row.cells[column+1].hidden=period!==null&&column!==period;
+   for(const slot of openPeriods){
+    const observer=assignments[teacher+'-'+slot.period];
+    slot.badge.textContent=unavailable?'—':observer?observerLabel(observer):'Free in timetable';
+    slot.badge.classList.toggle('is-free',!unavailable&&!observer);
+   }
+  }
+  freeCount.textContent=period===null
+   ?'Free periods are based on the timetable and recorded availability. Check other duties before assigning exam duty.'
+   :visible+' '+(visible===1?'teacher':'teachers')+' free in the timetable for '+periodLabels[period]+'.';
+ }
  function refresh(){
+  refreshDutyView();
   const bookings=periods.map(()=>new Map());
   const totals=new Map(observers.map(observer=>[observer,0]));
   for(const [key,observer] of Object.entries(assignments)){
@@ -357,6 +390,7 @@ export function renderInspectionObservation(host,{data,save}){
     }
     const observer=assignments[key]||'';
     select.value=observer;
+    cellControl.cell.classList.toggle('inspection-assigned-period',!!observer&&!unavailable);
     select.disabled=saving||unavailable||pendingMeetSaves.has(key);
     mode.hidden=!virtualObservers.has(observer);
     showMeetEditor(cellControl,!unavailable&&savedAssignments[key]===observer&&virtualObservers.has(observer)?observer:'');

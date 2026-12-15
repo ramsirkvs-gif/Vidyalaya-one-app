@@ -65,6 +65,14 @@
 .inspection-assignment-grid thead th:nth-child(4n+2),.inspection-assignment-grid thead th:nth-child(4n+3) {background:#17665c}
 .inspection-assignment-grid thead th:nth-child(4n+4),.inspection-assignment-grid thead th:nth-child(4n+5) {background:#453977}
 .inspection-assignment-grid {table-layout:fixed;min-width:1870px!important}
+.inspection-assignment-grid.inspection-single-period {min-width:0!important}
+.inspection-assignment-grid [hidden] {display:none}
+.inspection-assignment-section > label {max-width:320px}
+.inspection-free-count {font-size:.92rem}
+.inspection-assignment-grid .inspection-free-badge.is-free {
+ display:inline-block;padding:3px 7px;border-radius:6px;background:#d9f2e4;color:#15563d
+}
+.inspection-assignment-grid .inspection-assigned-period {background:#f0ebf8}
 .inspection-assignment-grid th[scope="col"]:first-child,.inspection-assignment-grid th[scope="row"] {width:170px;left:0;z-index:2}
 .inspection-assignment-grid th[scope="row"] {top:auto;background:#e8f1f3;color:#173646;z-index:1}
 .inspection-assignment-grid small[hidden] {display:none}
