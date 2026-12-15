@@ -4,6 +4,8 @@ import {inspectionFormAdmin} from './cbse-inspection-form-admin.js';
 import {inspectionChartAdmin} from './cbse-inspection-chart-admin.js';
 
 const labelFor=(name,panel=[]) => (panel.find(member=>member.name===name)?.title||'Sh.')+' '+name;
+const isObservationRosterEntry=(name,designation='')=>
+ !/\bvacant\b/i.test(name)&&!/^(principal|vice[ -]principal|vp|nurse)$/i.test(designation.trim());
 const button=(text,handler)=>{
  const node=el('button',text);
  node.type='button';
@@ -48,7 +50,7 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
  const rows=[];
  for(const [i,[name,wing,slots]] of teachers.entries()){
   const designation=designations[i]?.trim()||'';
-  if(/\bvacant\b/i.test(name)||/^(principal|vice[ -]principal|vp|nurse)$/i.test(designation))continue;
+  if(!isObservationRosterEntry(name,designation))continue;
   const isAbsent=absent.has(i);
   const visits=isAbsent?[]:periods.flatMap((time,period)=>{
    const observer=assignments[i+'-'+period];
@@ -103,6 +105,7 @@ export function renderInspectionObservation(host,{data,save}){
  scroll.setAttribute('aria-label','Teacher timetable and observer assignments by period');
  const controls=[];
  for(const [teacher,[name,wing,slots]] of teachers.entries()){
+  if(!isObservationRosterEntry(name,designations[teacher]))continue;
   const row=body.insertRow(),heading=el('th',name),availability=el('small');
   heading.scope='row';
   heading.append(el('small',[designations[teacher],wing].filter(Boolean).join(' · ')),availability);
@@ -147,7 +150,9 @@ export function renderInspectionObservation(host,{data,save}){
  attendance.append(el('summary','Teacher availability · mark last-minute absences'));
  const search=el('input');search.type='search';search.placeholder='Find a teacher';search.setAttribute('aria-label','Find a teacher');
  const roster=el('div',undefined,'inspection-availability-list');
- const checks=teachers.map(([name,wing],i)=>{
+ const checks=[];
+ for(const [i,[name,wing]] of teachers.entries()){
+  if(!isObservationRosterEntry(name,designations[i]))continue;
   const row=el('label'),check=el('input');
   check.type='checkbox';check.checked=absent.has(i);check.setAttribute('aria-label','Absent: '+name);
   const leaveLabel=el('small','On leave');
@@ -172,8 +177,8 @@ export function renderInspectionObservation(host,{data,save}){
    change();
   };
   roster.append(row);
-  return {row,check,name,leaveLabel};
- });
+  checks.push({i,row,check,name,leaveLabel});
+ }
  search.oninput=()=>{
   const query=search.value.trim().toLowerCase();
   for(const {row,name} of checks)row.hidden=!name.toLowerCase().includes(query);
@@ -247,7 +252,7 @@ export function renderInspectionObservation(host,{data,save}){
     mode.hidden=!virtualObservers.has(observer);
    }
   }
-  for(const [i,{check,leaveLabel}] of checks.entries()){
+  for(const {i,check,leaveLabel} of checks){
    check.disabled=saving;
    leaveLabel.hidden=!scheduledLeave.includes(i)||!absent.has(i);
   }
