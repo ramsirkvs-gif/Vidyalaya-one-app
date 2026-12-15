@@ -1499,6 +1499,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const canObserve=share.principal||sharedEditing||ownsRow;
    if(!canObserve&&input.operation!=='read')throw new AccessError('Use the link for the assigned observer to save observation comments.',403);
    const value=await read('cbse/chamber/inspectionObservation20261216');
+   if(value?.published===false&&!share.principal)throw new AccessError('Under updation. Reopen the inspection schedule after the Principal publishes it.',409);
    const observer=ownsRow?share.grant.observer:input.observer;
    const slot=inspectionFormSlots(value).find(item=>item.observer===observer&&
     (input.slotKey?item.key===input.slotKey:input.operation==='read'&&item.period===input.period));
@@ -1565,6 +1566,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!share)throw new AccessError('This inspection link is invalid or has expired.',404);
    const {grant}=share;
    const value=await read('cbse/chamber/inspectionObservation20261216');
+   if(value?.published===false){
+    if(input.operation==='blank-form')throw new AccessError('Under updation. Reopen the inspection schedule after the Principal publishes it.',409);
+    return {ok:true,published:false};
+   }
    if(input.operation==='photos')return {ok:true,portraits:await inspectionPortraits()};
    if(input.operation==='blank-form'){
     const slot=inspectionFormSlots(value).find(item=>item.observer===input.observer&&item.period===input.period);
@@ -1584,6 +1589,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const settings=inspectionSettingsFor(inspection);
    if(!settings)throw new AccessError('Choose an inspection.',400);
    const path='cbse/chamber/inspectionObservation'+settings.date.replaceAll('-','');
+   if(inspection==='itanagar'&&input.operation==='set-publication'){
+    if(typeof input.published!=='boolean')throw new AccessError('Choose Publish or Stop Publishing.',400);
+    await db.ref(path+'/published').set(input.published);
+    return {ok:true,published:input.published};
+   }
    if(inspection==='itanagar'&&input.operation==='chart'){
     const value=await read(path),chart=sharedItanagarInspection(value,{includeRoster:true});
     for(const slot of inspectionFormSlots(value))chart.slots[slot.observer][slot.period-1].formKey=slot.key;
@@ -1659,7 +1669,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(input.operation==='read'){
     const value=await read(path);
     const teachers=value?.teachers||[];
-    return {ok:true,teachers,rosterUpdateAvailable:inspection==='nerist'&&!!teachers.length&&!value?.rosterUpdated,scheduledLeave:value?.scheduledLeave||[],designations:value?.designations||inspectionDesignations(teachers),...settings,periods:inspectionPeriods,...(inspection==='itanagar'?{employmentTypes:inspectionEmploymentTypes(teachers),rosterOrder:inspectionRosterOrder(teachers),meetAssignments:inspectionMeetAssignments(value).filter(slot=>slot.virtual),centralMeet:value?.centralMeet||''}:{}),plan:inspectionPlanForView(value?.plan,inspection)};
+    return {ok:true,teachers,rosterUpdateAvailable:inspection==='nerist'&&!!teachers.length&&!value?.rosterUpdated,scheduledLeave:value?.scheduledLeave||[],designations:value?.designations||inspectionDesignations(teachers),...settings,periods:inspectionPeriods,...(inspection==='itanagar'?{published:value?.published!==false,employmentTypes:inspectionEmploymentTypes(teachers),rosterOrder:inspectionRosterOrder(teachers),meetAssignments:inspectionMeetAssignments(value).filter(slot=>slot.virtual),centralMeet:value?.centralMeet||''}:{}),plan:inspectionPlanForView(value?.plan,inspection)};
    }
    if(!['save','save-availability','import','update-roster'].includes(input.operation)||input.operation==='update-roster'&&inspection!=='nerist')throw new AccessError('Choose read, import or save.',400);
    const planSave=['save','save-availability'].includes(input.operation);

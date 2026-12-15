@@ -23,6 +23,17 @@
  padding:10px 12px;background:#eef6f5;border:1px solid #b7cdd0;border-radius:0 0 10px 10px;
 }
 .inspection-table-actions button {font-weight:750}
+.inspection-publication-controls {
+ display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid #bdcddf;
+ border-radius:10px;background:#edf3fb
+}
+.inspection-publication-controls p {margin:0}
+.inspection-panel-page .inspection-update-notice,.inspection-update-popup {
+ color:#573809;background:#fff1cc;border:1px solid #daba73;border-radius:14px
+}
+.inspection-update-popup {max-width:min(30rem,calc(100% - 56px));padding:20px}
+.inspection-update-popup::backdrop {background:#14263799}
+.inspection-update-popup button {border:1px solid #94712d;border-radius:8px;background:#fff;color:#573809;cursor:pointer}
 .inspection-assignment-section {margin:16px 0}
 .inspection-assignment-section h4 {font-size:1.2rem;margin:0 0 4px;color:#173646}
 .inspection-assignment-section p {margin:0 0 10px}

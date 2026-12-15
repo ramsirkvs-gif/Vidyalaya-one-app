@@ -106,7 +106,7 @@ async function openInspection(inspection,inspectionButton,setupCodeFromLink=''){
    const user=auth.currentUser;
    if(!uid||user?.uid!==uid||generation!==inspectionGeneration)throw Error('Open the planner from your Principal session.');
    const isMeetSave=['save-meet','save-central-meet'].includes(values.operation);
-   const isPlanSave=['save','save-availability'].includes(values.operation);
+   const isPlanSave=['save','save-availability','set-publication'].includes(values.operation);
    let response,data;
    try{
     const timeout=isMeetSave||isPlanSave?AbortSignal.timeout(13000):undefined;

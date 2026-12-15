@@ -31,6 +31,20 @@ function render(data){
  const focusedControl=existing?.contains(document.activeElement)?document.activeElement.name:'';
  existing?.remove();
  const schedule=el('div');schedule.dataset.panelSchedule='';
+ if(data.published===false){
+  const explanation='The Principal is updating teacher assignments. The schedule will appear when it is published.';
+  const notice=el('section',undefined,'inspection-update-notice');
+  notice.setAttribute('role','status');
+  notice.append(el('h2','Under updation'),el('p',explanation));
+  const popup=el('dialog',undefined,'inspection-update-popup');
+  const heading=el('h2','Under updation');heading.id='inspection-update-title';
+  popup.setAttribute('aria-labelledby',heading.id);
+  const dismiss=el('button','OK');dismiss.type='button';dismiss.onclick=()=>popup.close();
+  popup.append(heading,el('p',explanation),dismiss);
+  schedule.append(notice,popup);host.append(schedule);
+  popup.showModal();
+  return;
+ }
  schedule.append(inspectionWelcome(data.panel,portraits));
  const central=inspectionCentralMeet(data.centralMeet);
  if(central)schedule.append(central);
@@ -89,10 +103,10 @@ async function refresh(){
   if(shareToken!==location.hash.slice(1))return;
   if(portraitToken!==shareToken){portraitToken=shareToken;portraits={};portraitRequestAt=0;scheduleKey='';chartFilters.query=chartFilters.observer='';}
   latestSchedule=data;render(data);
-  if(Date.now()-portraitRequestAt>=15000){
+  if(data.published!==false&&Date.now()-portraitRequestAt>=15000){
    portraitRequestAt=Date.now();
    void load(shareToken,'photos').then(result=>{
-    if(shareToken!==location.hash.slice(1)||JSON.stringify(portraits)===JSON.stringify(result.portraits))return;
+    if(shareToken!==location.hash.slice(1)||latestSchedule?.published===false||result.published===false||JSON.stringify(portraits)===JSON.stringify(result.portraits))return;
     portraits=result.portraits||{};scheduleKey='';
     const current=host.querySelector('[data-panel-schedule]');
     if(current)render(latestSchedule);

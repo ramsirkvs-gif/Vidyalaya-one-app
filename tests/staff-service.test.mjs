@@ -957,6 +957,28 @@ test('KV 1 inspection share requires a valid link and lists both wings without u
  await assert.rejects(service('inspection-share-read',{shareToken}),{status:404});
 });
 
+test('stopping inspection publication hides the shared plan until the Principal republishes',async()=>{
+ const {service}=fixture();
+ const call=input=>service('inspection-observation',{inspection:'itanagar',...input},'principal');
+ await call({operation:'import',teachers:[['Sample Teacher','Primary',['1A','','','','','','','']]],observers:['One','Two','Three']});
+ await call({operation:'save',expectedRevision:0,assignments:{'0-0':'Om Prakash'}});
+ const {shareToken}=await call({operation:'share'});
+ const shared=operation=>service('inspection-share-read',{shareToken,operation});
+ await assert.rejects(service('inspection-observation',{inspection:'itanagar',operation:'set-publication',published:false},'outsider'),{status:403});
+ await call({operation:'set-publication',published:false});
+ assert.deepEqual(await shared(),{ok:true,published:false});
+ assert.deepEqual(await shared('photos'),{ok:true,published:false});
+ await assert.rejects(shared('blank-form'),{status:409});
+ await assert.rejects(service('inspection-form',{operation:'read',shareToken,observer:'Om Prakash',period:1}),{status:409});
+ const privatePlan=await call({operation:'read'});
+ assert.equal(privatePlan.published,false);
+ assert.equal(privatePlan.plan.revision,1);
+ await call({operation:'save',expectedRevision:1,assignments:{'0-0':'Sanjay Kumar'}});
+ assert.equal((await shared()).published,false);
+ await call({operation:'set-publication',published:true});
+ assert.equal((await shared()).slots['Sanjay Kumar'][0].teacher,'Sample Teacher');
+});
+
 test('only the assigned virtual-observation teacher can save a Meet link with their PIN',async()=>{
  const {service,data}=fixture();
  const call=input=>service('inspection-observation',{inspection:'itanagar',...input},'principal');

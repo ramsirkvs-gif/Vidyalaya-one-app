@@ -90,7 +90,7 @@ export function renderInspectionObservation(host,{data,save}){
  const observerChoices=[['','Unassigned'],...observers.map(name=>[
   name,observerLabel(name)+(virtualObservers.has(name)?' · Online':'')
  ])];
- let revision=data.plan.revision,saving=false,dirty=false;
+ let revision=data.plan.revision,saving=false,dirty=false,published=data.published!==false,changingPublication=false;
  const pendingAvailability=new Map(),pendingMeetSaves=new Set();
  const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]),onLeave=new Set(scheduledLeave);
  let savedAssignments={...assignments};
@@ -203,6 +203,24 @@ export function renderInspectionObservation(host,{data,save}){
  });
 
  form.append(el('h3',title),el('p',dateLabel+' · Annual Panel Inspection'));
+ const publication=el('section',undefined,'inspection-publication-controls'),publicationStatus=el('p');
+ publicationStatus.setAttribute('role','status');
+ const publish=button('Publish',()=>setPublication(true)),pause=button('Stop Publishing',()=>setPublication(false));
+ publication.append(publish,pause,publicationStatus);
+ if(panel.length)form.append(publication);
+
+ async function setPublication(next){
+  if(changingPublication||saving||next&&(dirty||pendingAvailability.size||pendingMeetSaves.size))return;
+  changingPublication=true;refresh();
+  try{
+   const result=await save({operation:'set-publication',published:next});
+   published=result.published;
+  }catch(error){
+   changingPublication=false;refresh();
+   publicationStatus.textContent=error.message;return;
+  }
+  changingPublication=false;refresh();
+ }
  const assignmentSection=el('section',undefined,'inspection-assignment-section');
  assignmentSection.setAttribute('aria-label','Assign classroom observers');
  assignmentSection.append(el('h4','Assign classroom observers'),
@@ -331,6 +349,11 @@ export function renderInspectionObservation(host,{data,save}){
    availability.disabled=saving||pendingMeetSaves.size>0;
    availability.value=absent.has(i)?(onLeave.has(i)?'leave':'absent'):'available';
   }
+  publish.disabled=published||changingPublication||saving||dirty||pendingAvailability.size>0||pendingMeetSaves.size>0;
+  pause.disabled=!published||changingPublication||saving;
+  publicationStatus.textContent=changingPublication?'Updating publication status…':published?
+   'Published · Observers can view the shared schedule.':
+   dirty||pendingAvailability.size?'Under updation · Save your changes before publishing.':'Under updation · The shared link shows an update notice.';
   saveButton.disabled=!dirty||saving||pendingAvailability.size>0||pendingMeetSaves.size>0;
   clearAssignments.disabled=saving||pendingAvailability.size>0||pendingMeetSaves.size>0||!Object.keys(assignments).length;
   availabilitySave.disabled=!pendingAvailability.size||saving||pendingMeetSaves.size>0;
