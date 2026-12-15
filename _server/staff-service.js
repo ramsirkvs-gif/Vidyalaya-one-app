@@ -1468,6 +1468,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    return grant?{grant,collaboration:initialActive||sharedActive}:null;
   };
   const inspectionTeacherDetailsPath=slot=>'cbse/chamber/inspectionTeacherDetails20261216/'+inspectionFormId(inspectionTeacherName(slot.teacher),slot.key);
+  const mergeInspectionFormValues=(record,details)=>({
+   ...record?.values,
+   ...Object.fromEntries(Object.entries(details?.values||{}).filter(([,value])=>typeof value==='string'&&value.trim()))
+  });
   async function saveInspectionDetails(slot){
    let values;
    try{values=inspectionFormValues(slot.kind,input.values);}catch(error){throw new AccessError(error.message,400);}
@@ -1507,7 +1511,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const signedPath='cbse/chamber/inspectionSignedForms20261216/'+id;
    if(input.operation==='read'){
     const [record,signed,details]=await Promise.all([read(path),read(signedPath+'/name'),read(inspectionTeacherDetailsPath(slot))]);
-    return {ok:true,slot,values:{...record?.values,...details?.values},revision:record?.revision||0,headerRevision:details?.revision||0,signed:signed||'',shared:!!sharedEditing};
+    return {ok:true,slot,values:mergeInspectionFormValues(record,details),revision:record?.revision||0,headerRevision:details?.revision||0,signed:signed||'',shared:!!sharedEditing};
    }
    if(input.operation==='save-header'){
     if(sharedEditing)throw new AccessError('Use your registered staff PIN to save lesson details.',403);
@@ -1527,10 +1531,22 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    let values;
    try{values=inspectionFormValues(slot.kind,input.values);}catch(error){throw new AccessError(error.message,400);}
    const teacherFields=inspectionTeacherFields(slot.kind);
-   if(Object.keys(values).some(key=>Object.hasOwn(teacherFields,key)))throw new AccessError('Use Save lesson details for header fields.',403);
+   if(Object.keys(values).some(key=>Object.hasOwn(teacherFields,key)))throw new AccessError('Use the lesson details fields to save the header.',403);
+   let headerValues={};
+   if(input.headerValues!==undefined){
+    try{headerValues=inspectionFormValues(slot.kind,input.headerValues);}catch(error){throw new AccessError(error.message,400);}
+    if(Object.keys(headerValues).some(key=>!Object.hasOwn(teacherFields,key)))throw new AccessError('Choose only lesson details in Part 1.',400);
+    const details=await read(inspectionTeacherDetailsPath(slot));
+    for(const [key,value] of Object.entries(headerValues)){
+     const teacherValue=details?.values?.[key];
+     if(typeof teacherValue!=='string'||!teacherValue.trim())continue;
+     if(teacherValue!==value)throw new AccessError('Part 1 contains details already saved by the teacher. Restore those entries or ask the teacher to save their changes with their PIN.',409);
+     delete headerValues[key];
+    }
+   }
    const update=current=>{
     if((current?.revision||0)!==input.expectedRevision)return;
-    return {values:{...current?.values,...values},revision:input.expectedRevision+1,updatedAt:now()};
+    return {values:{...current?.values,...values,...headerValues},revision:input.expectedRevision+1,updatedAt:now()};
    };
    const saved=restTransaction?await restTransaction(path,update):await db.ref(path).transaction(update);
    if(!saved.committed)throw new AccessError('This form was updated elsewhere. Copy your changes before reopening it.',409);
@@ -1585,7 +1601,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const [record,details]=await Promise.all([
      read('cbse/chamber/inspectionForms20261216/'+inspectionFormId(slot.observer,slot.key)),read(inspectionTeacherDetailsPath(slot))
     ]);
-    return {ok:true,slot,values:{...record?.values,...details?.values},revision:record?.revision||0};
+    return {ok:true,slot,values:mergeInspectionFormValues(record,details),revision:record?.revision||0};
    }
    if(inspection==='itanagar'&&input.operation==='observer-form-link'){
     if(!settings.observers.includes(input.observer))throw new AccessError('Choose an inspector from the panel.',400);

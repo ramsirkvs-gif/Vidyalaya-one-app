@@ -77,18 +77,22 @@ async function openForm(){
   }catch(error){headerMessage=error.message;}
   finally{teacherPin.value='';saving=false;sync();}
  });
- const save=button('Save comments',async()=>{
-  if(saving||!dirty)return;
-  saving=true;observationMessage='Saving comments…';sync();
+ const save=button('Save observation',async()=>{
+  if(saving||!dirty&&!headerDirty)return;
+  saving=true;observationMessage='Saving observation…';sync();
   try{
    const comments=Object.fromEntries(Object.entries(values).filter(([key])=>!Object.hasOwn(teacherFields,key)));
-   const result=await request('save',{values:comments,expectedRevision:revision});
-   revision=result.revision;dirty=false;editingComments=false;observationMessage='Observation saved.';
+   const headerValues=Object.fromEntries([...editedHeader].map(key=>[key,values[key]]));
+   const result=await request('save',{values:comments,headerValues,expectedRevision:revision});
+   revision=result.revision;dirty=false;editingComments=false;
+   editedHeader.clear();headerDirty=false;
+   if(Object.keys(headerValues).length)headerMessage='Lesson details saved with the observation.';
+   observationMessage='Observation saved.';
   }catch(error){observationMessage=error.message;}
   finally{saving=false;sync();}
  });
  const edit=button('Edit comments',()=>{
-  editingComments=true;observationMessage='Editing comments. Save your changes when finished.';
+  editingComments=true;observationMessage='Editing comments. Save the observation when finished.';
   sync();
   const first=[...fields.entries()].find(([id,{field}])=>!Object.hasOwn(teacherFields,id)&&!field.disabled);
   first?.[1].field.focus();
@@ -120,7 +124,7 @@ async function openForm(){
  const editor=el('section',undefined,'proforma-comment-editor');
  if(data.shared)editor.classList.add('proforma-shared-observation');
  editor.append(el('h2','Part 2 · Observation'));
- if(data.shared&&!data.commentsReadOnly)editor.append(el('p','Observer: complete Part 2, save comments, then print the form.'));
+ if(data.shared&&!data.commentsReadOnly)editor.append(el('p','Observer: complete any missing lesson details and Part 2, then select Save observation before printing.'));
  const headerStatus=el('span');headerStatus.setAttribute('role','status');
  const headerActions=el('div',undefined,'proforma-actions');
  if(!readOnly)headerActions.append(saveHeader,headerStatus);
@@ -253,11 +257,11 @@ async function openForm(){
  editor.append(back.cloneNode(true));
  dirty=canObserve&&!revision;
  status.hidden=true;
- if(data.shared)headerMessage='Enter your staff PIN to save Part 1.';
+ if(data.shared)headerMessage='Teachers use their PIN here. Observers can save missing details with the observation below.';
  observationMessage=copy?'Print this blank proforma or save it as a PDF.':
   data.commentsReadOnly?'Shared editing has closed. Open the assigned observer’s link to save Part 2.':
   mock?'Rehearsal only. Entries on this page are never saved.':
-  revision?'Saved observation loaded.':'Save comments before printing.';
+  revision?'Saved observation loaded.':'Save the observation before printing.';
  sync();
  function addField(parent,id,label,{check=false,multiline=false,fixed=false}={}){
   const field=el(multiline?'textarea':'input'),output=el('span',undefined,'proforma-print-value');
@@ -282,7 +286,7 @@ async function openForm(){
   render();parent.append(field,output);
  }
  function sync(){
-  save.disabled=saving||!dirty;
+  save.disabled=saving||!dirty&&!headerDirty;
   edit.hidden=!revision||editingComments;
   edit.disabled=saving;
   saveHeader.disabled=(!canObserve&&!data.shared)||saving||!headerDirty;

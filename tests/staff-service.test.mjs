@@ -1016,7 +1016,11 @@ test('observer form links isolate assigned teachers, route the post-specific for
  assert.equal((await open({operation:'read'})).values.m0_1_1,'2022');
  await assert.rejects(open({operation:'save',expectedRevision:0,values:{suggestion:'Wrong template'}}),{status:400});
  const feedback='Sample feedback '.repeat(1250);
- const saved=await service('inspection-form',{...sharedObserver,slotKey:'0-0',operation:'save',expectedRevision:0,values:{m1_0_2:feedback}});
+ const wholeForm={...sharedObserver,slotKey:'0-0',operation:'save',expectedRevision:0,values:{m1_0_2:feedback}};
+ await assert.rejects(service('inspection-form',{...wholeForm,headerValues:{m0_1_1:'2024'}}),{status:409});
+ const saved=await service('inspection-form',{...wholeForm,headerValues:{m0_2_0:'VII A · P1'}});
+ assert.equal((await open({operation:'read'})).values.m0_2_0,'VII A · P1');
+ assert.equal((await open({operation:'read'})).values.m0_1_1,'2022');
  assert.equal(saved.revision,1);
  assert.equal((await open({operation:'read'})).values.m1_0_2,feedback);
  assert.equal((await service('inspection-form',{...sharedObserver,operation:'read'})).values.m1_0_2,feedback);

@@ -37,9 +37,6 @@ function render(data){
  lessonPlans.target='_blank';lessonPlans.rel='noopener noreferrer';
  lessonPlans.append(el('strong','Lesson plans · 16 December 2026'),el('span','Open Google Drive','inspection-session-action'));
  schedule.append(lessonPlans);
- const teacherDetails=el('a','Teachers: fill basic lesson details','inspection-form-link');
- teacherDetails.href='cbse-inspection-kv1-teacher.html';
- schedule.append(teacherDetails);
  schedule.append(renderInspectionChart(data,{
   portraits,
   meet:(strip,{member,index})=>{
