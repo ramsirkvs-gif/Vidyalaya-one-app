@@ -4,11 +4,15 @@ import {miscProformae} from './cbse-inspection-misc-proforma.js';
 
 const host=document.getElementById('inspection-form'),tools=host.querySelector('.proforma-tools'),status=document.getElementById('proforma-status');
 const [shareToken,slotKey]=location.hash.slice(1).split(':');
-const query=new URLSearchParams(location.search),preview=query.has('observer')&&query.has('slot'),mock=query.get('mock')==='1';
+const query=new URLSearchParams(location.search),preview=query.has('observer')&&query.has('slot');
+const copy=!preview&&query.get('copy')==='1',mock=!copy&&query.get('mock')==='1',readOnly=preview||copy;
 async function request(operation,values={}){
  let payload={action:'inspection-form',shareToken,slotKey,operation,...values};
  const headers={'Content-Type':'application/json'};
- if(preview){
+ if(copy){
+  if(operation!=='read')throw Error('This copy is for printing.');
+  payload={action:'inspection-share-read',operation:'blank-form',shareToken,observer:query.get('observer'),period:Number(query.get('period'))};
+ }else if(preview){
   if(operation!=='read')throw Error('Principal preview is read-only.');
   const {auth}=await import('./firebase-client.js');
   await auth.authStateReady();
@@ -31,7 +35,7 @@ async function openForm(){
  if(mock){data.values={};data.revision=0;}
  let revision=data.revision,dirty=false,saving=false,uploading=false;
  const fields=new Map(),values={...data.values};
- const back=el('a',preview?'Back to Principal inspection planner':'Back to my inspection schedule');
+ const back=el('a',preview?'Back to Principal inspection planner':'Back to inspection schedule');
  back.href=preview?'./?open=inspection-kv1#principal-chamber':'cbse-inspection-kv1.html#'+shareToken;
  tools.append(back,el('h2',slot.teacher+' · '+slot.observerLabel),el('p','P'+slot.period+' · '+slot.time+' · '+slot.lesson));
  const controls=el('div',undefined,'proforma-actions'),upload=el('input'),uploadLabel=el('label','Signed PDF (up to 2 MB)'),uploaded=el('p');
@@ -85,7 +89,7 @@ async function openForm(){
   finally{uploading=false;sync();}
  });
  upload.onchange=sync;
- if(!mock){if(preview)controls.append(print);else controls.append(save,print,uploadLabel,send,uploaded);}
+ if(!mock){if(readOnly)controls.append(print);else controls.append(save,print,uploadLabel,send,uploaded);}
  tools.append(controls);
  const sheets=el('div',undefined,slot.kind==='classroom'?'proforma-sheets classroom-proforma':'proforma-sheets misc-proforma');
  const continuation=el('section',undefined,'proforma-continuation');
@@ -134,8 +138,8 @@ async function openForm(){
    sheets.append(table);
   }
  }
- dirty=!preview&&!revision;
- status.textContent=mock?'Rehearsal only. Entries on this page are never saved.':preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Complete the observation and save before printing.';
+ dirty=!readOnly&&!revision;
+ status.textContent=copy?'Print this observation form or save it as a PDF to sign.':mock?'Rehearsal only. Entries on this page are never saved.':preview?'Principal preview · '+(revision?'Saved observation':'Blank proforma'):revision?'Saved observation loaded.':'Complete the observation and save before printing.';
  sync();
  function addField(parent,id,label,{check=false,multiline=false}={}){
   const field=el(multiline?'textarea':'input'),output=el('span',undefined,'proforma-print-value');
@@ -157,10 +161,10 @@ async function openForm(){
  }
  function sync(){
   save.disabled=saving||!dirty||uploading;
-  print.disabled=saving||dirty||!preview&&!revision||uploading;
+  print.disabled=saving||dirty||!readOnly&&!revision||uploading;
   upload.disabled=!revision||dirty||saving||uploading;
   send.disabled=upload.disabled||!upload.files.length;
-  for(const {field} of fields.values())field.disabled=preview&&!mock||saving||uploading;
+  for(const {field} of fields.values())field.disabled=readOnly&&!mock||saving||uploading;
  }
  window.addEventListener('beforeunload',event=>{if(!mock&&(dirty||saving||uploading)){event.preventDefault();event.returnValue='';}});
 }

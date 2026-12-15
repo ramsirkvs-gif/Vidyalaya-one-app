@@ -27,7 +27,9 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
  table.createCaption().textContent='Teacher inspection chart';
  const headers=table.createTHead().insertRow();
  for(const title of ['No.','Teacher',...(consolidated?['Observation status']:[]),'Period No.','Time','Room / venue','Observer','Mode','Google Meet','Observation form']){
-  const cell=el('th',title);cell.scope='col';headers.append(cell);
+  const cell=el('th',title);cell.scope='col';
+  if(title==='Observation form')cell.className='inspection-form-column';
+  headers.append(cell);
  }
  const body=table.createTBody();
  for(const [i,slot] of rows.entries()){
@@ -63,7 +65,8 @@ export function renderInspectionChart(data,{portraits={},meet,form}){
   row.insertCell().textContent=virtual?'Virtual':'In person';
   const meetCell=row.insertCell();
   if(virtual)meet(meetCell,slot);else meetCell.textContent='—';
-  form(row.insertCell(),slot);
+  const formCell=row.insertCell();formCell.className='inspection-form-column';
+  form(formCell,slot);
  }
  scroll.append(table);
  return scroll;

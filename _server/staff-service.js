@@ -1506,6 +1506,12 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!initialLink&&(!share||share.expiresAt<=now()||share.digest!==digest)&&!grant)throw new AccessError('This inspection link is invalid or has expired.',404);
    const value=await read('cbse/chamber/inspectionObservation20261216');
    if(input.operation==='photos')return {ok:true,portraits:await inspectionPortraits()};
+   if(input.operation==='blank-form'){
+    const slot=inspectionFormSlots(value).find(item=>item.observer===input.observer&&item.period===input.period);
+    if(!slot)throw new AccessError('This observation is no longer scheduled. Reopen the inspection chart.',404);
+    const {teacher,designation,observerLabel,period,time,lesson,kind}=slot;
+    return {ok:true,slot:{teacher,designation,observerLabel,period,time,lesson,kind},values:{},revision:0};
+   }
    const result=sharedItanagarInspection(value,{includeRoster:true});
    if(grant)for(const slot of inspectionFormSlots(value).filter(item=>item.observer===grant.observer)){
     result.slots[slot.observer][slot.period-1].formKey=slot.key;

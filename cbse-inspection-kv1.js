@@ -38,11 +38,19 @@ function render(data){
    strip.setAttribute('aria-live','polite');
    meetSlots.push({strip,observer:member.name,index,meet:null});
   },
-  form:(cell,{formKey})=>{
-   if(!formKey){cell.append(el('small','Use the assigned observer’s link'));return;}
-   const link=el('a','Fill observation form','inspection-form-link');
-   link.href='cbse-inspection-observation-form.html#'+location.hash.slice(1)+':'+formKey;
-   cell.append(link);
+  form:(cell,{formKey,member,index,teacher})=>{
+   const page='cbse-inspection-observation-form.html',token=location.hash.slice(1);
+   if(formKey){
+    const fill=el('a','Fill observation form','inspection-form-link inspection-form-primary');
+    fill.href=page+'#'+token+':'+formKey;
+    fill.setAttribute('aria-label','Fill observation form for '+teacher);
+    cell.append(fill);
+   }
+   const print=el('a','Print blank form / Save PDF','inspection-form-link');
+   print.href=page+'?'+new URLSearchParams({copy:'1',observer:member.name,period:String(index+1)})+'#'+token;
+   print.setAttribute('aria-label','Print blank observation form or save PDF for '+teacher);
+   cell.append(print);
+   if(!formKey)cell.append(el('small','Use the assigned observer’s link to fill online.'));
   }
  }));
  host.append(schedule);

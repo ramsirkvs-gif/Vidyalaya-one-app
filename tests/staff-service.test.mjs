@@ -994,6 +994,15 @@ test('observer form links isolate assigned teachers, route the post-specific for
  const saved=await open({operation:'save',expectedRevision:0,values:{m1_0_2:'Sample feedback'}});
  assert.equal(saved.revision,1);
  assert.equal((await open({operation:'read'})).values.m1_0_2,'Sample feedback');
+ const blank=input=>service('inspection-share-read',{operation:'blank-form',shareToken:general,...input});
+ const copy=await blank({observer:'Sanjay Kumar',period:1});
+ assert.equal(copy.slot.kind,'art');
+ assert.deepEqual(copy.values,{});
+ assert.equal(copy.revision,0);
+ assert.equal(copy.slot.key,undefined);
+ assert.equal((await blank({observer:'Om Prakash',period:2})).slot.kind,'classroom');
+ await assert.rejects(blank({observer:'Om Prakash',period:1}),{status:404});
+ await assert.rejects(blank({shareToken:'x'.repeat(43),observer:'Sanjay Kumar',period:1}),{status:404});
  await assert.rejects(open({operation:'save',expectedRevision:0,values:{}}),{status:409});
  await open({operation:'upload-signed',pdf:Buffer.from('%PDF-1.4\n%%EOF').toString('base64')});
  const {forms}=await admin({operation:'list-forms'});
