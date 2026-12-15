@@ -139,7 +139,11 @@
 .inspection-form-link {display:inline-block;padding:8px 12px;margin:6px 0;border:1px solid #17665c;border-radius:8px;color:#17665c;font-weight:700}
 
 .inspection-chart {min-width:0;margin:20px 0}
-.inspection-chart h2.inspection-chart-heading {margin:0 0 8px;font-size:1.25rem}
+.inspection-chart h2.inspection-chart-heading {
+ margin:0 0 14px;padding:clamp(14px,3vw,24px) 16px;border-radius:12px;
+ background:linear-gradient(110deg,#164375,#106253);color:#fff;
+ text-align:center;font-size:clamp(1.25rem,3vw,1.85rem);line-height:1.25;text-wrap:balance
+}
 .inspection-chart-filters {display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
 .inspection-chart-filters label {display:grid;gap:4px;flex:1 1 155px;font-size:.9rem;font-weight:650}
 .inspection-chart-filters :is(input,select,button) {box-sizing:border-box;min-height:44px;border:1px solid #b4d1cb;border-radius:8px;padding:8px 10px;font:inherit}
