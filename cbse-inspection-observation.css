@@ -23,10 +23,11 @@
  padding:10px 12px;background:#eef6f5;border:1px solid #b7cdd0;border-radius:0 0 10px 10px;
 }
 .inspection-table-actions button {font-weight:750}
-.inspection-observer-grid {table-layout:fixed;min-width:1870px!important}
-.inspection-observer-grid th[scope="col"]:first-child,.inspection-observer-grid th[scope="row"] {width:170px;left:0;z-index:2}
-.inspection-observer-grid th[scope="row"] {background:#e8f1f3;color:#173646}
-.inspection-observer-grid select {max-width:100%;min-height:42px}
+.inspection-assignment-grid {table-layout:fixed;min-width:1870px!important}
+.inspection-assignment-grid th[scope="col"]:first-child,.inspection-assignment-grid th[scope="row"] {width:170px;left:0;z-index:2}
+.inspection-assignment-grid th[scope="row"] {top:auto;background:#e8f1f3;color:#173646;z-index:1}
+.inspection-assignment-grid small[hidden] {display:none}
+.inspection-assignment-grid select {max-width:100%;min-height:42px}
 .inspection-teacher-availability {margin-top:16px}
 .inspection-teacher-availability summary {cursor:pointer;font-weight:700}
 .inspection-teacher-availability input[type="search"] {margin:10px 0}
@@ -34,7 +35,7 @@
 .inspection-availability-list label {display:flex;align-items:start;gap:8px;padding:7px}
 .inspection-availability-list label[hidden] {display:none}
 
-.inspection-observer-grid th small {display:block;margin-top:4px;font-weight:400}
+.inspection-assignment-grid th small {display:block;margin-top:4px;font-weight:400}
 .inspection-panel-page {margin:0;background:#f0f6f6;color:#163744;font:16px/1.55 system-ui,sans-serif}
 .inspection-panel-page main {max-width:58rem;margin:auto;padding:24px}
 .inspection-panel-page section {margin:16px 0;padding:16px 20px;background:white;border:1px solid #c0d9d8;border-radius:10px;break-inside:avoid}
@@ -45,7 +46,7 @@
 .inspection-panel-overview {width:100%;border-collapse:collapse;background:white;margin:12px 0}
 .inspection-panel-overview th,.inspection-panel-overview td {text-align:left;border-bottom:1px solid #c0d9d8;padding:8px}
 .inspection-meet-strip {display:block;padding:9px 12px;margin:8px 0;background:#17665c;color:white;border-radius:8px;font-weight:700}
-.inspection-panel-page li small,.inspection-observer-grid td small {display:block}
+.inspection-panel-page li small,.inspection-assignment-grid td small {display:block}
 .inspection-panel-page form {display:grid;gap:10px;margin:12px 0;padding:14px;background:white;border:1px solid #c0d9d8;border-radius:10px}
 .inspection-panel-page form label {display:grid;gap:4px}
 .inspection-panel-page input,.inspection-panel-page button {font:inherit;padding:8px}

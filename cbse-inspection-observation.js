@@ -83,38 +83,42 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
 export function renderInspectionObservation(host,{data,save}){
  const {teachers,observers,periods,designations=[],scheduledLeave=[],dateLabel,title,panel=[]}=data;
  const observerLabel=name=>labelFor(name,panel);
+ const virtualObservers=new Set(panel.filter(member=>member.mode==='Virtual').map(member=>member.name));
+ const observerChoices=[['','Unassigned'],...observers.map(name=>[
+  name,observerLabel(name)+(virtualObservers.has(name)?' · Online':'')
+ ])];
  let revision=data.plan.revision,saving=false,dirty=false;
  const assignments={...data.plan.assignments},absent=new Set(data.plan.absent||[]);
  const form=el('form',undefined,'inspection-planner'),status=el('p');
  status.setAttribute('role','status');
  form.onsubmit=event=>event.preventDefault();
 
- const table=el('table',undefined,'inspection-observer-grid'),head=table.createTHead().insertRow();
- for(const caption of ['Observer',...(panel.length?['Mode']:[]),...periods.map((time,i)=>'P'+(i+1)+' · '+time)]){
+ const table=el('table',undefined,'inspection-assignment-grid'),head=table.createTHead().insertRow();
+ for(const caption of ['Teacher',...periods.map((time,i)=>'P'+(i+1)+' · '+time)]){
   const title=el('th',caption);title.scope='col';head.append(title);
  }
  const body=table.createTBody(),scroll=el('div',undefined,'inspection-table-scroll');
  scroll.append(table);
  scroll.tabIndex=0;
- scroll.setAttribute('aria-label','Observer assignments by period');
+ scroll.setAttribute('aria-label','Teacher timetable and observer assignments by period');
  const controls=[];
- for(const observer of observers){
-  const row=body.insertRow(),heading=el('th',observerLabel(observer));
+ for(const [teacher,[name,wing,slots]] of teachers.entries()){
+  const row=body.insertRow(),heading=el('th',name),availability=el('small');
   heading.scope='row';
-  const member=panel.find(p=>p.name===observer);
-  if(member)heading.append(el('small',member.role+' · '+member.school));
+  heading.append(el('small',[designations[teacher],wing].filter(Boolean).join(' · ')),availability);
   row.append(heading);
-  if(panel.length){
-   const mode=row.insertCell();mode.append(el('strong',member?.mode==='Virtual'?'Virtual':'In person'));
-   if(member?.participation)mode.append(el('small',member.participation));
-  }
+  const cells=[];
   for(const [period] of periods.entries()){
-   const select=el('select');
-   select.setAttribute('aria-label',observerLabel(observer)+' · Period '+(period+1));
-   select.onchange=()=>assign(observer,period,select.value);
-   row.insertCell().append(select);
-   controls.push({observer,period,select});
+   const cell=row.insertCell(),lesson=slots[period];
+   if(!lesson){cell.textContent='—';continue;}
+   const key=teacher+'-'+period,select=el('select'),mode=el('small','Online');
+   select.setAttribute('aria-label',name+' · Period '+(period+1)+' observer');
+   options(select,observerChoices,assignments[key]||'');
+   select.onchange=()=>assign(teacher,period,key,select.value);
+   cell.append(el('span',lesson.replaceAll('📍','Room / note: ')),select,mode);
+   cells.push({key,select,mode});
   }
+  controls.push({teacher,availability,cells});
  }
 
  const saveButton=button('Save assignments',savePlan);
@@ -207,36 +211,36 @@ export function renderInspectionObservation(host,{data,save}){
  form.append(scroll,tableActions,reports,attendance);
  host.append(form);
 
- function assign(observer,period,key){
-  const previous=Object.keys(assignments).find(id=>id.endsWith('-'+period)&&assignments[id]===observer&&!absent.has(Number(id.split('-')[0])));
-  const teacher=key.split('-')[0];
-  const duplicate=key&&Object.keys(assignments).find(id=>id!==previous&&id.split('-')[0]===teacher);
-  if(duplicate){
-   const takenPeriod=Number(duplicate.split('-')[1])+1;
-   const message=teachers[Number(teacher)][0]+' is already assigned to '+observerLabel(assignments[duplicate])+' in Period '+takenPeriod+'. Choose another teacher.';
-   refresh();
-   status.textContent=message;
-   window.alert(message);
-   return;
-  }
-  if(previous)delete assignments[previous];
-  if(key)assignments[key]=observer;
+ function assign(teacher,period,key,observer){
+  if(saving||absent.has(teacher)){refresh();return;}
+  if(observer){
+   const entries=Object.entries(assignments);
+   const duplicate=entries.find(([other])=>other!==key&&other.startsWith(teacher+'-'));
+   const clash=entries.find(([other,name])=>other!==key&&name===observer&&
+    other.endsWith('-'+period)&&!absent.has(Number(other.split('-')[0])));
+   if(duplicate||clash){
+    const message=duplicate
+     ? teachers[teacher][0]+' already has an observation in Period '+(Number(duplicate[0].split('-')[1])+1)+'. Clear that assignment first to move it.'
+     : observerLabel(observer)+' is already assigned to '+teachers[Number(clash[0].split('-')[0])][0]+' in Period '+(period+1)+'. Choose another observer.';
+    refresh();
+    status.textContent=message;
+    window.alert(message);
+    return;
+   }
+   assignments[key]=observer;
+  }else delete assignments[key];
   change();
  }
  function refresh(){
-  for(const {observer,period,select} of controls){
-   const choices=teachers.flatMap(([name,wing,slots],i)=>{
-    const key=i+'-'+period;
-    if(absent.has(i)||!slots[period])return [];
-    const booked=Object.keys(assignments).find(id=>id.startsWith(i+'-'));
-    const text=[name,designations[i],slots[period]].filter(Boolean).join(' · ');
-    const taken=booked&&!(booked===key&&assignments[key]===observer)?
-     ' · Assigned: '+observerLabel(assignments[booked])+', P'+(Number(booked.split('-')[1])+1):'';
-    return [[key,text+taken]];
-   });
-   const current=choices.find(([key])=>assignments[key]===observer)?.[0]||'';
-   options(select,[['','Unassigned'],...choices],current);
-   select.disabled=saving;
+  for(const {teacher,availability,cells} of controls){
+   const unavailable=absent.has(teacher);
+   availability.textContent=unavailable?(scheduledLeave.includes(teacher)?'On leave':'Absent'):'';
+   for(const {key,select,mode} of cells){
+    const observer=assignments[key]||'';
+    select.value=observer;
+    select.disabled=saving||unavailable;
+    mode.hidden=!virtualObservers.has(observer);
+   }
   }
   for(const [i,{check,leaveLabel}] of checks.entries()){
    check.disabled=saving;
