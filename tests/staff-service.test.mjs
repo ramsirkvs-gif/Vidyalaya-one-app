@@ -956,3 +956,34 @@ test('Principal can share the central Meet and a classroom Meet for an in-person
  assert.equal(own.assignments[0].virtual,false);
  await assert.rejects(service('pin-submit',{...teacher,meetOperation:'save',slotKey:'0-0',observer:'Om Prakash',meetURL:central}),{status:409});
 });
+
+test('observer form links isolate assigned teachers, route the post-specific form, and accept signed copies',async()=>{
+ const {service,data}=fixture();
+ const admin=values=>service('inspection-observation',{inspection:'itanagar',...values},'principal');
+ await admin({operation:'import',teachers:[
+  ['Art Teacher','Secondary',['7 Art','','','','','','','']],
+  ['English Teacher','Secondary',['','8 English','','','','','','']]
+ ],designations:['TGT-ART EDUCATION','TGT-ENGLISH'],observers:['One','Two','Three']});
+ await admin({operation:'save',expectedRevision:0,assignments:{'0-0':'Sanjay Kumar','1-1':'Om Prakash'},absent:[]});
+ const {shareToken}=await admin({operation:'observer-form-link',observer:'Sanjay Kumar'});
+ const general=(await admin({operation:'share'})).shareToken;
+ const open=(values,token=shareToken)=>service('inspection-form',{shareToken:token,slotKey:'0-0',...values});
+ const schedule=await service('inspection-share-read',{shareToken});
+ assert.equal(schedule.slots['Sanjay Kumar'][0].formKey,'0-0');
+ assert.equal(schedule.slots['Om Prakash'][1].formKey,undefined);
+ assert.equal((await open({operation:'read'})).slot.kind,'art');
+ await assert.rejects(open({operation:'read',slotKey:'1-1'}),{status:404});
+ await assert.rejects(open({operation:'read'},general),{status:403});
+ await assert.rejects(open({operation:'save',expectedRevision:0,values:{suggestion:'Wrong template'}}),{status:400});
+ const saved=await open({operation:'save',expectedRevision:0,values:{m1_0_2:'Sample feedback'}});
+ assert.equal(saved.revision,1);
+ assert.equal((await open({operation:'read'})).values.m1_0_2,'Sample feedback');
+ await assert.rejects(open({operation:'save',expectedRevision:0,values:{}}),{status:409});
+ await open({operation:'upload-signed',pdf:Buffer.from('%PDF-1.4\n%%EOF').toString('base64')});
+ const {forms}=await admin({operation:'list-forms'});
+ assert.equal(forms.find(form=>form.key==='0-0').signed,true);
+ assert.equal(forms.find(form=>form.key==='1-1').kind,'classroom');
+ await assert.rejects(service('inspection-observation',{inspection:'itanagar',operation:'download-signed-form',observer:'Sanjay Kumar',slotKey:'0-0'},'outsider'),{status:403});
+ assert.equal((await admin({operation:'download-signed-form',observer:'Sanjay Kumar',slotKey:'0-0'})).name,'Signed-observation-P1.pdf');
+ assert.ok(data.cbse.chamber.inspectionObserverGrants);
+});

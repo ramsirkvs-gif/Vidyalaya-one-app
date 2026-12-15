@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {inspectionProformaKind,inspectionFormFields} from '../cbse-inspection-proforma-model.js';
 
 const itanagarPanel=[
  {name:'Sanjay Kumar',title:'Sh.',role:'Principal',school:'PM SHRI KV Miao',mode:'Virtual',participation:'Morning assembly, selected classroom observations and post-inspection meeting'},
@@ -27,6 +28,23 @@ export function inspectionMeetAssignments(value,names){
   const saved=value.meets?.[key];
   return [{key,observer,observerLabel:member.title+' '+observer,teacher:teacher[0],virtual:member.mode==='Virtual',period:period+1,time:inspectionPeriods[period],lesson:teacher[2][period],url:saved?.observer===observer?saved.url:''}];
  });
+}
+
+export function inspectionFormSlots(value){
+ const designations=value?.designations||inspectionDesignations(value?.teachers||[]);
+ return inspectionMeetAssignments(value).map(slot=>{
+  const designation=designations[Number(slot.key.split('-')[0])]||'';
+  return {...slot,designation,kind:inspectionProformaKind(designation)};
+ });
+}
+export const inspectionFormId=(observer,key)=>createHash('sha256').update(observer+'|'+key).digest('hex');
+export function inspectionFormValues(kind,values){
+ if(!values||typeof values!=='object'||Array.isArray(values))throw Error('Enter valid observation fields.');
+ const fields=inspectionFormFields(kind);
+ for(const [key,value] of Object.entries(values)){
+  if(!Object.hasOwn(fields,key)||!(fields[key]==='check'?typeof value==='boolean':typeof value==='string'&&value.length<=2500))throw Error('An observation entry is invalid or too long.');
+ }
+ return values;
 }
 
 export function sharedItanagarInspection(value){

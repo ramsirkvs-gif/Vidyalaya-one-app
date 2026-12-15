@@ -48,11 +48,16 @@ function render(data){
   if(!visits.length)section.append(el('p','No classroom observations assigned yet.'));
   else{
    const list=el('ul');
-   for(const {index,teacher,designation,lesson} of visits){
+   for(const {index,teacher,designation,lesson,formKey} of visits){
     const visit=el('li','P'+(index+1)+' · '+data.periods[index]+' · '+[teacher,designation,lesson].filter(Boolean).join(' · '));
     const strip=el('div');
     strip.setAttribute('aria-live','polite');
     visit.append(strip);
+    if(formKey){
+     const form=el('a','Fill classroom observation form','inspection-form-link');
+     form.href='cbse-inspection-observation-form.html#'+location.hash.slice(1)+':'+formKey;
+     visit.append(form);
+    }
     meetSlots.push({strip,observer:member.name,index,virtual:member.mode==='Virtual',meet:null});
     list.append(visit);
    }

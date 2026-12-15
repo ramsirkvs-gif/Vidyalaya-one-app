@@ -54,3 +54,4 @@
 .inspection-meet-editor label {display:grid;gap:4px}
 .inspection-meet-editor p {margin:0}
 .inspection-meet-editor button {justify-self:start}
+.inspection-form-link {display:inline-block;padding:8px 12px;margin:6px 0;border:1px solid #17665c;border-radius:8px;color:#17665c;font-weight:700}

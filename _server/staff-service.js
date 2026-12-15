@@ -1,6 +1,6 @@
 import {recordStudentTransfers} from '../cbse-student-transfer.js';
 import {openInspectionTimetable} from './inspection-observation-sealed.js';
-import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionSettingsFor,inspectionPlanForView,sharedItanagarInspection,inspectionTeacherName,inspectionMeetAssignments,validInspectionMeetURL} from './inspection-observation.js';
+import {inspectionDraft,inspectionSource,inspectionPeriods,inspectionDesignations,inspectionSettingsFor,inspectionPlanForView,sharedItanagarInspection,inspectionTeacherName,inspectionMeetAssignments,validInspectionMeetURL,inspectionFormSlots,inspectionFormId,inspectionFormValues} from './inspection-observation.js';
 import {samagamPerformersSnapshot,perfectAttendanceSnapshot,redZoneAttendanceSnapshot} from '../cbse-samagam-performers-model.js';
 import {applyStudyMaterialChanges,studyMaterialSubjects} from '../cbse-study-material-model.js';
 import {completedRows} from '../cbse-remedial-public-view.js';
@@ -1449,14 +1449,59 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!result.committed||!next)throw new AccessError(conflict?'Another session updated the ring times. Reopen School Bell System and retry.':'Ring times could not be saved.',409);
    return {ok:true,revision:next.revision,times:next.times||{}};
   }
+  const observerFormGrant=async shareToken=>{
+   if(typeof shareToken!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(shareToken))return null;
+   const grants=await read('cbse/chamber/inspectionObserverGrants')||{};
+   const digest=createHash('sha256').update(shareToken).digest('hex');
+   return Object.values(grants).find(grant=>grant.expiresAt>now()&&grant.digest===digest)||null;
+  };
+  if(action==='inspection-form'){
+   const grant=await observerFormGrant(input.shareToken);
+   if(!grant)throw new AccessError('Open your individual observer link from the Principal.',403);
+   const value=await read('cbse/chamber/inspectionObservation20261216');
+   const slot=inspectionFormSlots(value).find(item=>item.observer===grant.observer&&item.key===input.slotKey);
+   if(!slot)throw new AccessError('This teacher is not assigned to your inspection schedule.',404);
+   const id=inspectionFormId(slot.observer,slot.key),path='cbse/chamber/inspectionForms20261216/'+id;
+   const signedPath='cbse/chamber/inspectionSignedForms20261216/'+id;
+   if(input.operation==='read'){
+    const [record,signed]=await Promise.all([read(path),read(signedPath+'/name')]);
+    return {ok:true,slot,values:record?.values||{},revision:record?.revision||0,signed:signed||''};
+   }
+   if(input.operation==='upload-signed'){
+    const {pdf}=input;
+    if(typeof pdf!=='string'||pdf.length>2800000||!/^JVBERi0[A-Za-z0-9+/]+={0,2}$/.test(pdf))throw new AccessError('Choose a signed PDF up to 2 MB.',400);
+    const bytes=Buffer.from(pdf,'base64');
+    if(bytes.length>2097152||bytes.subarray(0,5).toString()!=='%PDF-')throw new AccessError('Choose a signed PDF up to 2 MB.',400);
+    if(!await read(path))throw new AccessError('Save the observation form first.',409);
+    const name='Signed-observation-P'+slot.period+'.pdf';
+    await db.ref(signedPath).set({name,pdf,uploadedAt:now()});
+    return {ok:true,signed:name};
+   }
+   if(input.operation!=='save')throw new AccessError('Choose read, save or upload signed PDF.',400);
+   let values;
+   try{values=inspectionFormValues(slot.kind,input.values);}catch(error){throw new AccessError(error.message,400);}
+   const update=current=>{
+    if((current?.revision||0)!==input.expectedRevision)return;
+    return {values,revision:input.expectedRevision+1,updatedAt:now()};
+   };
+   const saved=restTransaction?await restTransaction(path,update):await db.ref(path).transaction(update);
+   if(!saved.committed)throw new AccessError('This form was updated elsewhere. Copy your changes before reopening it.',409);
+   return {ok:true,revision:saved.snapshot.val().revision};
+  }
   if(action==='inspection-share-read'){
    const shareToken=input.shareToken;
    if(typeof shareToken!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(shareToken))throw new AccessError('Open the full inspection link shared by the Principal.',404);
    const share=await read('cbse/chamber/inspectionItanagarShare');
    const digest=createHash('sha256').update(shareToken).digest('hex');
    const initialLink=!share?.initialDisabled&&now()<Date.parse('2026-12-22T18:30:00Z')&&digest==='c373bae78b852aae4858ec62b5e6838711dab25f8c29375c2191b31b6c6638dd';
-   if(!initialLink&&(!share||share.expiresAt<=now()||share.digest!==digest))throw new AccessError('This inspection link is invalid or has expired.',404);
-   return sharedItanagarInspection(await read('cbse/chamber/inspectionObservation20261216'));
+   const grant=initialLink||share?.expiresAt>now()&&share.digest===digest?null:await observerFormGrant(shareToken);
+   if(!initialLink&&(!share||share.expiresAt<=now()||share.digest!==digest)&&!grant)throw new AccessError('This inspection link is invalid or has expired.',404);
+   const value=await read('cbse/chamber/inspectionObservation20261216');
+   const result=sharedItanagarInspection(value);
+   if(grant)for(const slot of inspectionFormSlots(value).filter(item=>item.observer===grant.observer)){
+    result.slots[slot.observer][slot.period-1].formKey=slot.key;
+   }
+   return result;
   }
   if(action==='inspection-observation'){
    await principal(token);
@@ -1464,6 +1509,29 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const settings=inspectionSettingsFor(inspection);
    if(!settings)throw new AccessError('Choose an inspection.',400);
    const path='cbse/chamber/inspectionObservation'+settings.date.replaceAll('-','');
+   if(inspection==='itanagar'&&input.operation==='observer-form-link'){
+    if(!settings.observers.includes(input.observer))throw new AccessError('Choose an inspector from the panel.',400);
+    const shareToken=randomBytes(32).toString('base64url');
+    await db.ref('cbse/chamber/inspectionObserverGrants/'+settings.observers.indexOf(input.observer)).set({
+     observer:input.observer,digest:createHash('sha256').update(shareToken).digest('hex'),expiresAt:now()+7*86400000
+    });
+    return {ok:true,shareToken};
+   }
+   if(inspection==='itanagar'&&['list-forms','download-signed-form'].includes(input.operation)){
+    const slots=inspectionFormSlots(await read(path));
+    if(input.operation==='download-signed-form'){
+     const slot=slots.find(item=>item.key===input.slotKey&&item.observer===input.observer);
+     const record=slot&&await read('cbse/chamber/inspectionSignedForms20261216/'+inspectionFormId(slot.observer,slot.key));
+     if(!record?.pdf)throw new AccessError('No signed PDF was submitted for this observation.',404);
+     return {ok:true,...record};
+    }
+    const completed=await Promise.all(slots.map(async slot=>{
+     const id=inspectionFormId(slot.observer,slot.key);
+     const [record,signed]=await Promise.all([read('cbse/chamber/inspectionForms20261216/'+id+'/revision'),read('cbse/chamber/inspectionSignedForms20261216/'+id+'/name')]);
+     return {...slot,saved:!!record,signed:!!signed};
+    }));
+    return {ok:true,forms:completed};
+   }
    if(inspection==='itanagar'&&['share','revoke-share'].includes(input.operation)){
     const share=db.ref('cbse/chamber/inspectionItanagarShare');
     if(input.operation==='revoke-share'){await share.set({initialDisabled:true,expiresAt:0});return {ok:true};}

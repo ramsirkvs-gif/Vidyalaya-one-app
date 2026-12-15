@@ -1,0 +1,36 @@
+body{margin:0;background:#edf4f4;color:#163744;font:16px/1.5 system-ui,sans-serif}
+.proforma-tools{padding:16px 20px;max-width:68rem;margin:auto}
+.proforma-tools h1,.proforma-tools h2{margin:0 0 6px}
+.proforma-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+.proforma-actions button{font:inherit;padding:10px 14px;border:1px solid #23675b;border-radius:8px;background:#17665c;color:white}
+.proforma-actions button:disabled{opacity:.52}
+.proforma-sheets{overflow:auto;padding:8px 12px 24px}
+.proforma-classroom-page{position:relative;width:869px;height:1228px;margin:0 auto 12px;background:white;color:#111}
+.proforma-classroom-page img{width:100%;height:100%;position:absolute;inset:0}
+.proforma-overlay{position:absolute;display:flex;align-items:stretch}
+.proforma-overlay input,.proforma-overlay textarea{box-sizing:border-box;width:100%;height:100%;margin:0;border:1px solid #4d8f89;border-radius:3px;background:#f5ffffef;color:#111;font:13px system-ui,sans-serif;padding:1px 3px;resize:none}
+.proforma-overlay input[type=checkbox]{width:100%;height:100%;accent-color:#17665c;cursor:pointer}
+.proforma-print-value,.proforma-continuation{display:none}
+.misc-proforma{max-width:54rem;margin:auto;background:white;color:#111;padding:20px;overflow-wrap:anywhere}
+.misc-proforma table{border-collapse:collapse;width:100%;margin:12px 0}
+.misc-proforma td{vertical-align:top;padding:5px;border:1px solid #444}
+.misc-proforma input,.misc-proforma textarea{box-sizing:border-box;width:100%;font:inherit}
+.misc-proforma textarea{min-height:56px}
+.misc-proforma .proforma-signatures tr:first-child{height:48px}
+.proforma-original-text{white-space:pre-wrap}
+@page {size:A4 portrait;margin:0}
+@page inspectionMisc {size:A4 portrait;margin:11mm}
+@media print {
+ body{background:white}
+ .proforma-tools,.proforma-sheets input,.proforma-sheets textarea{display:none!important}
+ .proforma-sheets{padding:0;overflow:visible}
+ .proforma-classroom-page{width:210mm;height:296.8mm;margin:0;break-inside:avoid;break-after:page}
+ .proforma-classroom-page:last-child{break-after:auto}
+ .proforma-overlay .proforma-print-value{display:block;white-space:pre-wrap;overflow:hidden;overflow-wrap:anywhere;line-height:1.12;font-size:8pt;color:black}
+ .proforma-overlay input[type=checkbox]+.proforma-print-value{font-size:12pt;font-weight:700}
+ .misc-proforma{page:inspectionMisc;padding:0;font-size:10pt}
+ .misc-proforma td{padding:3px}
+ .misc-proforma tr{break-inside:avoid}
+ .misc-proforma .proforma-print-value{display:block;white-space:pre-wrap}
+ .proforma-continuation:not(:empty){display:block;page:inspectionMisc;padding:0;font-size:11pt;white-space:pre-wrap;overflow-wrap:anywhere}
+}

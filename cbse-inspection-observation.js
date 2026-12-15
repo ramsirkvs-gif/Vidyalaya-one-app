@@ -1,6 +1,7 @@
 import {el,options} from './cbse-ui.js';
 import {pdfLibrary} from './cbse-task-report-pdf.js';
 import {inspectionMeetSetup} from './cbse-inspection-meet-links.js';
+import {inspectionFormAdmin} from './cbse-inspection-form-admin.js';
 
 const labelFor=(name,panel=[]) => (panel.find(member=>member.name===name)?.title||'Sh.')+' '+name;
 const button=(text,handler)=>{
@@ -202,7 +203,7 @@ export function renderInspectionObservation(host,{data,save}){
    finally{create.disabled=revoke.disabled=false;}
   }
   const teacherLink=el('a','Teacher Meet link setup','button');teacherLink.href='cbse-inspection-kv1-teacher.html';
-  sharing.append(create,revoke,link,copy,teacherLink,message);form.append(sharing,inspectionMeetSetup(save));
+  sharing.append(create,revoke,link,copy,teacherLink,message);form.append(sharing,inspectionMeetSetup(save),inspectionFormAdmin(panel,save));
  }
  form.append(scroll,tableActions,reports,attendance);
  host.append(form);
