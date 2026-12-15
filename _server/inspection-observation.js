@@ -127,3 +127,12 @@ export function inspectionDesignations(teachers){
 export function inspectionEmploymentTypes(teachers){
  return matchesOriginalRoster(teachers)?teachers.map((_,index)=>contractualRows.has(index)?'Contractual':'Permanent'):[];
 }
+
+export function inspectionRosterOrder(teachers){
+ const order=Array.from(teachers.keys());
+ if(matchesOriginalRoster(teachers)){
+  // The Principal's Primary seniority list starts with Rohtash, Pooran Mal Meena, Girraj Prasad Meena and Anil Kumar.
+  order.splice(48,4,49,51,48,50);
+ }
+ return order;
+}

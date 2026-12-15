@@ -43,12 +43,13 @@ async function downloadReport(observer,periods,assignments,{date,dateLabel,schoo
  doc.save('Classroom-Observation-'+date+'-'+observer.replaceAll(' ','-')+'.pdf');
 }
 
-async function downloadTeacherReport({teachers,designations,periods,assignments,absent,scheduledLeave=[],date,dateLabel,school,panel}){
+async function downloadTeacherReport({teachers,rosterOrder,designations,periods,assignments,absent,scheduledLeave=[],date,dateLabel,school,panel}){
  const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
  const width=doc.internal.pageSize.getWidth(),height=doc.internal.pageSize.getHeight();
  doc.setProperties({title:'Classroom Observation — All Teachers'});
  const rows=[];
- for(const [i,[name,wing,slots]] of teachers.entries()){
+ for(const i of rosterOrder){
+  const [name,wing,slots]=teachers[i];
   const designation=designations[i]?.trim()||'';
   if(!isObservationRosterEntry(name,designation))continue;
   const isAbsent=absent.has(i);
@@ -83,7 +84,7 @@ async function downloadTeacherReport({teachers,designations,periods,assignments,
 }
 
 export function renderInspectionObservation(host,{data,save}){
- const {teachers,observers,periods,designations=[],employmentTypes,scheduledLeave=[],dateLabel,title,panel=[]}=data;
+ const {teachers,observers,periods,designations=[],employmentTypes,rosterOrder=[...teachers.keys()],scheduledLeave=[],dateLabel,title,panel=[]}=data;
  const observerLabel=name=>labelFor(name,panel);
  const virtualObservers=new Set(panel.filter(member=>member.mode==='Virtual').map(member=>member.name));
  const observerChoices=[['','Unassigned'],...observers.map(name=>[
@@ -104,7 +105,8 @@ export function renderInspectionObservation(host,{data,save}){
  scroll.tabIndex=0;
  scroll.setAttribute('aria-label','Teacher timetable and observer assignments by period');
  const controls=[];
- for(const [teacher,[name,wing,slots]] of teachers.entries()){
+ for(const teacher of rosterOrder){
+  const [name,wing,slots]=teachers[teacher];
   if(!isObservationRosterEntry(name,designations[teacher]))continue;
   const row=body.insertRow(),heading=el('th',name),availability=el('small');
   heading.scope='row';
@@ -142,7 +144,7 @@ export function renderInspectionObservation(host,{data,save}){
   catch(error){if(host.isConnected)status.textContent=error.message;}
  }));
  const allTeachersPDF=button('A4 PDF · All teachers',async()=>{
-  try{await downloadTeacherReport({...data,designations,assignments,absent,scheduledLeave:[...onLeave]});}
+  try{await downloadTeacherReport({...data,rosterOrder,designations,assignments,absent,scheduledLeave:[...onLeave]});}
   catch(error){if(host.isConnected)status.textContent=error.message;}
  });
  printButtons.unshift(allTeachersPDF);
@@ -154,7 +156,8 @@ export function renderInspectionObservation(host,{data,save}){
  const search=el('input');search.type='search';search.placeholder='Find a teacher';search.setAttribute('aria-label','Find a teacher');
  const roster=el('div',undefined,'inspection-availability-list');
  const checks=[];
- for(const [i,[name,wing]] of teachers.entries()){
+ for(const i of rosterOrder){
+  const [name,wing]=teachers[i];
   if(!isObservationRosterEntry(name,designations[i]))continue;
   const row=el('label'),availability=el('select');
   availability.setAttribute('aria-label','Availability: '+name);
