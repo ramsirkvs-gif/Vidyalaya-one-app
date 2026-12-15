@@ -52,6 +52,7 @@ async function openForm(){
  let editingComments=canObserve&&!revision;
  activeSlotKey=slot.key||activeSlotKey;
  const fields=new Map(),values={...data.values},teacherFields=inspectionTeacherFields(slot.kind);
+ let editingHeader=!headerRevision&&!Object.keys(teacherFields).some(key=>typeof values[key]==='string'&&values[key].trim());
  const back=el('a',principalMode?'← Back to Principal inspection planner':'← Back to main inspection page','proforma-back-link');
  back.href=principalMode?'./?open=inspection-kv1#principal-chamber':'cbse-inspection-kv1.html#'+shareToken;
  tools.append(back,el('h2',slot.teacher+' · '+slot.observerLabel),el('p','P'+slot.period+' · '+slot.time+' · '+slot.lesson));
@@ -72,7 +73,7 @@ async function openForm(){
    const result=data.shared
     ? await requestTeacher('save-details',credentials,{slotKey:activeSlotKey,...payload})
     : await request('save-header',payload);
-   editedHeader.clear();headerDirty=false;
+   editedHeader.clear();headerDirty=false;editingHeader=false;
    applyTeacherDetails(result);headerMessage='Lesson details saved.';
   }catch(error){headerMessage=error.message;}
   finally{teacherPin.value='';saving=false;sync();}
@@ -86,7 +87,9 @@ async function openForm(){
    const result=await request('save',{values:comments,headerValues,expectedRevision:revision});
    revision=result.revision;dirty=false;editingComments=false;
    editedHeader.clear();headerDirty=false;
-   if(Object.keys(headerValues).length)headerMessage='Lesson details saved with the observation.';
+   if(Object.keys(headerValues).length){
+    editingHeader=false;headerMessage='Lesson details saved with the observation.';
+   }
    observationMessage='Observation saved.';
   }catch(error){observationMessage=error.message;}
   finally{saving=false;sync();}
@@ -125,9 +128,15 @@ async function openForm(){
  if(data.shared)editor.classList.add('proforma-shared-observation');
  editor.append(el('h2','Part 2 · Observation'));
  if(data.shared&&!data.commentsReadOnly)editor.append(el('p','Observer: complete any missing lesson details and Part 2, then select Save observation before printing.'));
+ const editHeader=button('Edit lesson details',()=>{
+  editingHeader=true;headerMessage='Edit the lesson details, then save your changes.';
+  sync();
+  const first=[...fields.entries()].find(([id,{field}])=>Object.hasOwn(teacherFields,id)&&!field.disabled);
+  first?.[1].field.focus();
+ });
  const headerStatus=el('span');headerStatus.setAttribute('role','status');
  const headerActions=el('div',undefined,'proforma-actions');
- if(!readOnly)headerActions.append(saveHeader,headerStatus);
+ if(!readOnly)headerActions.append(editHeader,saveHeader,headerStatus);
  header.append(headerActions);
  tools.append(header);
  function readTeacherCredentials(){
@@ -290,9 +299,11 @@ async function openForm(){
   edit.hidden=!revision||editingComments;
   edit.disabled=saving;
   saveHeader.disabled=(!canObserve&&!data.shared)||saving||!headerDirty;
+  editHeader.hidden=editingHeader||!canObserve&&!data.shared;
+  editHeader.disabled=saving;
   print.disabled=saving||dirty||headerDirty||canObserve&&!revision;
   for(const [id,{field,fixed}] of fields){
-   const editable=Object.hasOwn(teacherFields,id)?canObserve||data.shared:canObserve&&editingComments;
+   const editable=Object.hasOwn(teacherFields,id)?(canObserve||data.shared)&&editingHeader:canObserve&&editingComments;
    field.disabled=fixed||!editable||saving;
   }
   teacherName.disabled=teacherPin.disabled=saving;

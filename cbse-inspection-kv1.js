@@ -4,6 +4,7 @@ import {renderInspectionChart,inspectionWelcome} from './cbse-inspection-chart.j
 
 const host=document.getElementById('inspection-panel'),status=host.querySelector('[role=status]');
 const refreshInterval=3000;
+const chartFilters={};
 let timer,loading=false,scheduleKey='',meetSlots=[],portraits={},portraitToken='',portraitRequestAt=0,latestSchedule;
 async function load(shareToken,operation){
  if(!shareToken)throw Error('Open the full inspection link shared by the Principal.');
@@ -27,6 +28,7 @@ function render(data){
  scheduleKey=key;
  meetSlots=[];
 
+ const focusedControl=existing?.contains(document.activeElement)?document.activeElement.name:'';
  existing?.remove();
  const schedule=el('div');schedule.dataset.panelSchedule='';
  schedule.append(inspectionWelcome(data.panel,portraits));
@@ -38,7 +40,7 @@ function render(data){
  lessonPlans.append(el('strong','Lesson plans · 16 December 2026'),el('span','Open Google Drive','inspection-session-action'));
  schedule.append(lessonPlans);
  schedule.append(renderInspectionChart(data,{
-  portraits,
+  portraits,filters:chartFilters,
   meet:(strip,{member,index})=>{
    strip.setAttribute('aria-live','polite');
    meetSlots.push({strip,observer:member.name,index,meet:null});
@@ -53,6 +55,9 @@ function render(data){
   }
  }));
  host.append(schedule);
+ if(focusedControl==='inspectionTeacherSearch'||focusedControl==='inspectionObserverFilter'){
+  schedule.querySelector('[name="'+focusedControl+'"]')?.focus({preventScroll:true});
+ }
  refreshMeetLinks(data);
 }
 
@@ -82,7 +87,7 @@ async function refresh(){
  try{
   const data=await load(shareToken);
   if(shareToken!==location.hash.slice(1))return;
-  if(portraitToken!==shareToken){portraitToken=shareToken;portraits={};portraitRequestAt=0;scheduleKey='';}
+  if(portraitToken!==shareToken){portraitToken=shareToken;portraits={};portraitRequestAt=0;scheduleKey='';chartFilters.query=chartFilters.observer='';}
   latestSchedule=data;render(data);
   if(Date.now()-portraitRequestAt>=15000){
    portraitRequestAt=Date.now();
