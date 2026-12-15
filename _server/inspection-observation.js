@@ -26,7 +26,7 @@ export function inspectionMeetAssignments(value,names){
   const [index,period]=key.split('-').map(Number),teacher=value?.teachers?.[index],member=itanagarPanel.find(person=>person.name===observer);
   if(!member||absent.includes(index)||!teacher?.[2]?.[period]||names&&!names.has(inspectionTeacherName(teacher[0])))return [];
   const saved=value.meets?.[key];
-  return [{key,observer,observerLabel:member.title+' '+observer,teacher:teacher[0],virtual:member.mode==='Virtual',period:period+1,time:inspectionPeriods[period],lesson:teacher[2][period],url:saved?.observer===observer?saved.url:''}];
+  return [{key,observer,observerLabel:member.title+' '+observer,teacher:teacher[0],virtual:member.mode==='Virtual',period:period+1,time:inspectionPeriods[period],lesson:teacher[2][period],url:member.mode==='Virtual'&&saved?.observer===observer?saved.url:''}];
  });
 }
 
@@ -56,7 +56,7 @@ export function sharedItanagarInspection(value){
   const [index,period]=key.split('-').map(Number),teacher=teachers[index];
   if(!absentSet.has(index)&&teacher?.[2]?.[period]){
    const meet=value.meets?.[key];
-   slots[observer][period]={teacher:teacher[0],designation:designations[index]||'',lesson:teacher[2][period],...(meet?.observer===observer?{meet:meet.url}:{})};
+   slots[observer][period]={teacher:teacher[0],designation:designations[index]||'',lesson:teacher[2][period],...(meet?.observer===observer&&itanagarPanel.some(member=>member.name===observer&&member.mode==='Virtual')?{meet:meet.url}:{})};
   }
  }
  const settings=inspectionSettingsFor('itanagar');

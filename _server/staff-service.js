@@ -1545,18 +1545,18 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const apply=current=>{
      if(!current?.teachers?.length)return;
      if(input.operation==='save-central-meet')return {...current,centralMeet:url||null};
-     const slot=inspectionMeetAssignments(current).find(item=>item.key===input.slotKey&&item.observer===input.observer);
+     const slot=inspectionMeetAssignments(current).find(item=>item.virtual&&item.key===input.slotKey&&item.observer===input.observer);
      if(!slot)return;
      return {...current,meets:{...current.meets,[slot.key]:url?{observer:slot.observer,url,updatedAt:now(),staffId:'principal'}:null}};
     };
     const result=restTransaction?await restTransaction(path,apply):await db.ref(path).transaction(apply);
-    if(!result.committed)throw new AccessError('The observation changed. Reload the meeting links and try again.',409);
+    if(!result.committed)throw new AccessError('Choose a saved observation assigned to a virtual observer. Reload the meeting links and try again.',409);
     return {ok:true,url};
    }
    if(input.operation==='read'){
     const value=await read(path);
     const teachers=value?.teachers||[];
-    return {ok:true,teachers,rosterUpdateAvailable:inspection==='nerist'&&!!teachers.length&&!value?.rosterUpdated,scheduledLeave:value?.scheduledLeave||[],designations:value?.designations||inspectionDesignations(teachers),...settings,periods:inspectionPeriods,...(inspection==='itanagar'?{meetAssignments:inspectionMeetAssignments(value),centralMeet:value?.centralMeet||''}:{}),plan:inspectionPlanForView(value?.plan,inspection)};
+    return {ok:true,teachers,rosterUpdateAvailable:inspection==='nerist'&&!!teachers.length&&!value?.rosterUpdated,scheduledLeave:value?.scheduledLeave||[],designations:value?.designations||inspectionDesignations(teachers),...settings,periods:inspectionPeriods,...(inspection==='itanagar'?{meetAssignments:inspectionMeetAssignments(value).filter(slot=>slot.virtual),centralMeet:value?.centralMeet||''}:{}),plan:inspectionPlanForView(value?.plan,inspection)};
    }
    if(!['save','import','update-roster'].includes(input.operation)||input.operation==='update-roster'&&inspection!=='nerist')throw new AccessError('Choose read, import or save.',400);
    const known=await read(path);

@@ -18,7 +18,7 @@ export function inspectionCentralMeet(url){
 
 export function inspectionMeetSetup(request){
  const details=el('details',undefined,'inspection-meet-setup'),list=el('div'),status=el('p');
- details.append(el('summary','Set up Google Meet links'),el('p','Use the central link for both sessions. For classroom observations, paste the teacher’s meeting link beside their saved assignment.'));
+ details.append(el('summary','Set up Google Meet links'),el('p','Use the central link for both sessions. Classroom Meet links are available for teachers assigned to a virtual observer.'));
  status.setAttribute('role','status');
  const reload=el('button','Load saved assignments');reload.type='button';
  details.append(reload,status,list);
@@ -52,13 +52,13 @@ export function inspectionMeetSetup(request){
   try{
    const data=await request({operation:'read'});
    const central=editor('Central Google Meet link','Morning assembly and post-inspection meeting',data.centralMeet,{operation:'save-central-meet'});
-   const classroom=el('h4','Classroom observation links');
+   const classroom=el('h4','Virtual classroom observation links');
    const assignments=(data.meetAssignments||[]).sort((a,b)=>a.period-b.period||a.teacher.localeCompare(b.teacher));
    list.replaceChildren(central,classroom,...assignments.map(slot=>editor(
     'Google Meet link for '+slot.teacher,'P'+slot.period+' · '+slot.time+' · '+[slot.teacher,slot.lesson,slot.observerLabel].join(' · '),
     slot.url,{operation:'save-meet',slotKey:slot.key,observer:slot.observer}
    )));
-   status.textContent=assignments.length?'':'Save classroom assignments first to add their links.';
+   status.textContent=assignments.length?'':'Save assignments for a virtual observer to add classroom Meet links.';
   }catch(error){status.textContent=error.message;}
   finally{loading=false;reload.disabled=false;}
  }
