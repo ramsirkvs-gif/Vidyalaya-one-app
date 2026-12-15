@@ -342,13 +342,20 @@ export function renderInspectionObservation(host,{data,save}){
   form.dataset.portalDirty='true';dirty=true;
   refresh();
  }
+ const planRequests=new Map();
+ function savePlanRequest(values){
+  const key=JSON.stringify(values);
+  if(!planRequests.has(key))planRequests.set(key,crypto.randomUUID());
+  return save({...values,requestId:planRequests.get(key)});
+ }
  async function saveAvailability(){
   if(saving||!pendingAvailability.size)return;
   saving=true;form.setAttribute('inert','');refresh();
   let failure='';
   try{
-   const result=await save({operation:'save-availability',expectedRevision:revision,changes:Object.fromEntries(pendingAvailability)});
+   const result=await savePlanRequest({operation:'save-availability',expectedRevision:revision,changes:Object.fromEntries(pendingAvailability)});
    revision=result.plan.revision;
+   planRequests.clear();
    updateSavedAssignments(result.plan);
    absent.clear();
    for(const index of result.plan.absent||[])absent.add(index);
@@ -367,8 +374,9 @@ export function renderInspectionObservation(host,{data,save}){
   saving=true;form.setAttribute('inert','');refresh();
   let failure='';
   try{
-   const result=await save({operation:'save',expectedRevision:revision,assignments});
+   const result=await savePlanRequest({operation:'save',expectedRevision:revision,assignments});
    revision=result.plan.revision;
+   planRequests.clear();
    updateSavedAssignments(result.plan);
    form.dataset.portalDirty='false';dirty=false;
   }catch(error){failure=error.message;}

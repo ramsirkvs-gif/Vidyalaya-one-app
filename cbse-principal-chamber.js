@@ -106,13 +106,19 @@ async function openInspection(inspection,inspectionButton,setupCodeFromLink=''){
    const user=auth.currentUser;
    if(!uid||user?.uid!==uid||generation!==inspectionGeneration)throw Error('Open the planner from your Principal session.');
    const isMeetSave=['save-meet','save-central-meet'].includes(values.operation);
+   const isPlanSave=['save','save-availability'].includes(values.operation);
    let response,data;
    try{
-    const timeout=isMeetSave?AbortSignal.timeout(12000):undefined;
-    response=await fetch('/api/staff-access',{method:'POST',signal:timeout,headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action:'inspection-observation',inspection,...values})});
+    const timeout=isMeetSave||isPlanSave?AbortSignal.timeout(13000):undefined;
+    const tokenRequest=user.getIdToken();
+    const token=timeout?await Promise.race([tokenRequest,new Promise((_,reject)=>{
+     timeout.addEventListener('abort',()=>reject(timeout.reason),{once:true});
+    })]):await tokenRequest;
+    response=await fetch('/api/staff-access',{method:'POST',signal:timeout,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'inspection-observation',inspection,...values})});
     data=await response.json();
    }catch(error){
     if(isMeetSave)throw Error('Could not confirm the Meet link save. Your URL is still in the field. Select Save Meet link to retry.');
+    if(isPlanSave)throw Error('Could not confirm the save. Your changes are still on this page. Retry the same save.');
     throw error;
    }
    if(!response.ok)throw Error(data.error||'The inspection plan could not be opened.');

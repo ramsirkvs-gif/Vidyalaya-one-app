@@ -1662,12 +1662,19 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     return {ok:true,teachers,rosterUpdateAvailable:inspection==='nerist'&&!!teachers.length&&!value?.rosterUpdated,scheduledLeave:value?.scheduledLeave||[],designations:value?.designations||inspectionDesignations(teachers),...settings,periods:inspectionPeriods,...(inspection==='itanagar'?{employmentTypes:inspectionEmploymentTypes(teachers),rosterOrder:inspectionRosterOrder(teachers),meetAssignments:inspectionMeetAssignments(value).filter(slot=>slot.virtual),centralMeet:value?.centralMeet||''}:{}),plan:inspectionPlanForView(value?.plan,inspection)};
    }
    if(!['save','save-availability','import','update-roster'].includes(input.operation)||input.operation==='update-roster'&&inspection!=='nerist')throw new AccessError('Choose read, import or save.',400);
-   const known=await read(path);
-   let failure='';
-   const saved=await mcqTransaction(db,path,current=>{
-    failure='';
-    // A cold SDK transaction can initially see null before Firebase supplies the existing record.
+   const planSave=['save','save-availability'].includes(input.operation);
+   const useREST=planSave&&!!restTransaction;
+   const known=useREST?null:await read(path);
+   const fingerprint=planSave&&typeof input.requestId==='string'&&/^[0-9a-f-]{36}$/.test(input.requestId)
+    ?createHash('sha256').update(JSON.stringify(input)).digest('hex'):'';
+   let failure='',alreadySaved=false;
+   const apply=current=>{
+    failure='';alreadySaved=false;
+    // The SDK may initially supply null from its cold cache. REST already has the current record.
     if(current===null&&known!==null)return null;
+    if(fingerprint&&current?.plan?.saveFingerprint===fingerprint&&current.plan.revision===input.expectedRevision+1){
+     alreadySaved=true;return;
+    }
     try{
      if(input.operation==='import'){
       if(current?.teachers?.length)throw Error('The inspection timetable has already been imported.');
@@ -1713,10 +1720,14 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      if(!Array.isArray(scheduledLeave)||new Set(scheduledLeave).size!==scheduledLeave.length||
       scheduledLeave.some(index=>!plan.absent.includes(index)))throw Error('Choose leave only for unavailable teachers.');
      const meets=Object.fromEntries(Object.entries(current.meets||{}).filter(([key,meet])=>meet&&plan.assignments[key]===meet.observer&&!plan.absent.includes(Number(key.split('-')[0]))));
+     if(fingerprint)plan.saveFingerprint=fingerprint;
      return {...current,plan,meets,scheduledLeave};
     }catch(error){failure=error.message;return;}
-   },{restTransaction});
-   if(!saved.committed||!saved.snapshot?.val()?.plan)throw new AccessError(failure||'Inspection plan could not be saved.',409);
+   };
+   const saved=useREST
+    ?await restTransaction(path,apply,{retryTransport:true,timeoutMs:10000})
+    :await mcqTransaction(db,path,apply,{restTransaction});
+   if((!saved.committed&&!alreadySaved)||!saved.snapshot?.val()?.plan)throw new AccessError(failure||'Inspection plan could not be saved.',409);
    const savedPlan=saved.snapshot.val();
    return {ok:true,plan:savedPlan.plan,scheduledLeave:savedPlan.scheduledLeave||[]};
   }

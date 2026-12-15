@@ -857,6 +857,31 @@ test('inspection assignments save through a cold transaction with an already imp
  await assert.rejects(call(input),/saved plan changed/);
 });
 
+test('inspection plan saves use bounded REST and acknowledge a retry after a lost response',async()=>{
+ const f=fixture();
+ const call=input=>f.service('inspection-observation',{inspection:'itanagar',...input},'principal');
+ await call({operation:'import',teachers:[['Sample Teacher','Primary',['1A','','','','','','','']]],observers:['One','Two','Three']});
+ let attempts=0;
+ const db={ref:path=>{
+  const ref=f.db.ref(path);
+  if(path==='cbse/chamber/inspectionObservation20261216')return {...ref,get:async()=>{throw Error('Unneeded SDK plan read');}};
+  return ref;
+ }};
+ const service=createStaffService({db,auth:f.auth,restTransaction:async(path,apply,options)=>{
+  assert.equal(path,'cbse/chamber/inspectionObservation20261216');
+  assert.deepEqual(options,{retryTransport:true,timeoutMs:10000});
+  const result=await f.db.ref(path).transaction(apply);
+  if(++attempts===1)throw Object.assign(Error('Connection dropped after commit'),{code:'MCQ_DATABASE_UNAVAILABLE'});
+  return {...result,snapshot:result.snapshot||await f.db.ref(path).get()};
+ }});
+ const input={inspection:'itanagar',operation:'save',expectedRevision:0,assignments:{'0-0':'Om Prakash'},requestId:'11111111-1111-4111-8111-111111111111'};
+ await assert.rejects(service('inspection-observation',input,'principal'),/Connection dropped/);
+ const retry=await service('inspection-observation',input,'principal');
+ assert.equal(retry.plan.revision,1);
+ assert.deepEqual(retry.plan.assignments,input.assignments);
+ await assert.rejects(service('inspection-observation',{...input,assignments:{}},'principal'),/saved plan changed/);
+});
+
 test('NERIST inspection keeps its own timetable, observers and saved assignments',async()=>{
  const {service}=fixture();
  const call=(inspection,values)=>service('inspection-observation',{inspection,...values},'principal');
