@@ -1475,7 +1475,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    ...record?.values,
    ...Object.fromEntries(Object.entries(details?.values||{}).filter(([,value])=>typeof value==='string'&&value.trim()))
   });
-  async function saveInspectionDetails(slot){
+  async function saveInspectionDetails(slot,staffName){
    let values;
    try{values=inspectionFormValues(slot.kind,input.values);}catch(error){throw new AccessError(error.message,400);}
    const fields=inspectionTeacherFields(slot.kind);
@@ -1483,7 +1483,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const path=inspectionTeacherDetailsPath(slot);
    const update=current=>{
     if((current?.revision||0)!==input.expectedRevision)return;
-    return {values:{...current?.values,...values},revision:input.expectedRevision+1,updatedAt:now()};
+    return {values:{...current?.values,...values},revision:input.expectedRevision+1,updatedAt:now(),...(staffName?{staffName}:{})};
    };
    const saved=restTransaction?await restTransaction(path,update):await db.ref(path).transaction(update);
    if(!saved.committed)throw new AccessError('These lesson details changed elsewhere. Keep your entries and reopen the form.',409);
@@ -1517,10 +1517,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const [record,signed,details]=await Promise.all([read(path),read(signedPath+'/name'),read(inspectionTeacherDetailsPath(slot))]);
     return {ok:true,slot,values:mergeInspectionFormValues(record,details),revision:record?.revision||0,headerRevision:details?.revision||0,signed:signed||'',shared:!!sharedEditing};
    }
-   if(input.operation==='save-header'){
-    if(sharedEditing)throw new AccessError('Use your registered staff PIN to save lesson details.',403);
-    return saveInspectionDetails(slot);
-   }
+   const staffName=typeof input.staffName==='string'?input.staffName.trim():'';
+   if(sharedEditing&&['save-header','save'].includes(input.operation)&&(!staffName||staffName.length>120))
+    throw new AccessError('Enter your name before saving.',400);
+   if(input.operation==='save-header')return saveInspectionDetails(slot,staffName);
+
    if(input.operation==='upload-signed'){
     const {pdf}=input;
     if(typeof pdf!=='string'||pdf.length>2800000||!/^JVBERi0[A-Za-z0-9+/]+={0,2}$/.test(pdf))throw new AccessError('Choose a signed PDF up to 2 MB.',400);
@@ -1544,13 +1545,13 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     for(const [key,value] of Object.entries(headerValues)){
      const teacherValue=details?.values?.[key];
      if(typeof teacherValue!=='string'||!teacherValue.trim())continue;
-     if(teacherValue!==value)throw new AccessError('Part 1 contains details already saved by the teacher. Restore those entries or ask the teacher to save their changes with their PIN.',409);
+     if(teacherValue!==value)throw new AccessError('Part 1 contains details already saved by the teacher. Restore those entries or ask the teacher to save their changes in Part 1.',409);
      delete headerValues[key];
     }
    }
    const update=current=>{
     if((current?.revision||0)!==input.expectedRevision)return;
-    return {values:{...current?.values,...values,...headerValues},revision:input.expectedRevision+1,updatedAt:now()};
+    return {values:{...current?.values,...values,...headerValues},revision:input.expectedRevision+1,updatedAt:now(),...(staffName?{staffName}:{})};
    };
    const saved=restTransaction?await restTransaction(path,update):await db.ref(path).transaction(update);
    if(!saved.committed)throw new AccessError('This form was updated elsewhere. Copy your changes before reopening it.',409);
