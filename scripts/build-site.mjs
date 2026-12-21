@@ -49,6 +49,13 @@ const gateHTML=missionHTML
  .replace('<body class="mission-app"><script>','<body class="mission-app"><script>if(!location.hash){const query=new URLSearchParams(location.search),route=new URLSearchParams({tab:"board-dates",exam:"preboard2",gate:"1"});for(const key of ["class","date","paper"]){if(query.has(key))route.set(key,query.get(key));}history.replaceState(history.state,"","#"+route.toString());}');
 hash.update('cbse-pb2-gate-attendance.html').update(gateHTML);
 await fs.writeFile(path.join(output,'cbse-pb2-gate-attendance.html'),gateHTML);
+const winterTitle='winter break classess TT , Attandance and daily reporting records.';
+const winterPage='cbse-winter-break.html';
+const winterHTML=missionHTML
+ .replace(/<title>[^<]*<\/title>/,`<title>${winterTitle}</title><meta property="og:type" content="website"><meta property="og:title" content="${winterTitle}">`)
+ .replace('<body class="mission-app"><script>','<body class="mission-app"><script>if(!location.hash)history.replaceState(history.state,"","#tab=winter-timetable");');
+hash.update(winterPage).update(winterHTML);
+await fs.writeFile(path.join(output,winterPage),winterHTML);
 const [{offlineBellHTML,operatorBellHTML},{bellSchedule,bellAnnouncements}]=await Promise.all([
  import('../cbse-school-bell.js'),import('../cbse-school-bell-data.js')
 ]);
