@@ -41,7 +41,6 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
   Object.assign(link,{href:url,target:'_blank',rel:'noopener noreferrer'});
   controls.append(link);
  }
- parent.append(controls);
 
  const classControls=el('div',undefined,'winter-shortcuts'),classButtons=new Map();
  let selectedClass=['X','XII'].includes(initialClass)?initialClass:'';
@@ -67,7 +66,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
   catch(error){downloadStatus.textContent=error.message;downloadStatus.hidden=false;}
   finally{download.disabled=false;}
  };
- parent.append(download,downloadStatus);
+ parent.append(download,downloadStatus,controls);
  const label=el('label','Choose teaching day'),day=el('select');
  day.name='winter-day';
  options(day,WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)]),String(attendance.state.winterDay||1));
