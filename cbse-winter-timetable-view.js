@@ -3,6 +3,32 @@ import {WINTER_TITLE,WINTER_PERIODS,WINTER_TIMETABLE,WINTER_DAYS,winterAttendanc
 import {renderExamCentreAttendance} from './cbse-exam-centre-view.js';
 import {boardDateLabel} from './cbse-board-datesheet-model.js';
 
+async function downloadClassXTimetable(){
+ const {pdfLibrary}=await import('./cbse-task-report-pdf.js');
+ const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
+ const title='Class X Winter Break Timetable';
+ doc.setProperties({title});
+ for(const [index,day] of WINTER_DAYS.entries()){
+  const newPage=index%2===0;
+  if(newPage){
+   if(index)doc.addPage();
+   doc.setTextColor('#173646').setFont('helvetica','bold').setFontSize(16).text(title,12,15);
+   doc.setFont('helvetica','normal').setFontSize(10).text('PM SHRI KV No. 1 Itanagar | Break 11:00–11:30 a.m. IST',12,22);
+  }
+  const top=newPage?34:doc.lastAutoTable.finalY+14;
+  doc.setTextColor('#173646').setFont('helvetica','bold').setFontSize(11)
+   .text('Day '+day.day+' | '+boardDateLabel(day.date),12,top);
+  doc.autoTable({
+   startY:top+4,margin:{left:12,right:12},
+   head:[['Class',...WINTER_PERIODS]],
+   body:Object.entries(WINTER_TIMETABLE[day.pattern]).map(([section,lessons])=>['X-'+section,...lessons]),
+   styles:{fontSize:10,cellPadding:2.5,overflow:'linebreak'},
+   headStyles:{fillColor:'#174c58'},columnStyles:{0:{cellWidth:18}},rowPageBreak:'avoid'
+  });
+ }
+ doc.save('Class-X-Winter-Break-Timetable-All-Days.pdf');
+}
+
 export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
  parent.dataset.winterTimetable='true';
  parent.append(el('h2',WINTER_TITLE),el('p','23 December 2026–1 January 2027'));
@@ -32,6 +58,16 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
   classControls.append(button);
  }
  parent.append(classControls);
+ const download=el('button','Download Class X timetable · All days (PDF)'),downloadStatus=el('p');
+ download.type='button';
+ downloadStatus.setAttribute('role','status');downloadStatus.hidden=true;
+ download.onclick=async()=>{
+  download.disabled=true;downloadStatus.hidden=true;
+  try{await downloadClassXTimetable();}
+  catch(error){downloadStatus.textContent=error.message;downloadStatus.hidden=false;}
+  finally{download.disabled=false;}
+ };
+ parent.append(download,downloadStatus);
  const label=el('label','Choose teaching day'),day=el('select');
  day.name='winter-day';
  options(day,WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)]),String(attendance.state.winterDay||1));
