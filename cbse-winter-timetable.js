@@ -1,3 +1,4 @@
+import {WINTER_XII_TEACHERS} from './cbse-winter-xii-timetable.js';
 import {isAvinashGuestProfile} from './cbse-faculty-guest.js';
 export const WINTER_TITLE='Winter break TT with daily attendance report';
 export const WINTER_PERIODS=['P1 · 8:00–9:30 a.m.','P2 · 9:30–11:00 a.m.','P3 · 11:30 a.m.–1:00 p.m.','P4 · 1:00–2:30 p.m.'];
@@ -20,6 +21,7 @@ export function winterAttendanceDay(draft,input){
 // spelling variants from the school roster, never everyone teaching a subject.
 const winterName=value=>String(value||'').replace(/\b(MRS|MR|MS|DR|SHRI|SMT|MISS)\b\.?\s*/gi,'').toUpperCase().replace(/[^A-Z]/g,'');
 const winterTeacherNames=new Set(['PRIYANKAMEHTA','JYOTIVERMA','GAURAVSINGH','BIKASJYOTIDAS','BIKASHJYOTIDAS','AJAYAPRATAPSINGH','AJAYPRATAPSINGH','AJAYPRATAPSINGHC','MONIKA','MONIKAYADAV']);
-export function isWinterTimetableTeacher(person,classId){const key=winterName(person?.name),name=String(person?.name||'').replace(/\b(MRS|MR|MS|DR|SHRI|SMT|MISS)\b\.?\s*/gi,'').trim();return person?.status==='active'&&((classId==='X'&&key==='AMANMANDAL')||isAvinashGuestProfile(person)||winterTeacherNames.has(key)||/^BIBEK(?:\s|$)/i.test(name));}
+const winterXIITeacherNames=new Set([...WINTER_XII_TEACHERS.map(winterName),'PARTHABORAH','PARTHBORA','PARTHAPBORAH','MICHILOODER']);
+export function isWinterTimetableTeacher(person,classId){const key=winterName(person?.name),name=String(person?.name||'').replace(/\b(MRS|MR|MS|DR|SHRI|SMT|MISS)\b\.?\s*/gi,'').trim();return person?.status==='active'&&((classId==='X'&&key==='AMANMANDAL')||(classId==='XII'&&winterXIITeacherNames.has(key))||isAvinashGuestProfile(person)||winterTeacherNames.has(key)||/^BIBEK(?:\s|$)/i.test(name));}
 export const winterTimetableStaff=(staff,classId)=>Object.fromEntries(Object.entries(staff||{}).filter(([,p])=>isWinterTimetableTeacher(p,classId)));
 export const winterAttendanceComplete=(keys,records={})=>keys.length>0&&keys.every(key=>['reported','not-reported'].includes(records[key]?.status));
