@@ -1,7 +1,7 @@
 import {isAvinashGuestProfile} from './cbse-faculty-guest.js';
 export const WINTER_TITLE='Winter break TT with daily attendance report';
 export const WINTER_PERIODS=['P1 · 8:00–9:30 a.m.','P2 · 9:30–11:00 a.m.','P3 · 11:30 a.m.–1:00 p.m.','P4 · 1:00–2:30 p.m.'];
-const classXAI='AI – Mr. Aman Mandal (PGT-CS)';
+const classXAI='AI Class / Writing Practice / MCQ Test – Mr. Aman Mandal (PGT-CS)';
 export const WINTER_TIMETABLE={
  odd:{A:['Maths – Priyanka Mehta','Science – Jyoti Verma','SST – Gaurav Singh',classXAI],B:['Maths – Bikas Jyoti Das','Science – Monika',classXAI,'SST – Gaurav Singh'],C:['Science – Jyoti Verma','Maths – Priyanka Mehta','SST – Ajaya Pratap Singh','Writing Practice – Invigilator: Bikas Jyoti Das'],D:['Science – Monika','Maths – Bikas Jyoti Das','Writing Practice – Invigilator: Monika','SST – Ajaya Pratap Singh']},
  even:{A:['Science – Jyoti Verma','Maths – Priyanka Mehta','SST – Gaurav Singh','Writing Practice – Invigilator: Jyoti'],B:['Maths – Bikas Jyoti Das','Science – Monika','Writing Practice – Invigilator: Priyanka Mehta','SST – Gaurav Singh'],C:['Maths – Priyanka Mehta','Science – Jyoti Verma',classXAI,'SST – Ajaya Pratap Singh'],D:['Science – Monika','Maths – Bikas Jyoti Das','SST – Ajaya Pratap Singh',classXAI]}
