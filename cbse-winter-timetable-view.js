@@ -1,7 +1,7 @@
 import {el,options} from './cbse-ui.js';
 import {WINTER_TITLE,WINTER_PERIODS,WINTER_TIMETABLE,WINTER_DAYS,winterAttendanceDay} from './cbse-winter-timetable.js';
 import {renderExamCentreAttendance} from './cbse-exam-centre-view.js';
-import {WINTER_XII_TIMETABLE,WINTER_XII_PERIODS,WINTER_XII_TEACHERS,winterXIIStudentTimetables} from './cbse-winter-xii-timetable.js';
+import {WINTER_XII_TIMETABLE,WINTER_XII_PERIODS,WINTER_XII_TEACHERS} from './cbse-winter-xii-timetable.js';
 import {boardDateLabel} from './cbse-board-datesheet-model.js';
 
 async function downloadClassXTimetable(){
@@ -61,9 +61,9 @@ async function downloadClassXIITimetable(){
  doc.save('Class-XII-Winter-Break-Timetable.pdf');
 }
 
-function renderClassXIITimetable(parent,draft,onAttendance){
+function renderClassXIITimetable(parent){
  const switcher=el('div',undefined,'winter-shortcuts'),content=el('div');
- const headings=['Main timetable','Teacher-wise timetable','Student-wise timetable'];
+ const headings=['Main timetable','Teacher-wise timetable','Stream-wise timetable'];
  const buttons=headings.map((heading,index)=>{
   const button=el('button',heading);button.type='button';button.onclick=()=>open(index);return button;
  });
@@ -87,40 +87,16 @@ function renderClassXIITimetable(parent,draft,onAttendance){
    };
    teacher.onchange=show;show();return;
   }
-  const {students,schedule,issues}=winterXIIStudentTimetables(draft);
-  const sectionLabel=el('label','Section'),section=el('select'),searchLabel=el('label','Find student by name or roll'),search=el('input');
-  options(section,[['','All sections'],...Array.from('ABCDE',letter=>[letter,'XII-'+letter])],'');
-  search.type='search';search.placeholder='Type a name or roll number';
-  sectionLabel.append(section);searchLabel.append(search);
-  const results=el('div',undefined,'actions'),studentView=el('section');
-  content.append(sectionLabel,searchLabel,results,studentView);
-  if(issues.size)content.append(el('p','The current Mission roster differs from the timetable in some periods. Check any missing assignments with the school.'));
-  const find=()=>{
-   results.replaceChildren();studentView.replaceChildren();
-   const words=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-   if(!words.length&&!section.value){results.append(el('p','Choose a section or enter a student name.'));return;}
-   const matches=students.filter(person=>(!section.value||person.section.trim().toUpperCase()===section.value)&&
-    words.every(word=>(person.name+' '+(person.roll||'')).toLowerCase().includes(word)));
-   for(const person of matches){
-    const button=el('button',person.name+' · XII-'+person.section+(person.roll?' · Roll '+person.roll:''));
-    button.type='button';
-    button.onclick=()=>{
-     const lessons=schedule.get(person.key),attendanceButton=el('button','Open attendance for XII-'+person.section);
-     attendanceButton.type='button';attendanceButton.onclick=()=>onAttendance(person.section);
-     const title=el('h4',person.name+' · XII-'+person.section);title.tabIndex=-1;
-     studentView.replaceChildren(title,
-      timetableTable(['Time (IST)','Activity','Teacher','Venue'],WINTER_XII_PERIODS.map((time,period)=>{
-       const matches=lessons.filter(lesson=>lesson.period===period);
-       if(matches.length!==1)return [time,'Confirm assignment with the school','—','—'];
-       const [{activity,teacher,venue}]=matches;return [time,activity,teacher,venue];
-      })),attendanceButton);
-     title.focus();
-    };
-    results.append(button);
-   }
-   if(!matches.length)results.append(el('p','No matching students.'));
+  const label=el('label','Select stream'),stream=el('select'),results=el('div');
+  options(stream,[['AB','Science · XII A+B'],['C','Commerce · XII C'],['DE','Humanities · XII D+E']],'AB');
+  label.append(stream);
+  content.append(label,el('p','Shared lessons show all participating sections and the full group strength.'),results);
+  const groups=WINTER_XII_TIMETABLE.flat();
+  const show=()=>{
+   const rows=xiiRows.filter((_,i)=>[...groups[i][1]].some(section=>stream.value.includes(section)));
+   results.replaceChildren(timetableTable(xiiHeaders,rows));
   };
-  section.onchange=search.oninput=find;find();
+  stream.onchange=show;show();
  }
  open(0);
 }
@@ -213,20 +189,12 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
    scroll.append(table);
    tableHost.append(scroll);
   }else{
-   renderClassXIITimetable(tableHost,draft,section=>{
-    if(!canChange())return;
-    openAttendance(section);
-    attendanceHost.scrollIntoView({block:'start'});
-   });
+   renderClassXIITimetable(tableHost);
   }
-  openAttendance();
-  function openAttendance(initialSection=''){
-   attendanceHost.remove();
-   attendanceHost=el('section');
-   details.append(attendanceHost);
-   renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',initialSection,
-    row:winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+d.day})});
-  }
+  attendanceHost=el('section');
+  details.append(attendanceHost);
+  renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',
+   row:winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+d.day})});
  }
  day.onchange=()=>{
   if(!canChange()){day.value=String(attendance.state.winterDay);return;}

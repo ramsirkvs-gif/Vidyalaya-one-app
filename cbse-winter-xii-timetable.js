@@ -1,6 +1,3 @@
-import {schoolBoardDateSheet} from './cbse-board-datesheet-model.js';
-import {studentIndex} from './cbse-mission-model.js';
-
 export const WINTER_XII_TEACHERS=[
  'Mr. Aman Mandal','Mr. Michi Loder','Mr. Partha Protim Borah','Mr. Ramesh Yadav','Mr. S. K. Verma',
  'Mr. Sunil Kumar','Ms. Techi Yazar','Mr. Lenjing Gete','Mr. Nagendra Rai'
@@ -44,26 +41,3 @@ export const WINTER_XII_TIMETABLE=[
  ]
 ];
 export const WINTER_XII_PERIODS=['8:00–9:00 a.m.','9:00–10:00 a.m.','10:00–11:00 a.m.','11:30 a.m.–12:30 p.m.','12:30–1:30 p.m.','1:30–2:30 p.m.'];
-
-export function winterXIIStudentTimetables(draft){
- const students=Object.values(studentIndex(draft)).filter(person=>person.classId==='XII'&&/^[A-E]$/i.test(person.section?.trim()));
- const papers=schoolBoardDateSheet(draft,'XII').rows;
- const schedule=new Map(students.map(student=>[student.key,[]]));
- const issues=new Set();
- for(const [period,lessons] of WINTER_XII_TIMETABLE.entries()){
-  const assigned=new Set();
-  for(const [activity,sections,expected,teacher,venue,code] of lessons){
-   const roster=code?new Set(papers.filter(paper=>paper.codes.includes(code)).flatMap(paper=>paper.studentKeys)):null;
-   const matched=students.filter(person=>sections.includes(person.section.trim().toUpperCase())&&
-    (roster?roster.has(person.key):!assigned.has(person.key)));
-   if(matched.length!==expected)issues.add(period);
-   for(const student of matched){
-    if(assigned.has(student.key))issues.add(period);
-    assigned.add(student.key);
-    schedule.get(student.key).push({period,activity,teacher,venue});
-   }
-  }
-  if(assigned.size!==students.length)issues.add(period);
- }
- return {students,schedule,issues};
-}
