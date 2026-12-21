@@ -1329,7 +1329,7 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
   }:undefined});
   return;
  }
- if(!asPrincipal&&!entryOnly&&!remedial){
+ if(!asPrincipal&&!entryOnly&&!remedial&&!pb2){
   const read=named=>request({action:'task-read',operation:named?'pb1-named':'pb1-public',exam:examId});
   let data,publicView=classIX;
   try{data=await read(!classIX);}catch(error){
@@ -1407,12 +1407,13 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
  if(asPrincipal){await open();return;}
  const {teachers,paperCount}=await request({action:'task-read',operation:'pb1-directory',exam:examId});
  const login=form(),card=el('section',undefined,'task-card pb1-marks-login');
- card.append(el('h2',classIX?'Enter Pre-Annual Marks':'Update '+exam.short+' marks'));
+ const analysisLogin=pb2&&!entryOnly;
+ card.append(el('h2',analysisLogin?'Open PB-2 Wisdom Analyser':classIX?'Enter Pre-Annual Marks':'Update '+exam.short+' marks'));
  if(teachers.length){
   const person=field(login,classIX||pb2?'Select your name':'Evaluator or cross-checker','pb1-teacher','select'),pin=field(login,'Personal PIN','pb1-pin','password');
   options(person,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])],'');
   person.required=pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
-  login.append(el('button','Open marks entry'));
+  login.append(el('button',analysisLogin?'Open analyser':'Open marks entry'));
   login.onsubmit=event=>{event.preventDefault();const secret=pin.value;pin.value='';run(()=>open(person.value,secret));};
   card.append(login);
  }else if(paperCount===0){
@@ -1473,8 +1474,22 @@ async function openPB2Publication(){
   }),queue);
  host.replaceChildren(button('Back to Task Manager',drawPrincipal),card);
 }
+function pb2AnalyserCard(){
+ const card=el('section',undefined,'task-card pb1-analyser'),actions=el('div',undefined,'task-actions');
+ const back=principal?drawPrincipal:drawStaffPB2;
+ actions.append(
+  button('Open PB-2 Wisdom Analyser',()=>openPB1Analyser(false,'pb2',undefined,false,back)),
+  button(principal?'Review / freeze PB-2 marks':'Update PB-2 marks',()=>openPB1Analyser(true,'pb2',undefined,false,back))
+ );
+ card.append(el('h3','Wisdom Analyser · PB-2 · Classes X & XII'),actions);
+ return card;
+}
+function drawStaffPB2(){
+ host.replaceChildren(button('Back to Task list',drawStaff),pb2AnalyserCard());
+}
 function drawAnalyserCards(){
  const cards=el('div',undefined,'task-analyser-cards');
+ if(principal)cards.append(pb2AnalyserCard());
  for(const [exam,examId] of [...(principal?[]:[[PB1_ANALYSER,undefined]]),[HALF_YEARLY_ANALYSER,'half-yearly']]){
   const card=el('section',undefined,'task-card pb1-analyser');
   const label=examId?'Open XI Half-Yearly Analyser':'Open Wisdom Analyser';
@@ -2442,7 +2457,7 @@ function drawStaff(){
   .sort(([,a],[,b])=>TASK_PRIORITIES.indexOf(a.priority)-TASK_PRIORITIES.indexOf(b.priority));
  const list=el('ol',undefined,'task-stage-list');
  for(const [number,title,status,style,open] of [
-  ...(store.pb2Published?[['Classes X & XII','PB-2 marks upload and comparison','Open','running',()=>openPB1Analyser(true,'pb2')]]:[]),
+  ...(store.pb2Published?[['Classes X & XII','PB-2 Wisdom Analyser and marks entry','Open','running',drawStaffPB2]]:[]),
   ['Task 3','Class IX Pre-Annual Exam','Running','upcoming',drawClassIXExam],
   ['Task 5',PB1_CONFERENCE_TITLE,store.portfolioPublished?'Running':'Awaiting publication',store.portfolioPublished?'running':'upcoming',openSupportPortfolio],
   ['Task 6',ATTENDANCE_TASK_TITLE,'October and November','upcoming',openTask6],
