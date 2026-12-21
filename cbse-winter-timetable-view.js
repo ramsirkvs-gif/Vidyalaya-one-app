@@ -35,7 +35,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
  const controls=el('div',undefined,'winter-shortcuts');
  for(const [label,url] of [
   ['Upload signed NOC PDF in Google Drive','https://drive.google.com/drive/folders/1PN9fdvW9ELW2ZBaHyqVrTCHbIkInXrL9?usp=sharing'],
-  ['Upload signed attendance, photographs and snack distribution photos','https://drive.google.com/drive/folders/1ql2NNQjiUS15UWkn6PtWwE9VXMTolBoE?usp=sharing']
+  ['Upload signed attendance sheets, class photos, and snack distribution photos','https://drive.google.com/drive/folders/1ql2NNQjiUS15UWkn6PtWwE9VXMTolBoE?usp=sharing']
  ]){
   const link=el('a',label,'button');
   Object.assign(link,{href:url,target:'_blank',rel:'noopener noreferrer'});
