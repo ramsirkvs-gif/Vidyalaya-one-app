@@ -2446,7 +2446,6 @@ function drawStaff(){
   ['Task 3','Class IX Pre-Annual Exam','Running','upcoming',drawClassIXExam],
   ['Task 5',PB1_CONFERENCE_TITLE,store.portfolioPublished?'Running':'Awaiting publication',store.portfolioPublished?'running':'upcoming',openSupportPortfolio],
   ['Task 6',ATTENDANCE_TASK_TITLE,'October and November','upcoming',openTask6],
-  ...(store.monitoringPublishedAt?[['Task 2','Pre-Samagam Evaluation Monitoring','Running','running',drawStaffTask2]]:[]),
   ['Task 4',RETEST_TITLE,'High priority','priority',openRetest],
  ]){
   const item=el('li'),strip=button('',open);
@@ -2454,7 +2453,6 @@ function drawStaff(){
   const info=el('span',undefined,'task-stage-info');
   info.append(el('span',number,'task-stage-number'),el('strong',title,'task-stage-title'));
   if(number==='Task 5')info.append(el('span',PB1_CONFERENCE_DATES,'task-stage-subtitle'));
-  if(number==='Task 2')info.append(el('span','Wisdom Analyser · PB-1 & Half-Yearly','task-stage-subtitle'));
   if(number==='Task 3')info.append(el('span','Date sheet, seating, marks and remedial action','task-stage-subtitle'));
   const state=el('span',undefined,'task-stage-state');
   const symbol=el('span','→');symbol.setAttribute('aria-hidden','true');state.append(symbol);
