@@ -90,7 +90,8 @@ function catalogue(parent){
  list.push({title:'Task 4 — '+RETEST_TITLE,updatedAt:0,state:store.retestPublished?'High priority · Published':'High priority · Draft',open:openRetest});
  list.push({title:MONITORING_TITLE,updatedAt:store.monitoringUpdatedAt||0,state:'Monitoring',open:openMonitoring});
  list.sort((a,b)=>b.updatedAt-a.updatedAt);
- list.unshift({title:'Task 3 — Class IX Pre-Annual Exam',state:'Published',open:drawClassIXExam},
+ list.unshift({title:'PB-2 marks upload and Wisdom Analyser · Classes X & XII',state:store.pb2Published?'Published':'Draft',open:openPB2Publication},
+  {title:'Task 3 — Class IX Pre-Annual Exam',state:'Published',open:drawClassIXExam},
   {title:'Task 5 — '+PB1_CONFERENCE_TITLE+' · '+PB1_CONFERENCE_DATES,
   state:store.portfolioPublished?'Published':'Draft',open:openSupportPortfolio},
   {title:'Task 6 — '+ATTENDANCE_TASK_TITLE,state:'October and November',open:openTask6},
@@ -1017,7 +1018,7 @@ async function openDailyPending(){
 
 function drawPrincipal(){if(suppliedFigures&&Object.hasOwn(store.tasks||{},suppliedFigures.taskId)){const task=store.tasks[suppliedFigures.taskId];task.draft.headers={...task.draft.headers,...suppliedFigures.headers};task.summary=taskSummary(task);}host.replaceChildren(el('h2','Create and manage tasks'));host.append(el('p','1. Create task → 2. Select classes → 3. Assign teachers → 4. Prepare shared questions → 5. Save and publish → 6. Track submissions.','task-flow-guide'));
  if(suppliedFigures){const banner=el('p',Object.keys(suppliedFigures.headers).length+(Object.hasOwn(store.tasks||{},suppliedFigures.taskId)?' supplied class rows are loaded into the shared draft. Review the figures, assign teachers, then Save and publish task.':' supplied class rows are ready. Create the Task 1 draft to load them.'),'task-import-ready');host.append(banner);}if(suppliedFiguresError)host.append(el('p',suppliedFiguresError,'task-error'));
- const actions=el('div',undefined,'task-actions');actions.append(button('Create Task 1 unpublished draft',async()=>{if(!discard())return;await admin({operation:'create-task1'});openPrincipalTask('task1',store.tasks.task1);message('Task 1 is an unpublished draft unless it was previously published. Existing content is preserved.');}),button('Create another task',()=>{if(!discard())return;newTask();}),button('Refresh tasks',async()=>{if(!discard())return;await admin({operation:'read'});drawPrincipal();}));actions.firstElementChild.hidden=!!store.tasks?.task1;actions.prepend(button('PB-1 Marks and Freeze Report',openPB1FreezeReport),button('Daily pending list',openDailyPending));host.append(actions);host.append(button('PB-2 marks · Preview and publish',openPB2Publication));catalogue(host);drawAnalyserCards();}
+ const actions=el('div',undefined,'task-actions');actions.append(button('Create Task 1 unpublished draft',async()=>{if(!discard())return;await admin({operation:'create-task1'});openPrincipalTask('task1',store.tasks.task1);message('Task 1 is an unpublished draft unless it was previously published. Existing content is preserved.');}),button('Create another task',()=>{if(!discard())return;newTask();}),button('Refresh tasks',async()=>{if(!discard())return;await admin({operation:'read'});drawPrincipal();}));actions.firstElementChild.hidden=!!store.tasks?.task1;actions.prepend(button('PB-1 Marks and Freeze Report',openPB1FreezeReport),button('Daily pending list',openDailyPending));host.append(actions);catalogue(host);drawAnalyserCards();}
 let excelLoading;
 async function taskExcel(){if(globalThis.ExcelJS&&globalThis.JSZip)return {ExcelJS:globalThis.ExcelJS,JSZip:globalThis.JSZip};excelLoading||=Promise.all([['ExcelJS','vendor/exceljs/exceljs.min.js'],['JSZip','vendor/mcq/jszip.min.js']].map(([name,src])=>globalThis[name]?Promise.resolve():new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>{excelLoading=null;reject(Error('Excel reader could not load. Retry the import.'));};document.head.append(script);}))).then(()=>({ExcelJS:globalThis.ExcelJS,JSZip:globalThis.JSZip}));return excelLoading;}
 function fixedClassQuestions(parent,headers={}){parent.replaceChildren();let number=0;for(const [key,label]of Object.entries(TASK_HEADERS)){const item=el('div',undefined,'task-fixed-question');item.dataset.fixedQuestion=key;item.append(el('small','Q'+(++number)+' · View only'),el('span',label),el('strong',String(headers[key]??'Unprovided'),headers[key]==null?'task-header-missing':undefined));parent.append(item);}}
@@ -1425,9 +1426,10 @@ async function openPB2Publication(){
  const send=(operation,values={})=>request({action:'task-principal',exam:'pb2',operation,...values},true);
  const [data,publication]=await Promise.all([send('pb1-read'),send('pb2-publication')]);
  const card=el('section',undefined,'task-card');
- card.append(el('h2','PB-2 marks · Principal preview'));
+ card.append(el('h2','PB-2 marks upload and Wisdom Analyser'));
+ store.pb2Published=publication.published;
  const count=data.rows.filter(row=>row.before).length;
- card.append(el('p',data.scopes.length+' papers · '+data.rows.length+' student-paper entries · '+count+' PB-1 results available for comparison.'));
+ card.append(el('p',data.scopes.length+' papers · '+data.rows.filter(row=>row.current).length+' of '+data.rows.length+' PB-2 results saved · '+count+' PB-1 results available for comparison.'));
  const checks=el('ul');
  for(const [index,paper] of data.scopes.entries()){
   const rows=data.rows.filter(row=>row.scope===index);
@@ -1435,15 +1437,15 @@ async function openPB2Publication(){
   checks.append(el('li',['Class '+paper.classId+' '+paper.section,paper.subject,paper.date,'Maximum '+paper.maximum,
    paper.teacher||'Teacher assignment missing',rows.length+' students',missing+' PB-1 results missing'].join(' · ')));
  }
- card.append(checks);
  const status=el('p',publication.published?'Published for teachers.':'Awaiting your publication.');
  status.setAttribute('role','status');
- card.append(status,button('Preview student lists and comparison',()=>openPB1Analyser(true,'pb2',undefined,false,openPB2Publication)),
+ card.append(status,button('Open PB-2 Wisdom Analyser',()=>openPB1Analyser(false,'pb2',undefined,false,openPB2Publication)),
+  button('Review student lists and marks',()=>openPB1Analyser(true,'pb2',undefined,false,openPB2Publication)),
   button(publication.published?'Unpublish PB-2 strip':'Publish PB-2 strip',async()=>{
    if(!publication.published&&!data.rows.length)throw Error('Check the PB-2 roster before publishing.');
    await send('pb2-publication',{published:!publication.published});
    await openPB2Publication();
-  }));
+  }),checks);
  host.replaceChildren(button('Back to Task Manager',drawPrincipal),card);
 }
 function drawAnalyserCards(){
