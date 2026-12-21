@@ -104,7 +104,7 @@ function renderClassXIITimetable(parent){
 export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
  parent.dataset.winterTimetable='true';
  parent.append(el('h2',WINTER_TITLE),el('p','23 December 2026–1 January 2027'));
- const controls=el('div',undefined,'winter-shortcuts');
+ const controls=el('div',undefined,'winter-shortcuts winter-overview');
  for(const [label,url] of [
   ['Upload signed NOC PDF in Google Drive','https://drive.google.com/drive/folders/1PN9fdvW9ELW2ZBaHyqVrTCHbIkInXrL9?usp=sharing'],
   ['Upload signed attendance sheets, class photos, and snack distribution photos','https://drive.google.com/drive/folders/1ql2NNQjiUS15UWkn6PtWwE9VXMTolBoE?usp=sharing']
@@ -114,7 +114,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
   controls.append(link);
  }
 
- const classControls=el('div',undefined,'winter-shortcuts'),classButtons=new Map();
+ const classControls=el('div',undefined,'winter-shortcuts winter-overview'),classButtons=new Map();
  let selectedClass=['X','XII'].includes(initialClass)?initialClass:'';
  for(const classId of ['X','XII']){
   const button=el('button','Winter Break TT – Class '+classId+' & Take Attendance and Print');
@@ -148,7 +148,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
  const details=el('section');
  details.id='winter-class-details';
  details.append(label,tableHost,attendanceHost);
- const downloads=el('div',undefined,'winter-shortcuts winter-downloads');
+ const downloads=el('div',undefined,'winter-shortcuts winter-downloads winter-overview');
  const classXIIDownload=el('button','Download Class XII timetable · All days (PDF)');
  classXIIDownload.type='button';
  classXIIDownload.onclick=async()=>{

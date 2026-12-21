@@ -255,6 +255,26 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
  border-color:#165764;
  color:white;
 }
+.winter-overview > :is(a.button,button):first-child {
+ background:#e7efff;
+ border-color:#a6bce9;
+ color:#183b70;
+}
+.winter-overview > :is(a.button,button):nth-child(2) {
+ background:#e2f3ee;
+ border-color:#9dcabb;
+ color:#14554c;
+}
+.winter-overview > button:first-child[aria-expanded="true"] {
+ background:#234c8d;
+ border-color:#234c8d;
+ color:#fff;
+}
+.winter-overview > button:nth-child(2)[aria-expanded="true"] {
+ background:#176357;
+ border-color:#176357;
+ color:#fff;
+}
 @media(max-width:480px) {
  .winter-shortcuts:not(.winter-downloads) {grid-template-columns:1fr}
 }
