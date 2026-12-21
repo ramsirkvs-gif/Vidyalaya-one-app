@@ -62,7 +62,11 @@ export function pb1Report(draft,mission,staff,teacherIds,teacherIdentity,checker
     else if(!pb2&&isMonthlyResult(exam,mark)&&exam.date<(exam.date.length===7?date.slice(0,7):date)&&newer(before))before=item;
    }
    if(info.approvedAt)current=mission.pb1Approvals[pb1ApprovalKey(classId,sectionId,subjectId)].marks?.[student.key];
-   if(pb2){before=current;current=second;}
+   if(pb2){
+    before=current;
+    const approval=mission.pb2Approvals?.[pb1ApprovalKey(classId,sectionId,subjectId)];
+    current=approval?.approvedAt?approval.marks?.[student.key]:second;
+   }
    const result=mark=>{
     if(!mark)return null;
     const percentage=mark.absent?null:mark.score*100/mark.maximum;
@@ -76,7 +80,11 @@ export function pb1Report(draft,mission,staff,teacherIds,teacherIdentity,checker
   }
  }
  rows.sort((a,b)=>a.scope-b.scope||String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true})||a.name.localeCompare(b.name));
- return {revision:mission.revision||0,scopes:pb2?scopes.map(({pb2Date,...scope})=>({...scope,date:pb2Date,samagamFinal:false,approvedAt:0,discussionComment:''})):scopes,rows};
+ const reportScopes=pb2?scopes.map(({pb2Date,...scope})=>{
+  const approval=mission.pb2Approvals?.[pb1ApprovalKey(scope.classId,scope.sectionId,scope.subjectId)];
+  return {...scope,date:pb2Date,samagamFinal:false,approvedAt:approval?.approvedAt||0,discussionComment:approval?.discussionComment||''};
+ }):scopes;
+ return {revision:mission.revision||0,scopes:reportScopes,rows};
 }
 export function pb1CategoryCounts(rows,key){
  const counts={critical:0,red:0,yellow:0,pass:0,green:0,absent:0,missing:0,appeared:0};

@@ -1391,11 +1391,11 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
   }:undefined;
   renderPB1Analyser(host,data,{button,run,exam,setup,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadXISamagam,downloadMarks:asPrincipal&&!classIX&&!pb2?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,paired:classIX,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?(pb2?'Back to PB-2 preview':examId==='half-yearly'?'Back to Half-Yearly task':'Back to PB-1 report'):classIX?'Back to Task 3':undefined,
    back:()=>{if(discard())return returnTo?returnTo():classIX?drawClassIXExam():asPrincipal?drawPrincipal():pb2?drawStaff():openExam();},
-   unfreeze:asPrincipal&&!pb2?async({classId,sectionId,subjectId},expectedRevision)=>{
+   unfreeze:asPrincipal?async({classId,sectionId,subjectId},expectedRevision)=>{
     const result=await send('pb1-unfreeze',{classId,sectionId,subjectId,expectedRevision});
     message(exam.current+' marks reopened for correction.');return result;
    }:undefined,
-   approve:asPrincipal&&!pb2?async({classId,sectionId,subjectId,freezeToken},expectedRevision,discussionComment)=>{
+   approve:asPrincipal?async({classId,sectionId,subjectId,freezeToken},expectedRevision,discussionComment)=>{
     const result=await send('pb1-approve',{classId,sectionId,subjectId,expectedRevision,discussionComment,freezeToken});
     message(exam.current+' marks approved and frozen.'+(exam.mission?' Mission 100 now uses them for this paper.':''));return result;
    }:undefined,
@@ -1430,13 +1430,38 @@ async function openPB2Publication(){
  store.pb2Published=publication.published;
  const count=data.rows.filter(row=>row.before).length;
  card.append(el('p',data.scopes.length+' papers · '+data.rows.filter(row=>row.current).length+' of '+data.rows.length+' PB-2 results saved · '+count+' PB-1 results available for comparison.'));
- const checks=el('ul');
- for(const [index,paper] of data.scopes.entries()){
-  const rows=data.rows.filter(row=>row.scope===index);
-  const missing=rows.filter(row=>!row.before).length;
-  checks.append(el('li',['Class '+paper.classId+' '+paper.section,paper.subject,paper.date,'Maximum '+paper.maximum,
-   paper.teacher||'Teacher assignment missing',rows.length+' students',missing+' PB-1 results missing'].join(' · ')));
+ const queue=el('section'),filter=field(queue,'Paper status','pb2-paper-status','select');
+ queue.prepend(el('h3','PB-2 paper review queue'));
+ const states=['Marks pending','Ready to freeze','Frozen','Maximum needs correction','No enrolled students'];
+ options(filter,[['','All papers'],...states.map(state=>[state,state])],'');
+ const scroll=el('div',undefined,'task-scroll'),table=el('table',undefined,'task-totals task-register');
+ const headings=table.createTHead().insertRow(),body=table.createTBody();
+ for(const label of ['Class / section','Subject','Teacher','Maximum','PB-1 recorded','PB-2 recorded','Status','Review']){
+  const heading=el('th',label);heading.scope='col';headings.append(heading);
  }
+ const papers=data.scopes.map((paper,index)=>{
+  const rows=data.rows.filter(row=>row.scope===index);
+  const saved=rows.filter(row=>row.current);
+  const state=paper.approvedAt?'Frozen':!rows.length?'No enrolled students':
+   saved.some(row=>row.current.maximum!==paper.maximum)?'Maximum needs correction':saved.length<rows.length?'Marks pending':'Ready to freeze';
+  const row=body.insertRow();
+  for(const value of [paper.classId+' '+paper.section,paper.subject,paper.teacher||'Assignment missing',paper.maximum,
+   rows.filter(row=>row.before).length+' / '+rows.length,saved.length+' / '+rows.length,state])
+   row.insertCell().textContent=value;
+  row.insertCell().append(button('Review paper',()=>openPB1Analyser(true,'pb2',paper,false,openPB2Publication)));
+  return {row,state};
+ });
+ const summary=el('p');summary.setAttribute('role','status');
+ filter.onchange=()=>{
+  let visible=0;
+  for(const {row,state} of papers){
+   row.hidden=!!filter.value&&state!==filter.value;
+   if(!row.hidden)visible++;
+  }
+  summary.textContent=visible+' of '+papers.length+' papers';
+ };
+ filter.onchange();
+ scroll.append(table);queue.append(summary,scroll);
  const status=el('p',publication.published?'Published for teachers.':'Awaiting your publication.');
  status.setAttribute('role','status');
  card.append(status,button('Open PB-2 Wisdom Analyser',()=>openPB1Analyser(false,'pb2',undefined,false,openPB2Publication)),
@@ -1445,7 +1470,7 @@ async function openPB2Publication(){
    if(!publication.published&&!data.rows.length)throw Error('Check the PB-2 roster before publishing.');
    await send('pb2-publication',{published:!publication.published});
    await openPB2Publication();
-  }),checks);
+  }),queue);
  host.replaceChildren(button('Back to Task Manager',drawPrincipal),card);
 }
 function drawAnalyserCards(){

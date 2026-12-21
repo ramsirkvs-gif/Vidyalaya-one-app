@@ -862,7 +862,6 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
  async function pb1Workspace(input,actor){
   const pb2=input.exam==='pb2',examLabel=pb2?'Preboard 2':'Preboard 1',examPrefix=pb2?'pb2_':'pb1_';
   if(pb2&&!actor.uid&&!await read('cbse/taskPB2Published'))throw new AccessError('PB-2 marks entry is awaiting publication.',403);
-  if(pb2&&!['pb1-read','pb1-save'].includes(input.taskOperation||input.operation))throw new AccessError('Choose PB-2 marks entry.',400);
   function scoped(draft,faculty,mission){
    const staff=staffIndex(faculty,mission,{includeRollOnly:true}),ids=actor.uid?undefined:new Set(teacherIdentityIds(actor.id,faculty,mission));
    const identity=id=>teacherIdentityIds(id,faculty,mission).sort()[0]||id;
@@ -872,7 +871,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(!pb2)initial.mission=pb1Mission(initial.draft,initial.mission,published);
   const scope=scoped(initial.draft,initial.faculty,initial.mission);
   const entryReport=(draft,faculty,report,ids)=>{
-   if(pb2)return actor.uid?report:{...report,teacherIds:[...ids]};
+   if(pb2)return actor.uid?principalPB1Report(report):{...report,teacherIds:[...ids]};
    const hqVerification=hqPB1Verification(actor.uid?undefined:report.scopes);
    return actor.uid?{...principalPB1Report(report),roster:pb1Roster(draft),classSections:pb1Sections(draft,faculty),hqVerification}:
     {...report,teacherIds:[...ids],hqVerification};
@@ -901,16 +900,17 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     if(index<0)throw Error('This '+examLabel+' paper is outside your assigned teaching scope.');
     const paper=report.scopes[index],roster=new Map(report.rows.filter(row=>row.scope===index).map(row=>[row.key,row])),seen=new Set();
     const approvalKey=pb1ApprovalKey(paper.classId,paper.sectionId,paper.subjectId);
-    const existingApproval=pb2?undefined:raw.pb1Approvals?.[approvalKey];
+    const approvalField=pb2?'pb2Approvals':'pb1Approvals',approvals=raw[approvalField];
+    const existingApproval=approvals?.[approvalKey];
     if(paper.samagamFinal)throw Error('This paper uses final Samagam marks. Import updated Samagam statements to make a correction.');
     if(unfreezing){
-     if(!existingApproval?.approvedAt)throw Error('This Preboard 1 paper is already open for marks entry.');
-     const pb1Approvals={...raw.pb1Approvals,[approvalKey]:{unfrozenAt:stamp,discussionComment:existingApproval.discussionComment||''}};
-     return {...current,mission:{...raw,pb1Approvals,revision:(raw.revision||0)+1}};
+     if(!existingApproval?.approvedAt)throw Error('This '+examLabel+' paper is already open for marks entry.');
+     const reopened={...approvals,[approvalKey]:{unfrozenAt:stamp,discussionComment:existingApproval.discussionComment||''}};
+     return {...current,mission:{...raw,[approvalField]:reopened,revision:(raw.revision||0)+1}};
     }
-    if(existingApproval?.approvedAt)throw Error('This Preboard 1 paper is approved and frozen. Ask the Principal to unfreeze it for correction.');
+    if(existingApproval?.approvedAt)throw Error('This '+examLabel+' paper is approved and frozen. Ask the Principal to reopen it for correction.');
     if(approving){
-     if(input.freezeToken!==undefined&&input.freezeToken!==pb1FreezeToken(paper,[...roster.values()]))
+     if((pb2||input.freezeToken!==undefined)&&input.freezeToken!==pb1FreezeToken(paper,[...roster.values()]))
       throw Error('This paper’s marks or roster changed. Refresh the analysis and review the paper before freezing.');
      if(!roster.size||[...roster.values()].some(row=>!row.current||!row.markId))
       throw Error('Enter marks or AB for every enrolled student before approving this paper.');
@@ -919,9 +919,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      const marks=Object.fromEntries([...roster].map(([key,row])=>[
       key,{...raw.marks[row.markId],id:row.markId,exam:raw.exams[row.examId]},
      ]));
-     const pb1Approvals={...raw.pb1Approvals,[approvalKey]:{approvedAt:stamp,marks,discussionComment:paperDiscussionComment(input.discussionComment)}};
-     return {...current,mission:{...raw,pb1Approvals,revision:(raw.revision||0)+1},
-      ...(current.taskMonitoring?{taskMonitoring:advanceFrozenDiscussions(current.taskMonitoring,[{...paper,approvedAt:stamp}])}:{})};
+     const frozen={...approvals,[approvalKey]:{approvedAt:stamp,marks,discussionComment:paperDiscussionComment(input.discussionComment)}};
+     return {...current,mission:{...raw,[approvalField]:frozen,revision:(raw.revision||0)+1},
+      ...(!pb2&&current.taskMonitoring?{taskMonitoring:advanceFrozenDiscussions(current.taskMonitoring,[{...paper,approvedAt:stamp}])}:{})};
     }
     if(stale&&(input.expectedMaximum!==paper.maximum||input.entries.some(entry=>{
      const current=roster.get(entry?.key)?.current;
