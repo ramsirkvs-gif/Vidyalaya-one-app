@@ -4,6 +4,9 @@ export const WINTER_XII_TEACHERS=[
 ];
 const [aman,michi,partha,ramesh,verma,sunil,techi,lenjing,nagendra]=WINTER_XII_TEACHERS;
 
+const alternateTest='another available test in a relevant subject';
+const aiMcqActivity='AI MCQ test or '+alternateTest;
+
 // A group without a subject code contains the students still free in that period.
 export const WINTER_XII_TIMETABLE=[
  [
@@ -13,8 +16,8 @@ export const WINTER_XII_TIMETABLE=[
  ],[
   ['Mathematics · Session 1','AC',28,verma,'XII-A','041'],
   ['AI · Humanities','DE',62,aman,'Computer Lab','843'],
-  ['AI MCQ test','AB',31,michi,'XII-B'],
-  ['AI MCQ test','C',20,sunil,'XII-C']
+  [aiMcqActivity,'AB',31,michi,'XII-B'],
+  [aiMcqActivity,'C',20,sunil,'XII-C']
  ],[
   ['AI · Science','AB',53,aman,'Computer Lab','843'],
   ['Economics','CD',37,techi,'XII-C','030'],
@@ -34,10 +37,10 @@ export const WINTER_XII_TIMETABLE=[
  ],[
   ['Mathematics · Session 2','AC',28,verma,'XII-A','041'],
   ['Informatics Practices','BCD',45,partha,'Computer Lab','065'],
-  ['AI MCQ test','AB',17,michi,'XII-B'],
-  ['AI MCQ test','C',10,sunil,'XII-C'],
+  [aiMcqActivity,'AB',17,michi,'XII-B'],
+  [aiMcqActivity,'C',10,sunil,'XII-C'],
   ['History writing / slip test','D',14,lenjing,'XII-D'],
-  ['AI writing / slip test','E',27,nagendra,'XII-E','843']
+  ['AI writing / slip test, AI MCQ test, or '+alternateTest,'E',27,nagendra,'XII-E','843']
  ]
 ];
 export const WINTER_XII_PERIODS=['8:00–9:00 a.m.','9:00–10:00 a.m.','10:00–11:00 a.m.','11:30 a.m.–12:30 p.m.','12:30–1:30 p.m.','1:30–2:30 p.m.'];

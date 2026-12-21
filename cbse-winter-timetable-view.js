@@ -69,7 +69,7 @@ function renderClassXIITimetable(parent){
  });
  switcher.append(...buttons);
  parent.append(el('h3','Class XII winter-break timetable'),
-  el('p','Same timetable each day · Lunch 11:00–11:30 a.m. · Student dismissal at 2:30 p.m.'),switcher,content);
+  el('p','Same timetable each day · Lunch 11:00–11:30 a.m. · Dispersal at 2:30 p.m.'),switcher,content);
  function open(index){
   buttons.forEach((button,i)=>button.setAttribute('aria-expanded',String(i===index)));
   content.replaceChildren();
