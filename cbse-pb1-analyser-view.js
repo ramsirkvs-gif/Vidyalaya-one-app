@@ -847,7 +847,40 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
     if(previousMaximumDiffers)entry.append(el('small','Saved: '+result(row.current)));
     return {row,input,entry,original:input.value};
    });
-   table(editor,['Roll','Student',exam.baseline+' marks ('+monthlyMM+')',exam.short+' marks ('+pb1MM+')'],inputs.map(({row,entry})=>[row.roll,row.name,result(row.before),entry]));
+   const pb2=exam.short==='PB-2';
+   if(pb2){
+    const upload=control(editor,'Upload CSV with Roll, Student, Marks columns','input');
+    upload.type='file';upload.accept='.csv,text/csv';
+    upload.onchange=()=>run(async()=>{
+     const file=upload.files[0];
+     upload.value='';
+     if(!file)return;
+     if(file.size>1000000)throw Error('Choose a CSV under 1 MB.');
+     const [{parseCSVRows},source]=await Promise.all([import('./cbse-basic-import.js'),file.text()]);
+     if(!editor.isConnected)return;
+     const records=parseCSVRows(source.replace(/^\uFEFF/,''));
+     const heading=records.shift()?.map(value=>value.trim().toLowerCase());
+     if(heading?.join(',')!=='roll,student,marks')throw Error('Use the CSV headers Roll, Student, Marks.');
+     const changes=new Map();
+     for(const [roll,name,mark,...extra] of records){
+      const matches=inputs.filter(({row})=>String(row.roll)===roll&&row.name.trim().toLowerCase()===name?.trim().toLowerCase());
+      const match=matches[0];
+      if(extra.length||matches.length!==1||changes.has(match))throw Error('Check the roll number and student name for '+(name||roll)+'. Use each student once.');
+      if(!mark)continue;
+      if(!/^ABS?$/i.test(mark)&&(!/^\d+(?:\.\d+)?$/.test(mark)||Number(mark)>scope.maximum))
+       throw Error('Enter AB or a mark from 0 to '+scope.maximum+' for '+name+'.');
+      changes.set(match,mark);
+     }
+     if(!changes.size)throw Error('The CSV contains no marks to upload.');
+     for(const [{input},mark] of changes)input.value=mark;
+     editor.oninput();
+     saveStatus.textContent='CSV loaded. Review the marks, then select Save PB-2 marks.';
+    });
+   }
+   table(editor,['Roll','Student',exam.baseline+' marks ('+monthlyMM+')',exam.short+' marks ('+pb1MM+')',
+    ...(pb2?['Change (percentage points)']:[])],inputs.map(({row,entry})=>[row.roll,row.name,result(row.before),entry,
+    ...(pb2?[row.before?.percentage!=null&&row.current?.percentage!=null?
+     delta(row.before.percentage,row.current.percentage):'—']:[])]));
    const pin=teacher?control(editor,'Personal PIN to save','input'):null;
    if(pin){pin.type='password';pin.autocomplete='off';pin.inputMode='numeric';}
    const saveActions=el('div',undefined,'task-actions');
@@ -875,7 +908,7 @@ export function renderPB1Analyser(host,data,{run,button,save,approve,unfreeze,ba
       throw Error(saveStatus.textContent);
      }
      const previous=row.current?{score:row.current.score,absent:!!row.current.absent,maximum:row.current.maximum}:null;
-     return {key:row.key,mark:absent?'AB':Number(value),...(exam.mission||exam.classId==='XI'?{previous}:{})};
+     return {key:row.key,mark:absent?'AB':Number(value),...(exam.mission||exam.classId==='XI'||pb2?{previous}:{})};
     });
     if(!changed.length)return;
     if(pin&&!pin.value){

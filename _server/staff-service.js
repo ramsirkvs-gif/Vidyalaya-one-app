@@ -860,22 +860,26 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   return {summary};
  }
  async function pb1Workspace(input,actor){
+  const pb2=input.exam==='pb2',examLabel=pb2?'Preboard 2':'Preboard 1',examPrefix=pb2?'pb2_':'pb1_';
+  if(pb2&&!actor.uid&&!await read('cbse/taskPB2Published'))throw new AccessError('PB-2 marks entry is awaiting publication.',403);
+  if(pb2&&!['pb1-read','pb1-save'].includes(input.taskOperation||input.operation))throw new AccessError('Choose PB-2 marks entry.',400);
   function scoped(draft,faculty,mission){
    const staff=staffIndex(faculty,mission,{includeRollOnly:true}),ids=actor.uid?undefined:new Set(teacherIdentityIds(actor.id,faculty,mission));
    const identity=id=>teacherIdentityIds(id,faculty,mission).sort()[0]||id;
    return {staff,ids,identity};
   }
   const [initial,published,overrides]=await Promise.all([context(),read('cbse/taskMonitoring/published'),read('cbse/taskMonitoring/overrides')]);
-  initial.mission=pb1Mission(initial.draft,initial.mission,published);
+  if(!pb2)initial.mission=pb1Mission(initial.draft,initial.mission,published);
   const scope=scoped(initial.draft,initial.faculty,initial.mission);
   const entryReport=(draft,faculty,report,ids)=>{
+   if(pb2)return actor.uid?report:{...report,teacherIds:[...ids]};
    const hqVerification=hqPB1Verification(actor.uid?undefined:report.scopes);
    return actor.uid?{...principalPB1Report(report),roster:pb1Roster(draft),classSections:pb1Sections(draft,faculty),hqVerification}:
     {...report,teacherIds:[...ids],hqVerification};
   };
   if(input.operation==='pb1-read'||input.taskOperation==='pb1-read')
    return entryReport(initial.draft,initial.faculty,pb1Report(initial.draft,initial.mission,scope.staff,scope.ids,scope.identity,
-    marksCheckers(published,initial.faculty,initial.mission,overrides||{})),scope.ids);
+    pb2?undefined:marksCheckers(published,initial.faculty,initial.mission,overrides||{}),pb2),scope.ids);
   const approving=input.operation==='pb1-approve'&&!!actor.uid;
   const unfreezing=input.operation==='pb1-unfreeze'&&!!actor.uid;
   if(!approving&&!unfreezing&&(!Array.isArray(input.entries)||!input.entries.length||input.entries.length>200))
@@ -886,17 +890,18 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    try{
     if(actor.uid?current.adminUid!==actor.uid:!current.staffAccess?.[actor.id]?.enabled||current.staffAccess[actor.id].version!==actor.accessVersion)
      throw Error('Your access changed. Sign in or verify your PIN again.');
+    if(pb2&&!actor.uid&&!current.taskPB2Published)throw Error('PB-2 marks entry is awaiting publication.');
     const raw=current.mission||emptyMission(),draft=current.draft,{faculty,mission}=resolvedViewingData(draft,current.facultyDraft,raw);
     const stale=(raw.revision||0)!==input.expectedRevision;
     if(stale&&(unfreezing||approving&&input.freezeToken===undefined))throw Error('Mission 100 results changed. Reopen the analyser before saving.');
-    const assigned=pb1Mission(draft,mission,current.taskMonitoring?.published);
+    const assigned=pb2?mission:pb1Mission(draft,mission,current.taskMonitoring?.published);
     const {staff,ids,identity}=scoped(draft,faculty,assigned);
-    const report=pb1Report(draft,assigned,staff,ids,identity,marksCheckers(current.taskMonitoring?.published,faculty,mission,current.taskMonitoring?.overrides));
+    const report=pb1Report(draft,assigned,staff,ids,identity,pb2?undefined:marksCheckers(current.taskMonitoring?.published,faculty,mission,current.taskMonitoring?.overrides),pb2);
     const index=report.scopes.findIndex(info=>['classId','sectionId','subjectId'].every(key=>info[key]===input[key]));
-    if(index<0)throw Error('This Preboard 1 paper is outside your assigned teaching scope.');
+    if(index<0)throw Error('This '+examLabel+' paper is outside your assigned teaching scope.');
     const paper=report.scopes[index],roster=new Map(report.rows.filter(row=>row.scope===index).map(row=>[row.key,row])),seen=new Set();
     const approvalKey=pb1ApprovalKey(paper.classId,paper.sectionId,paper.subjectId);
-    const existingApproval=raw.pb1Approvals?.[approvalKey];
+    const existingApproval=pb2?undefined:raw.pb1Approvals?.[approvalKey];
     if(paper.samagamFinal)throw Error('This paper uses final Samagam marks. Import updated Samagam statements to make a correction.');
     if(unfreezing){
      if(!existingApproval?.approvedAt)throw Error('This Preboard 1 paper is already open for marks entry.');
@@ -924,15 +929,15 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      return current?(!previous||current.score!==previous.score||!!current.absent!==previous.absent||current.maximum!==previous.maximum):previous!==null;
     })))throw Error('Mission 100 results changed for these marks. Reopen this paper before saving.');
     const stable=parts=>createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0,24);
-    const defaultExam='pb1_'+stable([paper.classId,paper.date,paper.subject]);
+    const defaultExam=examPrefix+stable([paper.classId,paper.date,paper.subject]);
     const exams={...raw.exams},marks={...raw.marks};
     for(const entry of input.entries){
      if(!entry||!roster.has(entry.key)||seen.has(entry.key))throw Error('Use each enrolled student once.');
      seen.add(entry.key);
      const absent=typeof entry.mark==='string'&&/^ABS?$/i.test(entry.mark.trim());
      if(!absent&&(typeof entry.mark!=='number'||!Number.isFinite(entry.mark)||entry.mark<0||entry.mark>paper.maximum))throw Error('Enter AB, ABS or a mark between 0 and '+paper.maximum+'.');
-     const existing=roster.get(entry.key),examId=existing.examId||defaultExam,markId=existing.markId||'pb1_'+stable([entry.key,paper.subjectId,examId]);
-     exams[examId]??={name:'Preboard 1 · '+paper.subject.slice(0,80),type:'PB-1',classId:paper.classId,date:paper.date};
+     const existing=roster.get(entry.key),examId=existing.examId||defaultExam,markId=existing.markId||examPrefix+stable([entry.key,paper.subjectId,examId]);
+     exams[examId]??={name:examLabel+' · '+paper.subject.slice(0,80),type:pb2?'PB-2':'PB-1',classId:paper.classId,date:paper.date};
      const previous=marks[markId],rubric=previous?.maximum===paper.maximum?previous:{};
      marks[markId]={...rubric,studentKey:entry.key,subjectId:paper.subjectId,examId,maximum:paper.maximum,absent,score:absent?null:entry.mark,
       updatedAt:stamp,updatedBy:actor.id||'principal'};
@@ -945,10 +950,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   },{restTransaction});
   if(!result.committed||!result.snapshot.val())throw new AccessError(reason||'The marks could not be confirmed. Reopen the analyser.',409);
   const saved=result.snapshot.val(),{faculty,mission}=resolvedViewingData(saved.draft,saved.facultyDraft,saved.mission);
-  const assigned=pb1Mission(saved.draft,mission,saved.taskMonitoring?.published);
+  const assigned=pb2?mission:pb1Mission(saved.draft,mission,saved.taskMonitoring?.published);
   const access=scoped(saved.draft,faculty,assigned);
   return entryReport(saved.draft,faculty,pb1Report(saved.draft,assigned,access.staff,access.ids,access.identity,
-   marksCheckers(saved.taskMonitoring?.published,faculty,mission,saved.taskMonitoring?.overrides)),access.ids);
+   pb2?undefined:marksCheckers(saved.taskMonitoring?.published,faculty,mission,saved.taskMonitoring?.overrides),pb2),access.ids);
  }
  async function monitoringWithFrozenDiscussions(monitoring){
   const discussion=MONITORING_STEPS.findIndex(step=>step.review);
@@ -1139,6 +1144,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     catch(error){throw new AccessError(error.message,error.status||502);}
    }
    const classIX=input.exam==='class-ix',halfYearly=input.exam==='half-yearly';
+   if(admin&&input.operation==='pb2-publication'){
+    if(typeof input.published==='boolean')await db.ref('cbse/taskPB2Published').set(input.published);
+    return {published:(await read('cbse/taskPB2Published'))===true};
+   }
+   if(!admin&&input.exam==='pb2'&&input.operation!=='pb1-directory')throw new AccessError('Use your personal PIN to open PB-2 marks entry.',403);
    if(input.operation==='class-ix-seating-read')return classIXSeating();
    if(input.operation==='class-ix-qp-save'){
     if(!admin)throw new AccessError('Principal access required.',403);
@@ -1193,6 +1203,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      ...(classSections?{classSections}:{}),...(!named?{classRoster:roster.map(({key,classId,section})=>({key:label(key),name:label(key),classId,section}))}:{})};
    }
    if(!admin&&input.operation==='pb1-directory'){
+    const pb2=input.exam==='pb2';
+    if(pb2&&!await read('cbse/taskPB2Published'))throw new AccessError('PB-2 marks entry is awaiting publication.',403);
     const [{draft,faculty,mission},plan,access,halfYearlyState,overrides]=await Promise.all([
      context(),read('cbse/taskMonitoring/published'),read('cbse/staffAccess'),classIX?read('cbse/taskClassIX'):halfYearly?read(halfYearlyPath):null,read('cbse/taskMonitoring/overrides'),
     ]);
@@ -1200,7 +1212,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const halfYearlyPapers=Object.values((classIX?classIXAssignments(halfYearlyState,faculty,mission):halfYearly?classXIAssignments(halfYearlyState,faculty,mission):null)?.papers||{});
     const checkers=marksCheckers(plan,faculty,mission,overrides||{});
     const assigned=classIX?halfYearlyPapers.map(p=>p.teacherId):halfYearly?halfYearlyPapers.flatMap(p=>[p.teacherId,...checkers(p)]):
-     pb1Scopes(draft,pb1Mission(draft,mission,plan),staff).flatMap(p=>[...p.teachers.map(teacher=>teacher.key),...checkers(p)]);
+     pb1Scopes(draft,pb2?mission:pb1Mission(draft,mission,plan),staff,undefined,undefined,undefined,pb2).flatMap(p=>[...p.teachers.map(teacher=>teacher.key),...(pb2?[]:checkers(p))]);
     const teachers=evaluatorDirectory(staff,access||{},id=>teacherIdentityIds(id,faculty,mission),new Set(assigned),
      id=>avinashBibekIdentityIds(id,faculty,mission)?.[0]||id);
     return {teachers,...(halfYearly||classIX?{paperCount:halfYearlyPapers.length}:{})};
@@ -1303,10 +1315,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const directory=Object.fromEntries(entries(staff).filter(([,p])=>p.status==='active').map(([id,p])=>[id,{name:p.name,status:p.status}]));
    const stored=withTaskExamParticipation(taskRosterStore(await read('cbse/taskManager'),staff,rollStaffIdentityIds));if(!admin){
     const catalogue=taskCatalogue(stored,staff,TASK1_ROSTER);
-    const [monitoringPublishedAt,portfolioPublished]=await Promise.all([
-     read(monitoringPath+'/published/updatedAt'),read('cbse/taskPB1PortfolioPublished')
+    const [monitoringPublishedAt,portfolioPublished,pb2Published]=await Promise.all([
+     read(monitoringPath+'/published/updatedAt'),read('cbse/taskPB1PortfolioPublished'),read('cbse/taskPB2Published')
     ]);
-    return {...catalogue,...(monitoringPublishedAt?{monitoringPublishedAt}:{}),...(portfolioPublished===true?{portfolioPublished:true}:{})};
+    return {...catalogue,pb2Published:pb2Published===true,...(monitoringPublishedAt?{monitoringPublishedAt}:{}),...(portfolioPublished===true?{portfolioPublished:true}:{})};
    }
    const [monitoringUpdatedAt,retestPublished,portfolioPublished]=await Promise.all([read(monitoringPath+'/updatedAt'),read('cbse/taskRetest/published'),read('cbse/taskPB1PortfolioPublished')]);
    if(!input.operation||input.operation==='read')return {...taskView(stored,actor),staff:directory,classFigures:stored.classFigures||{},monitoringUpdatedAt,retestPublished:!!retestPublished,portfolioPublished:portfolioPublished===true};

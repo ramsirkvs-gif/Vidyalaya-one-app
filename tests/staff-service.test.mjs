@@ -1157,3 +1157,40 @@ test('Principal inspection chart shares observer portraits only and verifies for
  const shared=await service('inspection-share-read',{operation:'photos',shareToken});
  assert.deepEqual(shared.portraits,chart.portraits);
 });
+
+test('PB-2 preview uses the PB-1 roster and publishes only scoped, separate marks entry',async()=>{
+ const {data,service}=fixture(),{cbse}=data;
+ const section=cbse.draft.classes.X.sections.a;
+ section.subjects.english.code='184';
+ cbse.facultyDraft.classes.X.teachers.two={name:'Unassigned Teacher',designation:'TGT',status:'active'};
+ cbse.mission.allocations={eng:{classId:'X',sectionId:'a',subjectId:'english',staffId:'X:one'}};
+ const {pb1ApprovalKey,PB1_SAMAGAM_SOURCE}=await import('../cbse-academic-exam-kind.js');
+ const key='X:a:one',paperKey=pb1ApprovalKey('X','a','english');
+ cbse.mission.pb1Approvals={[paperKey]:{approvedAt:1,source:PB1_SAMAGAM_SOURCE,maximum:80,marks:{
+  [key]:{score:17,maximum:80,exam:{type:'PB-1',name:'PB-1',date:'2026-11-12'}}
+ }}};
+ const approvals=structuredClone(cbse.mission.pb1Approvals);
+ const principal=(operation,values={})=>service('task-principal',{exam:'pb2',operation,...values},'principal');
+ const teacher=(taskOperation,values={})=>service('pin-submit',{operation:'task-manager',exam:'pb2',taskOperation,staffId:'X:one',pin:'123',...values});
+ await service('set-pin',{staffId:'X:one',pin:'123'},'principal');
+ await service('set-pin',{staffId:'X:two',pin:'234'},'principal');
+ const preview=await principal('pb1-read');
+ assert.equal(preview.rows[0].before.score,17);
+ assert.equal(preview.rows[0].current,null);
+ assert.equal(preview.scopes[0].date,'2026-12-16');
+ await assert.rejects(teacher('pb1-read'),{status:403});
+ assert.equal((await service('task-read',{operation:'read'})).pb2Published,false);
+ await principal('pb2-publication',{published:true});
+ assert.equal((await service('task-read',{operation:'read'})).pb2Published,true);
+ const report=await teacher('pb1-read');
+ assert.deepEqual(report.rows.map(row=>row.key),preview.rows.map(row=>row.key));
+ const save={classId:'X',sectionId:'a',subjectId:'english',expectedRevision:report.revision,expectedMaximum:80,entries:[{key,mark:42,previous:null}]};
+ await assert.rejects(teacher('pb1-save',{...save,staffId:'X:two',pin:'234'}),/assigned teaching scope/);
+ const saved=await teacher('pb1-save',save);
+ assert.equal(saved.rows[0].before.score,17);
+ assert.equal(saved.rows[0].current.score,42);
+ assert.equal((await teacher('pb1-read')).rows[0].current.score,42);
+ assert.deepEqual(cbse.mission.pb1Approvals,approvals);
+ await principal('pb2-publication',{published:false});
+ await assert.rejects(teacher('pb1-save',save),{status:403});
+});

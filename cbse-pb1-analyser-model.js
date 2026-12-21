@@ -1,6 +1,7 @@
 import {studentIndex} from './cbse-mission-model.js';
 import {effectiveStudentMarks} from './cbse-maths-carryover.js';
 import {schoolPreboard1DateSheet} from './cbse-preboard1-datesheet.js';
+import {PREBOARD2_DATES} from './cbse-preboard2-datesheet.js';
 
 import {isMCQResult,isMonthlyResult,pb1ApprovalKey,pb1ResultBand,PB1_SAMAGAM_SOURCE} from './cbse-academic-exam-kind.js';
 
@@ -11,11 +12,13 @@ export function paperDiscussionComment(value=''){
  return value.trim();
 }
 
-export function pb1Scopes(draft,mission,staff,teacherIds,teacherIdentity=id=>id,checkers=()=>[]){
+export function pb1Scopes(draft,mission,staff,teacherIds,teacherIdentity=id=>id,checkers=()=>[],pb2=false){
  const allocations=Object.values(mission.allocations||{}),scopes=[],seen=new Set();
  for(const classId of ['X','XII']){
   if(!draft?.classes?.[classId])continue;
   for(const paper of schoolPreboard1DateSheet(draft,classId).rows){
+   const pb2Date=PREBOARD2_DATES[classId]?.[paper.codes[0]];
+   if(pb2&&!pb2Date)continue;
    for(const {sectionId,subjectId} of paper.subjectRefs){
     const section=draft.classes[classId].sections[sectionId],subject=section.subjects[subjectId];
     const key=JSON.stringify([classId,sectionId,subjectId]);
@@ -32,21 +35,22 @@ export function pb1Scopes(draft,mission,staff,teacherIds,teacherIdentity=id=>id,
     const approval=mission.pb1Approvals?.[pb1ApprovalKey(classId,sectionId,subjectId)];
     const samagamFinal=approval?.source===PB1_SAMAGAM_SOURCE;
     const approvedAt=approval?.approvedAt||0,discussionComment=approval?.discussionComment||'';
-    scopes.push({classId,sectionId,section:section.name,subjectId,subject:subject.name,paperName:paper.name,date:paper.date,code:paper.codes[0],maximum:samagamFinal?approval.maximum:paper.marks,samagamFinal,approvedAt,discussionComment,additional,
+    scopes.push({classId,sectionId,section:section.name,subjectId,subject:subject.name,paperName:paper.name,date:paper.date,code:paper.codes[0],maximum:!pb2&&samagamFinal?approval.maximum:paper.marks,samagamFinal,approvedAt,discussionComment,additional,
+     ...(pb2?{pb2Date}:{}),
      teachers:[...namedTeachers.values()],teacher:[...namedTeachers.values()].map(person=>person.name).join(' / ')});
    }
   }
  }
  return scopes;
 }
-export function pb1Report(draft,mission,staff,teacherIds,teacherIdentity,checkers){
- const scopes=pb1Scopes(draft,mission,staff,teacherIds,teacherIdentity,checkers),people=studentIndex(draft),byStudent={},rows=[];
+export function pb1Report(draft,mission,staff,teacherIds,teacherIdentity,checkers,pb2=false){
+ const scopes=pb1Scopes(draft,mission,staff,teacherIds,teacherIdentity,checkers,pb2),people=studentIndex(draft),byStudent={},rows=[];
  for(const [id,mark] of Object.entries(mission.marks||{}))(byStudent[mark.studentKey]??={})[id]=mark;
  for(const [scope,info] of scopes.entries()){
   const {classId,sectionId,subjectId,date}=info;
   for(const student of Object.values(people)){
    if(student.classId!==classId||student.sectionId!==sectionId||!student.subjects?.[subjectId])continue;
-   let before,current;
+   let before,current,second;
    for(const [id,mark] of Object.entries(effectiveStudentMarks(student,byStudent[student.key]))){
     const exam=mission.exams?.[mark.examId];
     if(mark.subjectId!==subjectId||!exam||exam.classId!==classId||isMCQResult(exam,mark))continue;
@@ -54,9 +58,11 @@ export function pb1Report(draft,mission,staff,teacherIds,teacherIdentity,checker
     const newer=other=>!other||exam.date>other.exam.date||exam.date===other.exam.date&&(mark.updatedAt||0)>=(other.updatedAt||0);
     if(exam.type==='PB-1'&&!mark.sourceSubjectId&&exam.date.startsWith(date.slice(0,7))){
      if(newer(current))current=item;
-    }else if(isMonthlyResult(exam,mark)&&exam.date<(exam.date.length===7?date.slice(0,7):date)&&newer(before))before=item;
+    }else if(pb2&&exam.type==='PB-2'&&!mark.sourceSubjectId&&exam.date===info.pb2Date&&newer(second))second=item;
+    else if(!pb2&&isMonthlyResult(exam,mark)&&exam.date<(exam.date.length===7?date.slice(0,7):date)&&newer(before))before=item;
    }
    if(info.approvedAt)current=mission.pb1Approvals[pb1ApprovalKey(classId,sectionId,subjectId)].marks?.[student.key];
+   if(pb2){before=current;current=second;}
    const result=mark=>{
     if(!mark)return null;
     const percentage=mark.absent?null:mark.score*100/mark.maximum;
@@ -70,7 +76,7 @@ export function pb1Report(draft,mission,staff,teacherIds,teacherIdentity,checker
   }
  }
  rows.sort((a,b)=>a.scope-b.scope||String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true})||a.name.localeCompare(b.name));
- return {revision:mission.revision||0,scopes,rows};
+ return {revision:mission.revision||0,scopes:pb2?scopes.map(({pb2Date,...scope})=>({...scope,date:pb2Date,samagamFinal:false,approvedAt:0,discussionComment:''})):scopes,rows};
 }
 export function pb1CategoryCounts(rows,key){
  const counts={critical:0,red:0,yellow:0,pass:0,green:0,absent:0,missing:0,appeared:0};

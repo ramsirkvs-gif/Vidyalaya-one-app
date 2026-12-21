@@ -1017,7 +1017,7 @@ async function openDailyPending(){
 
 function drawPrincipal(){if(suppliedFigures&&Object.hasOwn(store.tasks||{},suppliedFigures.taskId)){const task=store.tasks[suppliedFigures.taskId];task.draft.headers={...task.draft.headers,...suppliedFigures.headers};task.summary=taskSummary(task);}host.replaceChildren(el('h2','Create and manage tasks'));host.append(el('p','1. Create task → 2. Select classes → 3. Assign teachers → 4. Prepare shared questions → 5. Save and publish → 6. Track submissions.','task-flow-guide'));
  if(suppliedFigures){const banner=el('p',Object.keys(suppliedFigures.headers).length+(Object.hasOwn(store.tasks||{},suppliedFigures.taskId)?' supplied class rows are loaded into the shared draft. Review the figures, assign teachers, then Save and publish task.':' supplied class rows are ready. Create the Task 1 draft to load them.'),'task-import-ready');host.append(banner);}if(suppliedFiguresError)host.append(el('p',suppliedFiguresError,'task-error'));
- const actions=el('div',undefined,'task-actions');actions.append(button('Create Task 1 unpublished draft',async()=>{if(!discard())return;await admin({operation:'create-task1'});openPrincipalTask('task1',store.tasks.task1);message('Task 1 is an unpublished draft unless it was previously published. Existing content is preserved.');}),button('Create another task',()=>{if(!discard())return;newTask();}),button('Refresh tasks',async()=>{if(!discard())return;await admin({operation:'read'});drawPrincipal();}));actions.firstElementChild.hidden=!!store.tasks?.task1;actions.prepend(button('PB-1 Marks and Freeze Report',openPB1FreezeReport),button('Daily pending list',openDailyPending));host.append(actions);catalogue(host);drawAnalyserCards();}
+ const actions=el('div',undefined,'task-actions');actions.append(button('Create Task 1 unpublished draft',async()=>{if(!discard())return;await admin({operation:'create-task1'});openPrincipalTask('task1',store.tasks.task1);message('Task 1 is an unpublished draft unless it was previously published. Existing content is preserved.');}),button('Create another task',()=>{if(!discard())return;newTask();}),button('Refresh tasks',async()=>{if(!discard())return;await admin({operation:'read'});drawPrincipal();}));actions.firstElementChild.hidden=!!store.tasks?.task1;actions.prepend(button('PB-1 Marks and Freeze Report',openPB1FreezeReport),button('Daily pending list',openDailyPending));host.append(actions);host.append(button('PB-2 marks · Preview and publish',openPB2Publication));catalogue(host);drawAnalyserCards();}
 let excelLoading;
 async function taskExcel(){if(globalThis.ExcelJS&&globalThis.JSZip)return {ExcelJS:globalThis.ExcelJS,JSZip:globalThis.JSZip};excelLoading||=Promise.all([['ExcelJS','vendor/exceljs/exceljs.min.js'],['JSZip','vendor/mcq/jszip.min.js']].map(([name,src])=>globalThis[name]?Promise.resolve():new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>{excelLoading=null;reject(Error('Excel reader could not load. Retry the import.'));};document.head.append(script);}))).then(()=>({ExcelJS:globalThis.ExcelJS,JSZip:globalThis.JSZip}));return excelLoading;}
 function fixedClassQuestions(parent,headers={}){parent.replaceChildren();let number=0;for(const [key,label]of Object.entries(TASK_HEADERS)){const item=el('div',undefined,'task-fixed-question');item.dataset.fixedQuestion=key;item.append(el('small','Q'+(++number)+' · View only'),el('span',label),el('strong',String(headers[key]??'Unprovided'),headers[key]==null?'task-header-missing':undefined));parent.append(item);}}
@@ -1308,8 +1308,8 @@ async function downloadHQVerification(verification,paper){
 }
 
 async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=false,returnTo){
- const classIX=examId==='class-ix';
- const exam=classIX?{title:'Class IX Pre-Annual Wisdom Analyser',short:'Pre-Annual',current:'Pre-Annual Exam',previous:CLASS_IX_EXAM.previous,baseline:CLASS_IX_EXAM.baseline,classId:'IX',classes:'Class IX'}:examId==='half-yearly'?HALF_YEARLY_ANALYSER:PB1_ANALYSER;
+ const classIX=examId==='class-ix',pb2=examId==='pb2';
+ const exam=pb2?{title:'PB-1 vs PB-2 · Classes X & XII',short:'PB-2',current:'Preboard 2',previous:'Preboard 1',baseline:'PB-1',classes:'Classes X and XII'}:classIX?{title:'Class IX Pre-Annual Wisdom Analyser',short:'Pre-Annual',current:'Pre-Annual Exam',previous:CLASS_IX_EXAM.previous,baseline:CLASS_IX_EXAM.baseline,classId:'IX',classes:'Class IX'}:examId==='half-yearly'?HALF_YEARLY_ANALYSER:PB1_ANALYSER;
  const openExam=(entry=false)=>openPB1Analyser(entry,examId);
  const asPrincipal=principal;
  if(!asPrincipal&&remedial){
@@ -1346,7 +1346,7 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
   const readOperation=asPrincipal&&examId==='half-yearly'?'half-yearly-reopen-once':'pb1-read';
   const data=savedReport||await send(readOperation,{},pin);
   if(remedial){drawClassIXRemedial(data,drawClassIXExam);return;}
-  const setup=asPrincipal&&examId?revision=>{
+  const setup=asPrincipal&&examId&&!pb2?revision=>{
    const panel=halfYearlyImportPanel(data.roster,async csv=>{
     const imported=await send('half-yearly-import',{csv,expectedRevision:revision()});
     await open('', '', imported);
@@ -1388,13 +1388,13 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
    await downloadTaskWorkbook(buildXISamagamWorkbook(ExcelJS,latest,rollTimestamp(fetchedAt)),
     'Class-XI-Half-Yearly-Result-Analysis-'+date+'-IST.xlsx');
   }:undefined;
-  renderPB1Analyser(host,data,{button,run,exam,setup,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadXISamagam,downloadMarks:asPrincipal&&!classIX?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,paired:classIX,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?(examId==='half-yearly'?'Back to Half-Yearly task':'Back to PB-1 report'):classIX?'Back to Task 3':undefined,
-   back:()=>{if(discard())return returnTo?returnTo():classIX?drawClassIXExam():asPrincipal?drawPrincipal():openExam();},
-   unfreeze:asPrincipal?async({classId,sectionId,subjectId},expectedRevision)=>{
+  renderPB1Analyser(host,data,{button,run,exam,setup,unfreezeAll,readXIStreamMarks,downloadXIStreamMarks,downloadXISamagam,downloadMarks:asPrincipal&&!classIX&&!pb2?()=>openExamMarksDownload(examId==='half-yearly'?'XI':'X'):undefined,teacher:!asPrincipal,entryOnly,paired:classIX,requestedPaper,hqVerification:!examId&&data.hqVerification?.groups.length?data.hqVerification:undefined,downloadHQVerification,backLabel:returnTo?(pb2?'Back to PB-2 preview':examId==='half-yearly'?'Back to Half-Yearly task':'Back to PB-1 report'):classIX?'Back to Task 3':undefined,
+   back:()=>{if(discard())return returnTo?returnTo():classIX?drawClassIXExam():asPrincipal?drawPrincipal():pb2?drawStaff():openExam();},
+   unfreeze:asPrincipal&&!pb2?async({classId,sectionId,subjectId},expectedRevision)=>{
     const result=await send('pb1-unfreeze',{classId,sectionId,subjectId,expectedRevision});
     message(exam.current+' marks reopened for correction.');return result;
    }:undefined,
-   approve:asPrincipal?async({classId,sectionId,subjectId,freezeToken},expectedRevision,discussionComment)=>{
+   approve:asPrincipal&&!pb2?async({classId,sectionId,subjectId,freezeToken},expectedRevision,discussionComment)=>{
     const result=await send('pb1-approve',{classId,sectionId,subjectId,expectedRevision,discussionComment,freezeToken});
     message(exam.current+' marks approved and frozen.'+(exam.mission?' Mission 100 now uses them for this paper.':''));return result;
    }:undefined,
@@ -1408,7 +1408,7 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
  const login=form(),card=el('section',undefined,'task-card pb1-marks-login');
  card.append(el('h2',classIX?'Enter Pre-Annual Marks':'Update '+exam.short+' marks'));
  if(teachers.length){
-  const person=field(login,classIX?'Select your name':'Evaluator or cross-checker','pb1-teacher','select'),pin=field(login,'Personal PIN','pb1-pin','password');
+  const person=field(login,classIX||pb2?'Select your name':'Evaluator or cross-checker','pb1-teacher','select'),pin=field(login,'Personal PIN','pb1-pin','password');
   options(person,[['','Choose your name'],...teachers.map(({id,name})=>[id,name])],'');
   person.required=pin.required=true;pin.inputMode='numeric';pin.autocomplete='off';
   login.append(el('button','Open marks entry'));
@@ -1417,13 +1417,38 @@ async function openPB1Analyser(entryOnly=false,examId,requestedPaper,remedial=fa
  }else if(paperCount===0){
   card.append(el('p',classIX?'The list opens after the Principal imports the Class IX roster and PT-2 marks.':'Class XI marks entry opens after the Principal imports the roster and PT-1 marks in the XI Half-Yearly Analyser.'));
  }else card.append(el('p','No evaluators or cross-checkers are assigned to '+exam.current+' papers.'));
- host.replaceChildren(button(classIX?'Back to Task 3':'Back to Wisdom Analyser',()=>{
-  if(discard())return classIX?drawClassIXExam():openExam();
+ host.replaceChildren(button(pb2?'Back to Task list':classIX?'Back to Task 3':'Back to Wisdom Analyser',()=>{
+  if(discard())return classIX?drawClassIXExam():pb2?drawStaff():openExam();
  }),card);
+}
+async function openPB2Publication(){
+ const send=(operation,values={})=>request({action:'task-principal',exam:'pb2',operation,...values},true);
+ const [data,publication]=await Promise.all([send('pb1-read'),send('pb2-publication')]);
+ const card=el('section',undefined,'task-card');
+ card.append(el('h2','PB-2 marks · Principal preview'));
+ const count=data.rows.filter(row=>row.before).length;
+ card.append(el('p',data.scopes.length+' papers · '+data.rows.length+' student-paper entries · '+count+' PB-1 results available for comparison.'));
+ const checks=el('ul');
+ for(const [index,paper] of data.scopes.entries()){
+  const rows=data.rows.filter(row=>row.scope===index);
+  const missing=rows.filter(row=>!row.before).length;
+  checks.append(el('li',['Class '+paper.classId+' '+paper.section,paper.subject,paper.date,'Maximum '+paper.maximum,
+   paper.teacher||'Teacher assignment missing',rows.length+' students',missing+' PB-1 results missing'].join(' · ')));
+ }
+ card.append(checks);
+ const status=el('p',publication.published?'Published for teachers.':'Awaiting your publication.');
+ status.setAttribute('role','status');
+ card.append(status,button('Preview student lists and comparison',()=>openPB1Analyser(true,'pb2',undefined,false,openPB2Publication)),
+  button(publication.published?'Unpublish PB-2 strip':'Publish PB-2 strip',async()=>{
+   if(!publication.published&&!data.rows.length)throw Error('Check the PB-2 roster before publishing.');
+   await send('pb2-publication',{published:!publication.published});
+   await openPB2Publication();
+  }));
+ host.replaceChildren(button('Back to Task Manager',drawPrincipal),card);
 }
 function drawAnalyserCards(){
  const cards=el('div',undefined,'task-analyser-cards');
- for(const [exam,examId] of [[PB1_ANALYSER,undefined],[HALF_YEARLY_ANALYSER,'half-yearly']]){
+ for(const [exam,examId] of [...(principal?[]:[[PB1_ANALYSER,undefined]]),[HALF_YEARLY_ANALYSER,'half-yearly']]){
   const card=el('section',undefined,'task-card pb1-analyser');
   const label=examId?'Open XI Half-Yearly Analyser':'Open Wisdom Analyser';
   const actions=el('div',undefined,'task-actions');
@@ -2390,6 +2415,7 @@ function drawStaff(){
   .sort(([,a],[,b])=>TASK_PRIORITIES.indexOf(a.priority)-TASK_PRIORITIES.indexOf(b.priority));
  const list=el('ol',undefined,'task-stage-list');
  for(const [number,title,status,style,open] of [
+  ...(store.pb2Published?[['Classes X & XII','PB-2 marks upload and comparison','Open','running',()=>openPB1Analyser(true,'pb2')]]:[]),
   ['Task 3','Class IX Pre-Annual Exam','Running','upcoming',drawClassIXExam],
   ['Task 5',PB1_CONFERENCE_TITLE,store.portfolioPublished?'Running':'Awaiting publication',store.portfolioPublished?'running':'upcoming',openSupportPortfolio],
   ['Task 6',ATTENDANCE_TASK_TITLE,'October and November','upcoming',openTask6],
