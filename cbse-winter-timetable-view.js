@@ -66,7 +66,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
   catch(error){downloadStatus.textContent=error.message;downloadStatus.hidden=false;}
   finally{download.disabled=false;}
  };
- parent.append(download,downloadStatus,controls);
+ parent.append(controls);
  const label=el('label','Choose teaching day'),day=el('select');
  day.name='winter-day';
  options(day,WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)]),String(attendance.state.winterDay||1));
@@ -76,7 +76,11 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
  const details=el('section');
  details.id='winter-class-details';
  details.append(label,tableHost,attendanceHost);
- parent.append(details);
+ const downloads=el('div',undefined,'winter-shortcuts winter-downloads');
+ const classXIIDownload=el('button','Class XII timetable PDF · Awaiting timetable');
+ classXIIDownload.type='button';classXIIDownload.disabled=true;
+ downloads.append(download,classXIIDownload);
+ parent.append(details,downloads,downloadStatus);
 
  function canChange(){
   if(document.documentElement.dataset.portalBusy==='true')return false;

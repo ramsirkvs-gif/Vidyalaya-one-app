@@ -256,7 +256,7 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
  color:white;
 }
 @media(max-width:480px) {
- .winter-shortcuts {grid-template-columns:1fr}
+ .winter-shortcuts:not(.winter-downloads) {grid-template-columns:1fr}
 }
 
 .study-material-report-actions {
