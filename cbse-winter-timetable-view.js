@@ -158,7 +158,14 @@ function renderClassXIITimetable(parent){
  open(0);
 }
 
-export function renderWinterTimetable(parent,{draft,attendance,initialClass,academicProgress}){
+const winterSelectionKey='mission.winter.attendance.selection';
+
+function readWinterSession(key){
+ try{return JSON.parse(sessionStorage.getItem(key));}
+ catch{return null;}
+}
+
+export function renderWinterTimetable(parent,{draft,attendance,initialClass,initialDay,academicProgress}){
  parent.dataset.winterTimetable='true';
  parent.append(el('h2',WINTER_TITLE),el('p','23 December 2026–1 January 2027'));
  const controls=el('div',undefined,'winter-shortcuts winter-overview');
@@ -172,7 +179,10 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
  }
 
  const classControls=el('div',undefined,'winter-shortcuts winter-overview'),classButtons=new Map();
- let selectedClass=['X','XII'].includes(initialClass)?initialClass:'';
+ const today=examCentreToday(Date.now());
+ const savedSelection=readWinterSession(winterSelectionKey);
+ const lastClass=savedSelection?.classId;
+ let selectedClass=['X','XII'].includes(initialClass)?initialClass:['X','XII'].includes(lastClass)?lastClass:'';
  for(const classId of ['X','XII']){
   const button=el('button','Winter Break TT – Class '+classId+' & Take Attendance and Print');
   button.type='button';
@@ -203,9 +213,10 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
  parent.append(controls);
  const label=el('label','Choose teaching day'),day=el('select');
  day.name='winter-day';
- const today=examCentreToday(Date.now());
  const defaultDay=WINTER_DAYS.find(item=>item.date===today)?.day||1;
- options(day,[['mock','Today · Mock attendance practice'],...WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)])],String(attendance.state.winterDay||defaultDay));
+ const restoredDay=savedSelection?.day==='mock'&&savedSelection.date!==today?'':savedSelection?.day;
+ options(day,[['mock','Today · Mock attendance practice'],...WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)])],
+  String(initialDay||restoredDay||attendance.state.winterDay||defaultDay));
  let selectedDay=day.value;
  label.append(day);
  const tableHost=el('section');
@@ -245,6 +256,9 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
   return !parent.querySelector('[data-portal-dirty="true"]')||window.confirm('Discard unsaved attendance and change the register?');
  }
  function draw(){
+  try{
+   sessionStorage.setItem(winterSelectionKey,JSON.stringify({classId:selectedClass,day:day.value,date:today}));
+  }catch{}
   for(const [classId,button] of classButtons)button.setAttribute('aria-expanded',String(classId===selectedClass));
   details.hidden=!selectedClass;
   attendanceHost.remove();
@@ -253,8 +267,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
   if(day.value==='mock'){
    const practiceDay=WINTER_DAYS[0];
    const row=winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+practiceDay.day});
-   const mockRegisters=attendance.state.winterMockRegisters??={};
-   let register;
+   let register,storageKey;
    attendanceHost=el('section');
    details.append(attendanceHost);
    renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',mock:true,
@@ -262,14 +275,19 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
     row:{...row,name:'Mock practice · Class '+selectedClass},
     read:async scope=>{
      const {paper,students,serverDate}=await attendance.read(scope);
-     const key=serverDate+'|'+row.classId;
-     register=mockRegisters[key]??={records:{},revision:0,date:serverDate};
+     storageKey='mission.winter.mock.'+row.classId;
+     const saved=readWinterSession(storageKey);
+     register=saved?.date===serverDate?saved:{records:{},revision:0,date:serverDate};
      return {paper:{...paper,date:serverDate,mock:true},students,serverDate,
       records:register.records,revision:register.revision};
     },
     save:async ({changes})=>{
-     for(const {studentKey,status} of changes)register.records[studentKey]={status};
-     register.revision++;
+     const records={...register.records};
+     for(const {studentKey,status} of changes)records[studentKey]={status};
+     const next={...register,records,revision:register.revision+1};
+     try{sessionStorage.setItem(storageKey,JSON.stringify(next));}
+     catch{throw Error('This browser could not keep the mock attendance after a refresh. Your changes are still on screen.');}
+     register=next;
      return {ok:true,serverDate:register.date,records:register.records,revision:register.revision};
     }});
    return;
