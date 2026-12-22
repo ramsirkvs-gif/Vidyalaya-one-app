@@ -249,7 +249,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
   finally{classXIIDownload.disabled=false;}
  };
  downloads.append(download,classXIIDownload);
- parent.append(details,downloads,downloadStatus);
+ parent.append(downloads,downloadStatus,details);
 
  const reportBands=new Map();
  function reportFor(classId,pattern){
