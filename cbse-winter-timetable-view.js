@@ -182,9 +182,13 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
  const today=examCentreToday(Date.now());
  const savedSelection=readWinterSession(winterSelectionKey);
  const lastClass=savedSelection?.classId;
- let selectedClass=['X','XII'].includes(initialClass)?initialClass:['X','XII'].includes(lastClass)?lastClass:'';
- for(const classId of ['X','XII']){
-  const button=el('button','Winter Break TT – Class '+classId+' & Take Attendance and Print');
+ let selectedClass=['X','XII'].includes(initialClass)?initialClass:['X','XII','both'].includes(lastClass)?lastClass:'';
+ for(const [classId,title] of [
+  ['X','Winter Break TT – Class X & Take Attendance and Print'],
+  ['XII','Winter Break TT – Class XII & Take Attendance and Print'],
+  ['both','Class X and XII attendance side by side']
+ ]){
+  const button=el('button',title,classId==='both'?'winter-combined-button':undefined);
   button.type='button';
   button.setAttribute('aria-controls','winter-class-details');
   button.onclick=()=>{
@@ -220,7 +224,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
  let selectedDay=day.value;
  label.append(day);
  const tableHost=el('section');
- let attendanceHost=el('section');
+ const attendanceHost=el('div');
  const details=el('section');
  details.id='winter-class-details';
  details.append(label,tableHost,attendanceHost);
@@ -255,24 +259,14 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   if(document.documentElement.dataset.portalBusy==='true')return false;
   return !parent.querySelector('[data-portal-dirty="true"]')||window.confirm('Discard unsaved attendance and change the register?');
  }
- function draw(){
-  try{
-   sessionStorage.setItem(winterSelectionKey,JSON.stringify({classId:selectedClass,day:day.value,date:today}));
-  }catch{}
-  for(const [classId,button] of classButtons)button.setAttribute('aria-expanded',String(classId===selectedClass));
-  details.hidden=!selectedClass;
-  attendanceHost.remove();
-  tableHost.replaceChildren();
-  if(!selectedClass)return;
+ function renderRegister(host,classId,teachingDay){
   if(day.value==='mock'){
    const practiceDay=WINTER_DAYS[0];
-   const row=winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+practiceDay.day});
+   const row=winterAttendanceDay(draft,{classId,paperId:'winter|'+classId+'|'+practiceDay.day});
    let register,storageKey;
-   attendanceHost=el('section');
-   details.append(attendanceHost);
-   renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',mock:true,
-    ...reportOptions(selectedClass),
-    row:{...row,name:'Mock practice · Class '+selectedClass},
+   renderExamCentreAttendance(host,{...attendance,exam:'winter',mock:true,
+    ...reportOptions(classId),
+    row:{...row,name:'Mock practice · Class '+classId},
     read:async scope=>{
      const {paper,students,serverDate}=await attendance.read(scope);
      storageKey='mission.winter.mock.'+row.classId;
@@ -292,9 +286,31 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
     }});
    return;
   }
-  attendance.state.winterDay=Number(day.value);
-  const d=WINTER_DAYS[attendance.state.winterDay-1];
-  if(selectedClass==='X'){
+  renderExamCentreAttendance(host,{...attendance,exam:'winter',...reportOptions(classId),
+   row:winterAttendanceDay(draft,{classId,paperId:'winter|'+classId+'|'+teachingDay.day})});
+ }
+ function draw(){
+  try{
+   sessionStorage.setItem(winterSelectionKey,JSON.stringify({classId:selectedClass,day:day.value,date:today}));
+  }catch{}
+  for(const [classId,button] of classButtons)button.setAttribute('aria-expanded',String(classId===selectedClass));
+  details.hidden=!selectedClass;
+  attendanceHost.replaceChildren();
+  attendanceHost.classList.toggle('winter-combined-attendance',selectedClass==='both');
+  tableHost.replaceChildren();
+  if(!selectedClass)return;
+  const mock=day.value==='mock';
+  if(!mock)attendance.state.winterDay=Number(day.value);
+  const d=WINTER_DAYS[(attendance.state.winterDay||defaultDay)-1];
+  if(selectedClass==='both'){
+   for(const classId of ['X','XII']){
+    const host=el('section');
+    attendanceHost.append(host);
+    renderRegister(host,classId,d);
+   }
+   return;
+  }
+  if(!mock&&selectedClass==='X'){
    const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table winter-period-table'),head=el('thead'),row=el('tr');
    table.append(el('caption','Class X · Day '+d.day+' · '+boardDateLabel(d.date)+' · Break 11:00–11:30 a.m. IST'));
    for(const title of ['Class',...WINTER_PERIODS])row.append(el('th',title));
@@ -310,13 +326,12 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
    table.append(body);
    scroll.append(table);
    tableHost.append(scroll,el('p',historyDuty(d)));
-  }else{
+  }else if(!mock){
    renderClassXIITimetable(tableHost);
   }
-  attendanceHost=el('section');
-  details.append(attendanceHost);
-  renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',...reportOptions(selectedClass),
-   row:winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+d.day})});
+  const host=el('section');
+  attendanceHost.append(host);
+  renderRegister(host,selectedClass,d);
  }
  day.onchange=()=>{
   if(!canChange()){day.value=selectedDay;return;}

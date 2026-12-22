@@ -399,3 +399,23 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
 .winter-call-student {padding:6px 0}
 .winter-call-student + .winter-call-student {border-top:1px solid #d9e5e0}
 .winter-call-student .band {font-size:.8em;margin:2px 0 4px}
+
+.winter-combined-button {grid-column:1/-1}
+.winter-combined-attendance {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:12px;
+ margin-top:14px;
+}
+.winter-combined-attendance > section {
+ min-width:0;
+ padding:12px;
+ border:1px solid #aac8e5;
+ border-radius:10px;
+ background:#fff;
+}
+.winter-combined-attendance .exam-attendance-list {grid-template-columns:1fr}
+.winter-combined-attendance .board-formal-table {min-width:405px}
+@media(max-width:760px) {
+ .winter-combined-attendance {grid-template-columns:1fr}
+}
