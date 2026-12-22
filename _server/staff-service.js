@@ -1360,14 +1360,17 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    }
    const {classId,subject}=input;
    let groups;
-   try{groups=studyMaterialSubjects(await read('cbse/draft'),classId);}
+   try{groups=studyMaterialSubjects(await read('cbse/draft'),classId,{combineMaths:input.rosterOnly===true});}
    catch(e){throw new AccessError(e.message,400);}
    const subjects=[...groups].map(([key,{name}])=>[key,name]).sort((a,b)=>a[1].localeCompare(b[1]));
    if(!subject)return {subjects};
    const group=groups.get(subject);
    if(!group)throw new AccessError('Choose a subject offered in this class.',400);
-   const students=[...group.students.values()].sort((a,b)=>a.section.localeCompare(b.section)||
-    String(a.roll||'').localeCompare(String(b.roll||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
+   const byRoll=(a,b)=>String(a.roll||'').localeCompare(String(b.roll||''),undefined,{numeric:true});
+   const bySection=(a,b)=>a.section.localeCompare(b.section);
+   const rollFirst=input.rosterOnly===true&&classId==='X'&&subject==='MATHS';
+   const students=[...group.students.values()].sort((a,b)=>
+    (rollFirst?byRoll(a,b)||bySection(a,b):bySection(a,b)||byRoll(a,b))||a.name.localeCompare(b.name));
    if(input.rosterOnly===true)return {students};
    const scope=createHash('sha256').update(subject).digest('hex');
    const [records,staff,access]=await Promise.all([read('cbse/studyMaterialDistribution/'+classId+'/'+scope),directoryStaff(),read('cbse/staffAccess')]);

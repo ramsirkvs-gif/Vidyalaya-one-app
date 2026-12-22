@@ -24,7 +24,7 @@ export function renderStudyMaterial(parent,{read}){
   subjectInput.disabled=download.disabled=true;
   status.textContent='Loading subjects…';
   try{
-   const {subjects}=await read({classId:classInput.value});
+   const {subjects}=await read({classId:classInput.value,rosterOnly:true});
    if(ticket!==sequence||!parent.isConnected)return;
    options(subjectInput,[['','Select subject'],...subjects]);
    subjectInput.disabled=!subjects.length;

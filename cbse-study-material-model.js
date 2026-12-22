@@ -2,7 +2,7 @@ import {studentIndex} from './cbse-mission-model.js';
 
 export const studyMaterialClasses=['X','XII'];
 
-export function studyMaterialSubjects(draft,classId){
+export function studyMaterialSubjects(draft,classId,{combineMaths=false}={}){
  if(!studyMaterialClasses.includes(classId))throw Error('Choose Class X or XII.');
  const groups=new Map();
  for(const student of Object.values(studentIndex(draft))){
@@ -10,8 +10,10 @@ export function studyMaterialSubjects(draft,classId){
   for(const [id,enrolled] of Object.entries(student.subjects||{})){
    const name=student.subjectCatalog[id]?.name?.trim();
    if(!enrolled||!name)continue;
-   const key=name.replace(/\s+/g,' ').toLocaleUpperCase('en-IN');
-   if(!groups.has(key))groups.set(key,{name,students:new Map()});
+   const normalized=name.replace(/\s+/g,' ').toLocaleUpperCase('en-IN');
+   const combined=combineMaths&&classId==='X'&&/^(MATHS|MATHEMATICS)( (BASIC|STANDARD))?$/.test(normalized);
+   const key=combined?'MATHS':normalized;
+   if(!groups.has(key))groups.set(key,{name:combined?'Maths':name,students:new Map()});
    groups.get(key).students.set(student.key,{key:student.key,name:student.name,section:student.section,roll:student.roll});
   }
  }
