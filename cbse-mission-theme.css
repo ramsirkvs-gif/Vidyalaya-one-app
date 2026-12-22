@@ -395,3 +395,7 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
 @media(max-width:760px) {
  .winter-teacher-duties {grid-template-columns:1fr}
 }
+
+.winter-call-student {padding:6px 0}
+.winter-call-student + .winter-call-student {border-top:1px solid #d9e5e0}
+.winter-call-student .band {font-size:.8em;margin:2px 0 4px}

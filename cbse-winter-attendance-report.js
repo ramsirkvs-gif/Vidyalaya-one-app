@@ -1,7 +1,9 @@
 import {boardDateLabel,schoolBoardDateSheet} from './cbse-board-datesheet-model.js';
 import {contactNumbers,dialNumber} from './cbse-contact-model.js';
 import {el} from './cbse-ui.js';
-import {isWinterAttendanceTarget} from './cbse-winter-timetable.js';
+
+const performanceLabels={critical:'Critical Fail',red:'Fail',yellow:'Borderline'};
+const performanceOrder=Object.keys(performanceLabels);
 
 const subjectOrder=new Map([['Mathematics',0],['Science',1],['Artificial Intelligence',3]]);
 const subjectRank=subject=>subjectOrder.get(subject)??2;
@@ -40,12 +42,15 @@ export function winterAttendanceReportRows({subjects,students,records,academicBa
   let targetPresent=0,otherPresent=0;
   const targetAbsent=[];
   for(const student of subjectStudents){
-   const target=[...enrolled.get(student.key)].some(id=>isWinterAttendanceTarget(academicBand(student.key,id)));
    const status=records[student.key]?.status;
-   if(target&&status==='reported')targetPresent++;
-   if(target&&status==='not-reported')targetAbsent.push(student);
-   if(!target&&status==='reported')otherPresent++;
+   if(status!=='reported'&&status!=='not-reported')continue;
+   const bands=[...enrolled.get(student.key)].map(id=>academicBand(student.key,id));
+   const band=performanceOrder.find(value=>bands.includes(value));
+   if(band&&status==='reported')targetPresent++;
+   if(band&&status==='not-reported')targetAbsent.push({student,band});
+   if(!band&&status==='reported')otherPresent++;
   }
+  targetAbsent.sort((a,b)=>performanceOrder.indexOf(a.band)-performanceOrder.indexOf(b.band));
   return {subject,rosterSize:subjectStudents.length,targetPresent,targetAbsent,otherPresent};
  });
 }
@@ -69,9 +74,11 @@ export function renderWinterAttendanceReport(parent,{paper,...options}){
   else if(!row.targetAbsent.length)calls.textContent='No students marked absent';
   else{
    const list=el('details');list.append(el('summary','View call links ('+row.targetAbsent.length+')'));
-   for(const student of row.targetAbsent){
+   for(const {student,band} of row.targetAbsent){
+    const entry=el('div',undefined,'winter-call-student');
+    entry.append(el('div',student.name+' · '+student.classId+'-'+student.section),
+     el('small',performanceLabels[band],'band '+band));
     const line=el('div',undefined,'contact-number-actions');
-    line.append(el('span',student.name+' · '+student.classId+'-'+student.section));
     const numbers=contactNumbers(student.contact).filter(number=>dialNumber(number.phone));
     for(const number of numbers){
      const call=el('a','Call '+number.label,'button');
@@ -80,7 +87,8 @@ export function renderWinterAttendanceReport(parent,{paper,...options}){
      line.append(call);
     }
     if(!numbers.length)line.append(el('small','No phone number saved'));
-    list.append(line);
+    entry.append(line);
+    list.append(entry);
    }
    calls.append(list);
   }
