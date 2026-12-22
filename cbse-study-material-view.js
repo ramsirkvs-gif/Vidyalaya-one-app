@@ -15,7 +15,15 @@ export function renderStudyMaterial(parent,{read}){
  status.setAttribute('role','status');
  download.type='button';
  download.disabled=true;
- parent.append(el('h2','Study Material Distribution'),filters,download,status);
+ const upload=el('a','Upload signed sheet and distribution group photo to Google Drive','button');
+ Object.assign(upload,{
+  href:'https://drive.google.com/drive/folders/1OhWmofbDO02G8kaSnZu41PdSGQMOLl22',
+  target:'_blank',
+  rel:'noopener noreferrer'
+ });
+ const actions=el('div',undefined,'study-material-report-actions');
+ actions.append(download,upload);
+ parent.append(el('h2','Study Material Distribution'),filters,actions,status);
  let sequence=0,downloading=false;
 
  async function loadSubjects(){
