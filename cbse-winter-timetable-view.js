@@ -223,7 +223,8 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
  day.name='winter-day';
  const today=examCentreToday(Date.now());
  const defaultDay=WINTER_DAYS.find(item=>item.date===today)?.day||1;
- options(day,WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)]),String(attendance.state.winterDay||defaultDay));
+ options(day,[['mock','Today · Mock attendance practice'],...WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)])],String(attendance.state.winterDay||defaultDay));
+ let selectedDay=day.value;
  label.append(day);
  const tableHost=el('section');
  let attendanceHost=el('section');
@@ -262,6 +263,30 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
   attendanceHost.remove();
   tableHost.replaceChildren();
   if(!selectedClass)return;
+  if(day.value==='mock'){
+   const practiceDay=WINTER_DAYS[0];
+   const row=winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+practiceDay.day});
+   const mockRegisters=attendance.state.winterMockRegisters??={};
+   let register;
+   attendanceHost=el('section');
+   details.append(attendanceHost);
+   renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',mock:true,
+    academicBand:bandForReport,attendanceReport:reportFor(selectedClass,practiceDay.pattern),
+    row:{...row,name:'Mock practice · Class '+selectedClass},
+    read:async scope=>{
+     const {paper,students,serverDate}=await attendance.read(scope);
+     const key=serverDate+'|'+row.classId;
+     register=mockRegisters[key]??={records:{},revision:0,date:serverDate};
+     return {paper:{...paper,date:serverDate,mock:true},students,serverDate,
+      records:register.records,revision:register.revision};
+    },
+    save:async ({changes})=>{
+     for(const {studentKey,status} of changes)register.records[studentKey]={status};
+     register.revision++;
+     return {ok:true,serverDate:register.date,records:register.records,revision:register.revision};
+    }});
+   return;
+  }
   attendance.state.winterDay=Number(day.value);
   const d=WINTER_DAYS[attendance.state.winterDay-1];
   if(selectedClass==='X'){
@@ -289,7 +314,8 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
    row:winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+d.day})});
  }
  day.onchange=()=>{
-  if(!canChange()){day.value=String(attendance.state.winterDay||defaultDay);return;}
+  if(!canChange()){day.value=selectedDay;return;}
+  selectedDay=day.value;
   draw();
  };
  draw();
