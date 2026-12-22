@@ -2,6 +2,7 @@ import {el,options} from './cbse-ui.js';
 import {WINTER_TITLE,WINTER_PERIODS,WINTER_TIMETABLE,WINTER_DAYS,winterAttendanceDay} from './cbse-winter-timetable.js';
 import {renderExamCentreAttendance} from './cbse-exam-centre-view.js';
 import {WINTER_XII_TIMETABLE,WINTER_XII_PERIODS,WINTER_XII_TEACHERS,WINTER_XII_HISTORY_INVIGILATORS} from './cbse-winter-xii-timetable.js';
+import {renderWinterAttendanceReport} from './cbse-winter-attendance-report.js';
 import {boardDateLabel} from './cbse-board-datesheet-model.js';
 
 const historyDuty=day=>WINTER_XII_HISTORY_INVIGILATORS[day.pattern]+' · 8:00–9:00 a.m. · XII D+E History writing practice / MCQ test · XII-E';
@@ -100,6 +101,24 @@ for(const day of WINTER_DAYS){
  }
 }
 
+function winterReportGroups(classId,pattern){
+ if(classId==='X'){
+  const subjects={Maths:['Mathematics',['041','241']],Science:['Science',['086']],SST:['Social Science',['087']],
+   'AI Class / Writing Practice / MCQ Test':['Artificial Intelligence',['417']]};
+  return Object.entries(WINTER_TIMETABLE[pattern]).flatMap(([section,lessons])=>lessons.flatMap(lesson=>{
+   const [activity,staff]=lesson.split(' – ');
+   const mapped=subjects[activity];
+   return mapped?[{subject:mapped[0],codes:mapped[1],sections:[section],teacher:classXTeacherNames[staff]||staff}]:[];
+  }));
+ }
+ const subjects={'042':'Physics','843':'Artificial Intelligence','027':'History','041':'Mathematics','030':'Economics',
+  '028':'Political Science','043':'Chemistry','055':'Accountancy','083':'Computer Science','054':'Business Studies','065':'Informatics Practices'};
+ return WINTER_XII_TIMETABLE.flat().flatMap(([activity,sections,,teacher,,code])=>{
+  if(!code||(!activity.startsWith('History writing practice /')&&/MCQ|slip test/.test(activity)))return [];
+  return [{subject:subjects[code],teacher:typeof teacher==='string'?teacher:teacher[pattern],sections:[...sections],codes:[code]}];
+ });
+}
+
 function renderWinterTeacherDuties(parent){
  const label=el('label','Select teacher'),teacher=el('select'),results=el('div',undefined,'winter-teacher-duties');
  const scheduledTeachers=new Set([...classXDuties.keys(),...xiiEntries.flatMap(entry=>entry.assignments.map(([name])=>name))]);
@@ -156,7 +175,7 @@ function renderClassXIITimetable(parent){
  open(0);
 }
 
-export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
+export function renderWinterTimetable(parent,{draft,attendance,initialClass,academicBand}){
  parent.dataset.winterTimetable='true';
  parent.append(el('h2',WINTER_TITLE),el('p','23 December 2026–1 January 2027'));
  const controls=el('div',undefined,'winter-shortcuts winter-overview');
@@ -232,6 +251,15 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
  downloads.append(download,classXIIDownload);
  parent.append(details,downloads,downloadStatus);
 
+ const reportBands=new Map();
+ function reportFor(classId,pattern){
+  return academicBand?(host,data)=>renderWinterAttendanceReport(host,{...data,draft,classId,
+   groups:winterReportGroups(classId,pattern||WINTER_DAYS.find(day=>day.date===data.paper.date)?.pattern||'odd'),
+   academicBand:key=>{
+    if(!reportBands.has(key))reportBands.set(key,academicBand(key));
+    return reportBands.get(key);
+   }}):undefined;
+ }
  function canChange(){
   if(document.documentElement.dataset.portalBusy==='true')return false;
   return !parent.querySelector('[data-portal-dirty="true"]')||window.confirm('Discard unsaved attendance and change the register?');
@@ -249,7 +277,8 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
    let register;
    attendanceHost=el('section');
    details.append(attendanceHost);
-   renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',mock:true,row:{...row,name:'Mock practice · Class '+selectedClass},
+   renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',mock:true,
+    attendanceReport:reportFor(selectedClass),row:{...row,name:'Mock practice · Class '+selectedClass},
     read:async scope=>{
      const {paper,students,serverDate}=await attendance.read(scope);
      const key=serverDate+'|'+row.classId;
@@ -286,7 +315,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
   }
   attendanceHost=el('section');
   details.append(attendanceHost);
-  renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',
+  renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',attendanceReport:reportFor(selectedClass,d.pattern),
    row:winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+d.day})});
  }
  day.onchange=()=>{
