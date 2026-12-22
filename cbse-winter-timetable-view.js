@@ -1,6 +1,7 @@
 import {el,options} from './cbse-ui.js';
 import {WINTER_TITLE,WINTER_PERIODS,WINTER_TIMETABLE,WINTER_DAYS,winterAttendanceDay} from './cbse-winter-timetable.js';
 import {renderExamCentreAttendance} from './cbse-exam-centre-view.js';
+import {examCentreToday} from './cbse-exam-centre-model.js';
 import {WINTER_XII_TIMETABLE,WINTER_XII_PERIODS,WINTER_XII_TEACHERS,WINTER_XII_HISTORY_INVIGILATORS} from './cbse-winter-xii-timetable.js';
 import {renderWinterAttendanceReport} from './cbse-winter-attendance-report.js';
 import {boardDateLabel} from './cbse-board-datesheet-model.js';
@@ -218,42 +219,17 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
   finally{download.disabled=false;}
  };
  parent.append(controls);
- const mockButton=el('button','Mock attendance practice & print');
- mockButton.type='button';
- const mockControls=el('div',undefined,'winter-shortcuts');
- mockControls.append(mockButton);
- parent.insertBefore(mockControls,controls);
  const label=el('label','Choose teaching day'),day=el('select');
  day.name='winter-day';
- options(day,WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)]),String(attendance.state.winterDay||1));
- day.append(Object.assign(el('option','Today · Mock attendance practice'),{value:'mock'}));
- mockButton.onclick=()=>{
-  if(!canChange())return;
-  selectedClass||='X';
-  day.value='mock';
-  draw();
- };
+ const today=examCentreToday(Date.now());
+ const defaultDay=WINTER_DAYS.find(item=>item.date===today)?.day||1;
+ options(day,WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)]),String(attendance.state.winterDay||defaultDay));
  label.append(day);
- const mockClassControls=el('div',undefined,'winter-shortcuts winter-overview');
- const mockClassButtons=new Map();
- mockClassControls.setAttribute('role','group');
- mockClassControls.setAttribute('aria-label','Class for mock attendance');
- for(const classId of ['X','XII']){
-  const button=el('button','Class '+classId+' mock attendance');
-  button.type='button';
-  button.onclick=()=>{
-   if(classId===selectedClass||!canChange())return;
-   selectedClass=classId;
-   draw();
-  };
-  mockClassButtons.set(classId,button);
-  mockClassControls.append(button);
- }
  const tableHost=el('section');
  let attendanceHost=el('section');
  const details=el('section');
  details.id='winter-class-details';
- details.append(label,mockClassControls,tableHost,attendanceHost);
+ details.append(label,tableHost,attendanceHost);
  const downloads=el('div',undefined,'winter-shortcuts winter-downloads winter-overview');
  const classXIIDownload=el('button','Download Class XII timetable · All days (PDF)');
  classXIIDownload.type='button';
@@ -273,7 +249,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
  }
  function reportFor(classId,pattern){
   return academicBand?(host,data)=>renderWinterAttendanceReport(host,{...data,draft,classId,
-   groups:winterReportGroups(classId,pattern||WINTER_DAYS.find(day=>day.date===data.paper.date)?.pattern||'odd'),
+   groups:winterReportGroups(classId,pattern),
    academicBand:bandForReport}):undefined;
  }
  function canChange(){
@@ -281,36 +257,11 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
   return !parent.querySelector('[data-portal-dirty="true"]')||window.confirm('Discard unsaved attendance and change the register?');
  }
  function draw(){
-  const mockOpen=!!selectedClass&&day.value==='mock';
-  mockButton.setAttribute('aria-expanded',String(mockOpen));
-  mockClassControls.hidden=!mockOpen;
-  for(const [classId,button] of mockClassButtons)button.setAttribute('aria-pressed',String(classId===selectedClass));
   for(const [classId,button] of classButtons)button.setAttribute('aria-expanded',String(classId===selectedClass));
   details.hidden=!selectedClass;
   attendanceHost.remove();
   tableHost.replaceChildren();
   if(!selectedClass)return;
-  if(day.value==='mock'){
-   const row=winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|1'});
-   const mockRegisters=attendance.state.winterMockRegisters??={};
-   let register;
-   attendanceHost=el('section');
-   details.append(attendanceHost);
-   renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',mock:true,
-    academicBand:bandForReport,attendanceReport:reportFor(selectedClass),row:{...row,name:'Mock practice · Class '+selectedClass},
-    read:async scope=>{
-     const {paper,students,serverDate}=await attendance.read(scope);
-     const key=serverDate+'|'+row.classId;
-     register=mockRegisters[key]??={records:{},revision:0,date:serverDate};
-     return {paper:{...paper,date:serverDate,mock:true},students,serverDate,...register};
-    },
-    save:async ({changes})=>{
-     for(const {studentKey,status} of changes)register.records[studentKey]={status};
-     register.revision++;
-     return {ok:true,serverDate:register.date,...register};
-    }});
-   return;
-  }
   attendance.state.winterDay=Number(day.value);
   const d=WINTER_DAYS[attendance.state.winterDay-1];
   if(selectedClass==='X'){
@@ -338,7 +289,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
    row:winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+d.day})});
  }
  day.onchange=()=>{
-  if(!canChange()){day.value=mockButton.getAttribute('aria-expanded')==='true'?'mock':String(attendance.state.winterDay||1);return;}
+  if(!canChange()){day.value=String(attendance.state.winterDay||defaultDay);return;}
   draw();
  };
  draw();

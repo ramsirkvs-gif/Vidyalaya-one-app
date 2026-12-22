@@ -39,6 +39,7 @@ export function renderExamCentreAttendance(parent,{exam,row,staff={},principal=f
  const print=button(mock?'Print mock class-wide attendance & snacks sheet':'Print class-wide attendance & snacks signature sheet',()=>{try{if(drafts.size)throw Error('Save your attendance changes before printing.');printWinterSignatureSheet({paper:data.paper,students:data.students,records:data.records,academicBand});}catch(e){notice.textContent=e.message;}});print.name='winter-attendance-print';print.disabled=true;if(exam==='winter')parent.append(print);
  const report=el('details'),reportBody=el('div');
  if(attendanceReport){
+  report.open=true;
   report.append(el('summary','Attendance report · Part T and Part O'),reportBody);
   parent.insertBefore(report,controls);
   report.addEventListener('toggle',()=>{if(report.open&&data)attendanceReport(reportBody,data);});
