@@ -1366,13 +1366,14 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!subject)return {subjects};
    const group=groups.get(subject);
    if(!group)throw new AccessError('Choose a subject offered in this class.',400);
+   const students=[...group.students.values()].sort((a,b)=>a.section.localeCompare(b.section)||
+    String(a.roll||'').localeCompare(String(b.roll||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
+   if(input.rosterOnly===true)return {students};
    const scope=createHash('sha256').update(subject).digest('hex');
    const [records,staff,access]=await Promise.all([read('cbse/studyMaterialDistribution/'+classId+'/'+scope),directoryStaff(),read('cbse/staffAccess')]);
    const teachers=Object.entries(staff).filter(([id,person])=>person.status==='active'&&access?.[id]?.enabled&&
     ['primary','secondary'].includes(rollWing(person))).map(([id,person])=>({id,name:rollDisplayName(person.name)}))
     .sort((a,b)=>a.name.localeCompare(b.name));
-   const students=[...group.students.values()].sort((a,b)=>a.section.localeCompare(b.section)||
-    String(a.roll||'').localeCompare(String(b.roll||''),undefined,{numeric:true})||a.name.localeCompare(b.name));
    return {subjects,students,teachers,today:examCentreToday(now()),
     records:Object.fromEntries(students.filter(({key})=>records?.[key]).map(({key})=>[key,records[key]]))};
   }
