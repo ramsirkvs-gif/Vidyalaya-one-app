@@ -11,7 +11,8 @@ export function winterAttendanceReportRows({draft,classId,students,records,group
  const roster=schoolBoardDateSheet(draft,classId).rows;
  for(const {subject,teacher,sections,codes} of groups){
   const key=JSON.stringify([subject,teacher]);
-  const row=report.get(key)||{subject,teacher,students:new Map()};
+  const row=report.get(key)||{subject,teacher,sections:new Set(),students:new Map()};
+  for(const section of sections)row.sections.add(section);
   for(const paper of roster){
    if(!paper.codes.some(code=>codes.includes(code)))continue;
    const keys=new Set(paper.studentKeys);
@@ -40,7 +41,7 @@ export function renderWinterAttendanceReport(parent,{paper,...options}){
  const rows=winterAttendanceReportRows(options);
  const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table');
  const head=table.createTHead(),top=head.insertRow(),bottom=head.insertRow(),body=table.createTBody();
- for(const [text,rowSpan,colSpan] of [['Subject',2,1],['Teacher',2,1],['Part T · Targeted',1,3],['Part O · Others',1,1]]){
+ for(const [text,rowSpan,colSpan] of [['Subject',2,1],['Sections',2,1],['Teacher',2,1],['Part T · Targeted',1,3],['Part O · Others',1,1]]){
   const th=el('th',text);th.rowSpan=rowSpan;th.colSpan=colSpan;th.scope=colSpan>1?'colgroup':'col';top.append(th);
  }
  for(const text of ['Present','Absent','Call student','Present']){
@@ -48,7 +49,7 @@ export function renderWinterAttendanceReport(parent,{paper,...options}){
  }
  for(const row of rows){
   const tr=body.insertRow();
-  for(const value of [row.subject,row.teacher,row.students.size?row.targetPresent:'—',row.students.size?row.targetAbsent.length:'—'])tr.insertCell().textContent=value;
+  for(const value of [row.subject,[...row.sections].sort().join('+'),row.teacher,row.students.size?row.targetPresent:'—',row.students.size?row.targetAbsent.length:'—'])tr.insertCell().textContent=value;
   const calls=tr.insertCell();
   if(!row.students.size)calls.textContent='No matched roster';
   else if(!row.targetAbsent.length)calls.textContent='No students marked absent';

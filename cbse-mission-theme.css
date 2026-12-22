@@ -168,6 +168,7 @@ body.mission-app.mission-detail-view #mission-nav.mission-compact-nav>button{wid
 
 /* Shared mini attendance tiles: PB-1, PB-2, winter classes and CBSE finals. */
 .exam-attendance-list{gap:8px}
+.exam-attendance-section-heading{grid-column:1/-1;margin:8px 0 0}
 .exam-attendance-list .exam-attendance-row{display:grid;grid-template-columns:minmax(0,1fr) 76px;align-items:center;gap:6px;padding:7px;border:1px solid #cbded6;border-radius:10px;background:#fff}
 .exam-attendance-list .exam-attendance-row .student-card{min-height:0;padding:4px;gap:7px;border:0;border-radius:7px;box-shadow:none;background:transparent}
 .exam-attendance-list .student-avatar{width:28px;height:32px;border-radius:7px;font-size:11px}
