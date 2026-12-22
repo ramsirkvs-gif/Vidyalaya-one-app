@@ -13,15 +13,34 @@ const winterSubjects={
   'Business Studies':['054'],'Informatics Practices':['065']}
 };
 
-export function winterAttendanceReportRows({draft,classId,students,records,academicBand}){
+export function winterAttendanceSubjects(draft,classId){
  const roster=schoolBoardDateSheet(draft,classId).rows;
+ const sections=draft.classes?.[classId]?.sections||{};
  return Object.entries(winterSubjects[classId]||{}).sort(([a],[b])=>subjectRank(a)-subjectRank(b)||a.localeCompare(b)).map(([subject,codes])=>{
-  const enrolled=new Set(roster.filter(paper=>paper.codes.some(code=>codes.includes(code))).flatMap(paper=>paper.studentKeys));
+  const enrolled=new Map();
+  for(const paper of roster){
+   if(!paper.codes.some(code=>codes.includes(code)))continue;
+   for(const {sectionId,subjectId} of paper.subjectRefs){
+    for(const [studentId,student] of Object.entries(sections[sectionId]?.students||{})){
+     if(!student.subjects?.[subjectId])continue;
+     const key=classId+':'+sectionId+':'+studentId;
+     const subjectIds=enrolled.get(key)||new Set();
+     subjectIds.add(subjectId);
+     enrolled.set(key,subjectIds);
+    }
+   }
+  }
+  return {subject,enrolled};
+ });
+}
+
+export function winterAttendanceReportRows({subjects,students,records,academicBand}){
+ return subjects.map(({subject,enrolled})=>{
   const subjectStudents=students.filter(student=>!student.transfer&&enrolled.has(student.key));
   let targetPresent=0,otherPresent=0;
   const targetAbsent=[];
   for(const student of subjectStudents){
-   const target=isWinterAttendanceTarget(academicBand(student.key));
+   const target=[...enrolled.get(student.key)].some(id=>isWinterAttendanceTarget(academicBand(student.key,id)));
    const status=records[student.key]?.status;
    if(target&&status==='reported')targetPresent++;
    if(target&&status==='not-reported')targetAbsent.push(student);
@@ -69,5 +88,5 @@ export function renderWinterAttendanceReport(parent,{paper,...options}){
  }
  scroll.append(table);
  parent.replaceChildren(el('h4',(paper.mock?'Mock attendance report':'Attendance report')+' · '+boardDateLabel(paper.date)),
-  el('p','Each subject combines saved attendance across all sections for students enrolled in that subject. Part T includes students flagged Critical Fail, Fail or Borderline in Mission. Open View call links in the Call student column to call a Part T absentee. Unmarked students are excluded from the counts.'),scroll);
+  el('p','Each subject combines saved attendance across all sections for students enrolled in that subject. Part T uses each student’s Critical Fail, Fail or Borderline result in that subject. Open View call links in the Call student column to call a Part T absentee. Unmarked students are excluded from the counts.'),scroll);
 }
