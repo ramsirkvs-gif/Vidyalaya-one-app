@@ -1,6 +1,7 @@
 import {boardDateLabel} from './cbse-board-datesheet-model.js';
+import {isWinterAttendanceTarget} from './cbse-winter-timetable.js';
 
-export function winterSignatureSheet(doc,{paper,students,records}){
+export function winterSignatureSheet(doc,{paper,students,records,academicBand}){
  const roster=students.filter(student=>!student.transfer&&records[student.key]?.status==='reported')
   .sort((a,b)=>a.section.localeCompare(b.section,undefined,{numeric:true})||
    String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true})||a.name.localeCompare(b.name));
@@ -27,10 +28,25 @@ export function winterSignatureSheet(doc,{paper,students,records}){
   for(const value of values)add(row,'td',value);
  }
 
- roster.forEach((student,index)=>appendRow([index+1,student.section,student.roll,student.name,'']));
- const lateHeading=add(body,'tr','');
- lateHeading.className='late-heading';
- add(lateHeading,'th','Late arrivals · complete by hand').colSpan=columns.length;
+ function appendHeading(text){
+  const row=add(body,'tr','');
+  row.className='late-heading';
+  add(row,'th',text).colSpan=columns.length;
+ }
+ const target=[],other=[];
+ for(const student of roster){
+  const group=isWinterAttendanceTarget(academicBand?.(student.key))?target:other;
+  group.push(student);
+ }
+
+ let serial=0;
+ for(const [label,students] of [['Part T · Targeted students present',target],['Part O · Other students present',other]]){
+  appendHeading(label);
+  for(const student of students)appendRow([++serial,student.section,student.roll,student.name,'']);
+ }
+ appendHeading('Total present · Part T: '+target.length+' · Part O: '+other.length);
+ appendHeading('Late arrivals · complete by hand');
+
  for(let index=1;index<=10;index++)appendRow([roster.length+index,'','','','']);
  return doc;
 }

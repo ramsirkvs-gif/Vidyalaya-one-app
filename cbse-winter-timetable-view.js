@@ -267,13 +267,14 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
  parent.append(downloads,downloadStatus,details);
 
  const reportBands=new Map();
+ function bandForReport(key){
+  if(!reportBands.has(key))reportBands.set(key,academicBand?.(key));
+  return reportBands.get(key);
+ }
  function reportFor(classId,pattern){
   return academicBand?(host,data)=>renderWinterAttendanceReport(host,{...data,draft,classId,
    groups:winterReportGroups(classId,pattern||WINTER_DAYS.find(day=>day.date===data.paper.date)?.pattern||'odd'),
-   academicBand:key=>{
-    if(!reportBands.has(key))reportBands.set(key,academicBand(key));
-    return reportBands.get(key);
-   }}):undefined;
+   academicBand:bandForReport}):undefined;
  }
  function canChange(){
   if(document.documentElement.dataset.portalBusy==='true')return false;
@@ -296,7 +297,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
    attendanceHost=el('section');
    details.append(attendanceHost);
    renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',mock:true,
-    attendanceReport:reportFor(selectedClass),row:{...row,name:'Mock practice · Class '+selectedClass},
+    academicBand:bandForReport,attendanceReport:reportFor(selectedClass),row:{...row,name:'Mock practice · Class '+selectedClass},
     read:async scope=>{
      const {paper,students,serverDate}=await attendance.read(scope);
      const key=serverDate+'|'+row.classId;
@@ -333,7 +334,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
   }
   attendanceHost=el('section');
   details.append(attendanceHost);
-  renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',attendanceReport:reportFor(selectedClass,d.pattern),
+  renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',academicBand:bandForReport,attendanceReport:reportFor(selectedClass,d.pattern),
    row:winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+d.day})});
  }
  day.onchange=()=>{

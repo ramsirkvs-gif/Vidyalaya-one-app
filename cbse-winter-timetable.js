@@ -25,3 +25,5 @@ const winterXIITeacherNames=new Set([...WINTER_XII_TEACHERS.map(winterName),'PAR
 export function isWinterTimetableTeacher(person,classId){const key=winterName(person?.name),name=String(person?.name||'').replace(/\b(MRS|MR|MS|DR|SHRI|SMT|MISS)\b\.?\s*/gi,'').trim();return person?.status==='active'&&((classId==='X'&&key==='AMANMANDAL')||(classId==='XII'&&winterXIITeacherNames.has(key))||isAvinashGuestProfile(person)||winterTeacherNames.has(key)||/^BIBEK(?:\s|$)/i.test(name));}
 export const winterTimetableStaff=(staff,classId)=>Object.fromEntries(Object.entries(staff||{}).filter(([,p])=>isWinterTimetableTeacher(p,classId)));
 export const winterAttendanceComplete=(keys,records={})=>keys.length>0&&keys.every(key=>['reported','not-reported'].includes(records[key]?.status));
+
+export const isWinterAttendanceTarget=band=>['critical','red','yellow'].includes(band);

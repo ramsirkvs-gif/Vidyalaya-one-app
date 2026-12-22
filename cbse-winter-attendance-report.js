@@ -1,6 +1,7 @@
 import {boardDateLabel,schoolBoardDateSheet} from './cbse-board-datesheet-model.js';
 import {contactNumbers,dialNumber} from './cbse-contact-model.js';
 import {el} from './cbse-ui.js';
+import {isWinterAttendanceTarget} from './cbse-winter-timetable.js';
 
 export function winterAttendanceReportRows({draft,classId,students,records,groups,academicBand}){
  const report=new Map();
@@ -22,7 +23,7 @@ export function winterAttendanceReportRows({draft,classId,students,records,group
   let targetPresent=0,otherPresent=0;
   const targetAbsent=[];
   for(const student of row.students.values()){
-   const target=['critical','red','yellow'].includes(academicBand(student.key));
+   const target=isWinterAttendanceTarget(academicBand(student.key));
    const status=records[student.key]?.status;
    if(target&&status==='reported')targetPresent++;
    if(target&&status==='not-reported')targetAbsent.push(student);
