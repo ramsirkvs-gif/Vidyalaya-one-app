@@ -70,6 +70,65 @@ async function downloadClassXIITimetable(){
  doc.save('Class-XII-Winter-Break-Timetable.pdf');
 }
 
+const classXTeacherNames={
+ 'Priyanka Mehta':'Mrs. Priyanka Mehta',
+ 'Jyoti Verma':'Mrs. Jyoti Verma',
+ Jyoti:'Mrs. Jyoti Verma',
+ 'Gaurav Singh':WINTER_XII_HISTORY_INVIGILATORS.odd,
+ 'Ajaya Pratap Singh':WINTER_XII_HISTORY_INVIGILATORS.even,
+ 'Bikas Jyoti Das':'Mr. Bikas Jyoti Das',
+ Monika:'Mrs. Monika',
+ 'Mr. Aman Mandal (PGT-CS)':'Mr. Aman Mandal'
+};
+
+const classXDuties=new Map();
+for(const day of WINTER_DAYS){
+ for(const [section,lessons] of Object.entries(WINTER_TIMETABLE[day.pattern])){
+  lessons.forEach((lesson,period)=>{
+   const [activity,staff]=lesson.split(' – ');
+   const name=classXTeacherNames[staff.replace(/^Invigilator: /,'')]||staff;
+   const time=WINTER_PERIODS[period].split(' · ')[1];
+   const room='X-'+section;
+   const duty=staff.startsWith('Invigilator: ')?activity+' invigilation':activity;
+   const duties=classXDuties.get(name)||new Map();
+   const key=JSON.stringify([period,room,duty]);
+   const entry=duties.get(key)||{period,time,room,duty,days:[]};
+   entry.days.push(day.day);
+   duties.set(key,entry);
+   classXDuties.set(name,duties);
+  });
+ }
+}
+
+function renderWinterTeacherDuties(parent){
+ const label=el('label','Select teacher'),teacher=el('select'),results=el('div',undefined,'winter-teacher-duties');
+ const scheduledTeachers=new Set([...classXDuties.keys(),...xiiEntries.flatMap(entry=>entry.assignments.map(([name])=>name))]);
+ options(teacher,[...scheduledTeachers].sort((a,b)=>a.replace(/^\S+ /,'').localeCompare(b.replace(/^\S+ /,''))).map(name=>[name,name]),WINTER_XII_HISTORY_INVIGILATORS.odd);
+ label.append(teacher);
+ parent.append(label,results);
+
+ function show(){
+  const name=teacher.value;
+  const xRows=[...(classXDuties.get(name)?.values()||[])].sort((a,b)=>a.period-b.period||a.room.localeCompare(b.room))
+   .map(({time,room,duty,days})=>[time,duty,room,days.length===WINTER_DAYS.length?'All days':'Days '+days.join(', ')]);
+  const xiiRows=xiiEntries.flatMap(({row:[time,activity,group,count,,venue],assignments})=>
+   assignments.filter(([teacherName])=>teacherName===name)
+    .map(([,days])=>[time,activity,group,count,venue,days||'All days']));
+  if(name==='Mr. Partha Protim Borah')xiiRows.unshift(['9:00–10:00 a.m.','Evaluation','Staff duty','—','Staff room','All days']);
+  if(name==='Mr. Michi Loder')xiiRows.splice(2,0,['10:00 a.m.–12:30 p.m.','Reserved for Class XI Physics','Class XI','—','—','All days']);
+  if(WINTER_XII_TEACHERS.includes(name))xiiRows.push(['2:30–3:30 p.m.','Evaluation','Staff duty','—','Staff room','All days']);
+
+  const classX=el('section'),classXII=el('section');
+  classX.append(el('h4','Class X duties'),xRows.length?
+   timetableTable(['Time (IST)','Activity','Section / venue','Days'],xRows):el('p','No scheduled Class X duties.'));
+  classXII.append(el('h4','Class XII duties'),xiiRows.length?
+   timetableTable(['Time (IST)','Activity','Group','Students','Venue','Days'],xiiRows):el('p','No scheduled Class XII duties.'));
+  results.replaceChildren(classX,classXII);
+ }
+ teacher.onchange=show;
+ show();
+}
+
 function renderClassXIITimetable(parent){
  const switcher=el('div',undefined,'winter-shortcuts'),content=el('div');
  const headings=['Main timetable','Teacher-wise timetable','Stream-wise timetable'];
@@ -83,22 +142,7 @@ function renderClassXIITimetable(parent){
   buttons.forEach((button,i)=>button.setAttribute('aria-expanded',String(i===index)));
   content.replaceChildren();
   if(index===0){content.append(timetableTable(xiiHeaders,xiiRows));return;}
-  if(index===1){
-   const label=el('label','Select teacher'),teacher=el('select'),results=el('div');
-   const scheduledTeachers=new Set(xiiEntries.flatMap(entry=>entry.assignments.map(([name])=>name)));
-   options(teacher,[...scheduledTeachers].map(name=>[name,name]));
-   label.append(teacher);content.append(label,results);
-   const show=()=>{
-    const rows=xiiEntries.flatMap(({row:[time,activity,group,count,,venue],assignments})=>
-     assignments.filter(([name])=>name===teacher.value)
-      .map(([,days])=>[days?time+' · '+days:time,activity,group,count,venue]));
-    if(teacher.value==='Mr. Partha Protim Borah')rows.splice(0,0,['9:00–10:00 a.m.','Evaluation','Staff duty','—','Staff room']);
-    if(teacher.value==='Mr. Michi Loder')rows.splice(2,0,['10:00 a.m.–12:30 p.m.','Reserved for Class XI Physics','Class XI','—','—']);
-    if(WINTER_XII_TEACHERS.includes(teacher.value))rows.push(['2:30–3:30 p.m.','Evaluation','Staff duty','—','Staff room']);
-    results.replaceChildren(timetableTable(['Time (IST)','Activity','Group','Students','Venue'],rows));
-   };
-   teacher.onchange=show;show();return;
-  }
+  if(index===1){renderWinterTeacherDuties(content);return;}
   const label=el('label','Select stream'),stream=el('select'),results=el('div');
   options(stream,[['AB','Science · XII A+B'],['C','Commerce · XII C'],['DE','Humanities · XII D+E']],'AB');
   label.append(stream);
@@ -139,7 +183,12 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
   classButtons.set(classId,button);
   classControls.append(button);
  }
- parent.append(classControls);
+ const teacherDuties=el('details',undefined,'winter-teacher-duties-panel');
+ teacherDuties.append(el('summary','Teacher-wise duties · Class X and Class XII'));
+ teacherDuties.addEventListener('toggle',()=>{
+  if(teacherDuties.open&&teacherDuties.children.length===1)renderWinterTeacherDuties(teacherDuties);
+ });
+ parent.append(classControls,teacherDuties);
  const download=el('button','Download Class X timetable · All days (PDF)'),downloadStatus=el('p');
  download.type='button';
  downloadStatus.setAttribute('role','status');downloadStatus.hidden=true;

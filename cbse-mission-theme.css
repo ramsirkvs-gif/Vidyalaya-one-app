@@ -357,3 +357,39 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
 [data-pb2-gate] .exam-gate-actions button {min-height:44px}
 [data-pb2-gate] .exam-gate-actions button[aria-pressed="false"] {background:white;color:#17665c}
 [data-pb2-gate] .exam-gate-actions button[aria-pressed="true"] {background:#dff1e8;color:#164c3d;opacity:1}
+
+.winter-teacher-duties-panel {
+ margin:12px 0;
+ padding:12px;
+ border:1px solid #aac8e5;
+ border-radius:12px;
+ background:#f5f9fd;
+}
+.winter-teacher-duties-panel > summary {
+ cursor:pointer;
+ font-weight:700;
+ color:#163f66;
+}
+.winter-teacher-duties-panel > label {margin-top:12px}
+.winter-teacher-duties {
+ display:grid;
+ grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+ gap:12px;
+ margin:12px 0;
+}
+.winter-teacher-duties > section {
+ min-width:0;
+ padding:10px;
+ border:1px solid #aac8e5;
+ border-radius:10px;
+ background:#fff;
+}
+.winter-teacher-duties h4 {margin:0 0 8px}
+[data-winter-timetable] .winter-teacher-duties .winter-period-table {
+ min-width:0;
+ table-layout:auto;
+}
+[data-winter-timetable] .winter-teacher-duties .winter-period-table th:first-child {width:auto}
+@media(max-width:760px) {
+ .winter-teacher-duties {grid-template-columns:1fr}
+}
