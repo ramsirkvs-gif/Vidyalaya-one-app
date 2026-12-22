@@ -1,8 +1,11 @@
 import {el,options} from './cbse-ui.js';
 import {WINTER_TITLE,WINTER_PERIODS,WINTER_TIMETABLE,WINTER_DAYS,winterAttendanceDay} from './cbse-winter-timetable.js';
 import {renderExamCentreAttendance} from './cbse-exam-centre-view.js';
-import {WINTER_XII_TIMETABLE,WINTER_XII_PERIODS,WINTER_XII_TEACHERS} from './cbse-winter-xii-timetable.js';
+import {WINTER_XII_TIMETABLE,WINTER_XII_PERIODS,WINTER_XII_TEACHERS,WINTER_XII_HISTORY_INVIGILATORS} from './cbse-winter-xii-timetable.js';
 import {boardDateLabel} from './cbse-board-datesheet-model.js';
+
+const historyDuty=day=>WINTER_XII_HISTORY_INVIGILATORS[day.pattern]+' · 8:00–9:00 a.m. · XII D+E History writing practice / MCQ test · XII-E';
+const historyDutyDays=pattern=>'Days '+WINTER_DAYS.filter(day=>day.pattern===pattern).map(day=>day.day).join(', ');
 
 async function downloadClassXTimetable(){
  const {pdfLibrary}=await import('./cbse-task-report-pdf.js');
@@ -19,8 +22,9 @@ async function downloadClassXTimetable(){
   const top=newPage?34:doc.lastAutoTable.finalY+14;
   doc.setTextColor('#173646').setFont('helvetica','bold').setFontSize(11)
    .text('Day '+day.day+' | '+boardDateLabel(day.date),12,top);
+  doc.setFont('helvetica','normal').setFontSize(9).text(historyDuty(day),12,top+5);
   doc.autoTable({
-   startY:top+4,margin:{left:12,right:12},
+   startY:top+10,margin:{left:12,right:12},
    head:[['Class',...WINTER_PERIODS]],
    body:Object.entries(WINTER_TIMETABLE[day.pattern]).map(([section,lessons])=>['X-'+section,...lessons]),
    styles:{fontSize:10,cellPadding:2.5,overflow:'linebreak'},
@@ -38,8 +42,13 @@ const xiiGroupDetails={
  '4:0':'CS group','4:2':'students outside CS','5:1':'IP group',
  '5:2':'students without Maths or IP','5:3':'students without Maths or IP','5:4':'students without IP'
 };
-const xiiRows=WINTER_XII_TIMETABLE.flatMap((group,period)=>group.map(([activity,sections,count,teacher,venue],index)=>
- [WINTER_XII_PERIODS[period],activity,['XII '+sections.split('').join('+'),xiiGroupDetails[period+':'+index]].filter(Boolean).join(' · '),String(count),teacher,venue]));
+const xiiEntries=WINTER_XII_TIMETABLE.flatMap((group,period)=>group.map(([activity,sections,count,teacher,venue],index)=>{
+ const assignments=typeof teacher==='string'?[[teacher,'']]:Object.entries(teacher).map(([pattern,name])=>[name,historyDutyDays(pattern)]);
+ const groupLabel=['XII '+sections.split('').join('+'),xiiGroupDetails[period+':'+index]].filter(Boolean).join(' · ');
+ const staffLabel=assignments.map(([name,days])=>days?name+' ('+days+')':name).join(' / ');
+ return {sections,assignments,row:[WINTER_XII_PERIODS[period],activity,groupLabel,String(count),staffLabel,venue]};
+}));
+const xiiRows=xiiEntries.map(entry=>entry.row);
 function timetableTable(headers,rows){
  const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table winter-period-table');
  const heading=table.createTHead().insertRow(),body=table.createTBody();
@@ -55,7 +64,7 @@ async function downloadClassXIITimetable(){
  const PDF=await pdfLibrary(),doc=new PDF({format:'a4',orientation:'landscape',unit:'mm'});
  doc.setProperties({title:'Class XII Winter Break Timetable'});
  doc.setFontSize(16).text('Class XII Winter Break Timetable',12,14);
- doc.setFontSize(10).text('23 December 2026–1 January 2027 | Same timetable daily | Lunch 11:00–11:30 a.m.',12,21);
+ doc.setFontSize(10).text('23 December 2026–1 January 2027 | Same periods daily | Lunch 11:00–11:30 a.m.',12,21);
  doc.autoTable({startY:26,head:[xiiHeaders],body:xiiRows,margin:{left:12,right:12},rowPageBreak:'avoid',
   styles:{fontSize:9,cellPadding:2},headStyles:{fillColor:'#174c58'}});
  doc.save('Class-XII-Winter-Break-Timetable.pdf');
@@ -69,20 +78,23 @@ function renderClassXIITimetable(parent){
  });
  switcher.append(...buttons);
  parent.append(el('h3','Class XII winter-break timetable'),
-  el('p','Same timetable each day · Lunch 11:00–11:30 a.m. · Dispersal at 2:30 p.m.'),switcher,content);
+  el('p','Same periods each day · Lunch 11:00–11:30 a.m. · Dispersal at 2:30 p.m.'),switcher,content);
  function open(index){
   buttons.forEach((button,i)=>button.setAttribute('aria-expanded',String(i===index)));
   content.replaceChildren();
   if(index===0){content.append(timetableTable(xiiHeaders,xiiRows));return;}
   if(index===1){
    const label=el('label','Select teacher'),teacher=el('select'),results=el('div');
-   options(teacher,WINTER_XII_TEACHERS.map(name=>[name,name]));
+   const scheduledTeachers=new Set(xiiEntries.flatMap(entry=>entry.assignments.map(([name])=>name)));
+   options(teacher,[...scheduledTeachers].map(name=>[name,name]));
    label.append(teacher);content.append(label,results);
    const show=()=>{
-    const rows=xiiRows.filter(row=>row[4]===teacher.value).map(([time,activity,group,count,,venue])=>[time,activity,group,count,venue]);
+    const rows=xiiEntries.flatMap(({row:[time,activity,group,count,,venue],assignments})=>
+     assignments.filter(([name])=>name===teacher.value)
+      .map(([,days])=>[days?time+' · '+days:time,activity,group,count,venue]));
     if(teacher.value==='Mr. Partha Protim Borah')rows.splice(0,0,['9:00–10:00 a.m.','Evaluation','Staff duty','—','Staff room']);
     if(teacher.value==='Mr. Michi Loder')rows.splice(2,0,['10:00 a.m.–12:30 p.m.','Reserved for Class XI Physics','Class XI','—','—']);
-    if(teacher.value!=='Mr. Ramesh Yadav')rows.push(['2:30–3:30 p.m.','Evaluation','Staff duty','—','Staff room']);
+    if(WINTER_XII_TEACHERS.includes(teacher.value))rows.push(['2:30–3:30 p.m.','Evaluation','Staff duty','—','Staff room']);
     results.replaceChildren(timetableTable(['Time (IST)','Activity','Group','Students','Venue'],rows));
    };
    teacher.onchange=show;show();return;
@@ -91,9 +103,8 @@ function renderClassXIITimetable(parent){
   options(stream,[['AB','Science · XII A+B'],['C','Commerce · XII C'],['DE','Humanities · XII D+E']],'AB');
   label.append(stream);
   content.append(label,el('p','Shared lessons show all participating sections and the full group strength.'),results);
-  const groups=WINTER_XII_TIMETABLE.flat();
   const show=()=>{
-   const rows=xiiRows.filter((_,i)=>[...groups[i][1]].some(section=>stream.value.includes(section)));
+   const rows=xiiEntries.filter(({sections})=>[...sections].some(section=>stream.value.includes(section))).map(entry=>entry.row);
    results.replaceChildren(timetableTable(xiiHeaders,rows));
   };
   stream.onchange=show;show();
@@ -187,7 +198,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
    }
    table.append(body);
    scroll.append(table);
-   tableHost.append(scroll);
+   tableHost.append(scroll,el('p',historyDuty(d)));
   }else{
    renderClassXIITimetable(tableHost);
   }

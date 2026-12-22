@@ -2,8 +2,12 @@ export const WINTER_XII_TEACHERS=[
  'Mr. Aman Mandal','Mr. Michi Loder','Mr. Partha Protim Borah','Mr. Ramesh Yadav','Mr. S. K. Verma',
  'Mr. Sunil Kumar','Ms. Techi Yazar','Mr. Lenjing Gete','Mr. Nagendra Rai'
 ];
-const [aman,michi,partha,ramesh,verma,sunil,techi,lenjing,nagendra]=WINTER_XII_TEACHERS;
+const [aman,michi,partha,,verma,sunil,techi,lenjing,nagendra]=WINTER_XII_TEACHERS;
 
+export const WINTER_XII_HISTORY_INVIGILATORS={
+ odd:'Mr. Gaurav Singh',
+ even:'Mr. Ajaya Pratap Singh'
+};
 const alternateTest='another available test in a relevant subject';
 const aiMcqActivity='AI MCQ test or '+alternateTest;
 
@@ -12,7 +16,7 @@ export const WINTER_XII_TIMETABLE=[
  [
   ['Physics · Guided writing practice','AB',53,michi,'XII-B','042'],
   ['AI · Commerce','C',26,aman,'Computer Lab','843'],
-  ['History · Guided writing practice','DE',62,ramesh,'XII-E','027']
+  ['History writing practice / MCQ test','DE',62,WINTER_XII_HISTORY_INVIGILATORS,'XII-E','027']
  ],[
   ['Mathematics · Session 1','AC',28,verma,'XII-A','041'],
   ['AI · Humanities','DE',62,aman,'Computer Lab','843'],
