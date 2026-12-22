@@ -178,23 +178,21 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   controls.append(link);
  }
 
- const classControls=el('div',undefined,'winter-shortcuts winter-overview'),classButtons=new Map();
+ const master=el('section');
+ const classControls=el('div',undefined,'winter-shortcuts winter-overview winter-class-folders'),classButtons=new Map();
  const today=examCentreToday(Date.now());
  const savedSelection=readWinterSession(winterSelectionKey);
  const lastClass=savedSelection?.classId;
- let selectedClass=['X','XII'].includes(initialClass)?initialClass:['X','XII','both'].includes(lastClass)?lastClass:'';
- for(const [classId,title] of [
-  ['X','Winter Break TT – Class X & Take Attendance and Print'],
-  ['XII','Winter Break TT – Class XII & Take Attendance and Print'],
-  ['both','Class X and XII attendance side by side']
- ]){
-  const button=el('button',title,classId==='both'?'winter-combined-button':undefined);
+ let selectedClass=['X','XII'].includes(initialClass)?initialClass:['X','XII'].includes(lastClass)?lastClass:'';
+ for(const classId of ['X','XII']){
+  const button=el('button','Class '+classId);
   button.type='button';
   button.setAttribute('aria-controls','winter-class-details');
   button.onclick=()=>{
    if(!canChange())return;
-   selectedClass=classId===selectedClass?'':classId;
+   selectedClass=classId;
    draw();
+   back.focus();
   };
   classButtons.set(classId,button);
   classControls.append(button);
@@ -204,7 +202,8 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
  teacherDuties.addEventListener('toggle',()=>{
   if(teacherDuties.open&&teacherDuties.children.length===1)renderWinterTeacherDuties(teacherDuties);
  });
- parent.append(classControls,teacherDuties);
+ master.append(classControls,teacherDuties,controls);
+ parent.append(master);
  const download=el('button','Download Class X timetable · All days (PDF)'),downloadStatus=el('p');
  download.type='button';
  downloadStatus.setAttribute('role','status');downloadStatus.hidden=true;
@@ -214,7 +213,6 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   catch(error){downloadStatus.textContent=error.message;downloadStatus.hidden=false;}
   finally{download.disabled=false;}
  };
- parent.append(controls);
  const label=el('label','Choose teaching day'),day=el('select');
  day.name='winter-day';
  const defaultDay=WINTER_DAYS.find(item=>item.date===today)?.day||1;
@@ -227,7 +225,17 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
  const attendanceHost=el('div');
  const details=el('section');
  details.id='winter-class-details';
- details.append(label,tableHost,attendanceHost);
+ const back=el('button','← Back to Class X and XII');
+ back.type='button';
+ back.onclick=()=>{
+  if(!canChange())return;
+  const previousClass=selectedClass;
+  selectedClass='';
+  draw();
+  classButtons.get(previousClass)?.focus();
+ };
+ const classHeading=el('h3');
+ details.append(back,classHeading,label,tableHost,attendanceHost);
  const downloads=el('div',undefined,'winter-shortcuts winter-downloads winter-overview');
  const classXIIDownload=el('button','Download Class XII timetable · All days (PDF)');
  classXIIDownload.type='button';
@@ -238,7 +246,9 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   finally{classXIIDownload.disabled=false;}
  };
  downloads.append(download,classXIIDownload);
- parent.append(downloads,downloadStatus,details);
+ details.insertBefore(downloads,label);
+ details.insertBefore(downloadStatus,label);
+ parent.append(details);
 
  const reportBands=new Map();
  function bandForSubject(key,subjectId){
@@ -294,22 +304,18 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
    sessionStorage.setItem(winterSelectionKey,JSON.stringify({classId:selectedClass,day:day.value,date:today}));
   }catch{}
   for(const [classId,button] of classButtons)button.setAttribute('aria-expanded',String(classId===selectedClass));
+  master.hidden=!!selectedClass;
   details.hidden=!selectedClass;
+  classHeading.textContent=selectedClass?'Class '+selectedClass+' · Winter break':'';
+  download.hidden=selectedClass!=='X';
+  classXIIDownload.hidden=selectedClass!=='XII';
+  downloadStatus.hidden=true;
   attendanceHost.replaceChildren();
-  attendanceHost.classList.toggle('winter-combined-attendance',selectedClass==='both');
   tableHost.replaceChildren();
   if(!selectedClass)return;
   const mock=day.value==='mock';
   if(!mock)attendance.state.winterDay=Number(day.value);
   const d=WINTER_DAYS[(attendance.state.winterDay||defaultDay)-1];
-  if(selectedClass==='both'){
-   for(const classId of ['X','XII']){
-    const host=el('section');
-    attendanceHost.append(host);
-    renderRegister(host,classId,d);
-   }
-   return;
-  }
   if(!mock&&selectedClass==='X'){
    const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table winter-period-table'),head=el('thead'),row=el('tr');
    table.append(el('caption','Class X · Day '+d.day+' · '+boardDateLabel(d.date)+' · Break 11:00–11:30 a.m. IST'));
