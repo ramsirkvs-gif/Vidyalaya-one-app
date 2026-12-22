@@ -199,9 +199,21 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
   finally{download.disabled=false;}
  };
  parent.append(controls);
+ const mockButton=el('button','Mock attendance practice & print');
+ mockButton.type='button';
+ const mockControls=el('div',undefined,'winter-shortcuts');
+ mockControls.append(mockButton);
+ parent.insertBefore(mockControls,controls);
  const label=el('label','Choose teaching day'),day=el('select');
  day.name='winter-day';
  options(day,WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)]),String(attendance.state.winterDay||1));
+ day.append(Object.assign(el('option','Today · Mock attendance practice'),{value:'mock'}));
+ mockButton.onclick=()=>{
+  if(!canChange())return;
+  selectedClass||='X';
+  day.value='mock';
+  draw();
+ };
  label.append(day);
  const tableHost=el('section');
  let attendanceHost=el('section');
@@ -225,11 +237,32 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
   return !parent.querySelector('[data-portal-dirty="true"]')||window.confirm('Discard unsaved attendance and change the register?');
  }
  function draw(){
+  mockButton.setAttribute('aria-expanded',String(!!selectedClass&&day.value==='mock'));
   for(const [classId,button] of classButtons)button.setAttribute('aria-expanded',String(classId===selectedClass));
   details.hidden=!selectedClass;
   attendanceHost.remove();
   tableHost.replaceChildren();
   if(!selectedClass)return;
+  if(day.value==='mock'){
+   const row=winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|1'});
+   const mockRegisters=attendance.state.winterMockRegisters??={};
+   let register;
+   attendanceHost=el('section');
+   details.append(attendanceHost);
+   renderExamCentreAttendance(attendanceHost,{...attendance,exam:'winter',mock:true,row:{...row,name:'Mock practice · Class '+selectedClass},
+    read:async scope=>{
+     const {paper,students,serverDate}=await attendance.read(scope);
+     const key=serverDate+'|'+row.classId;
+     register=mockRegisters[key]??={records:{},revision:0,date:serverDate};
+     return {paper:{...paper,date:serverDate,mock:true},students,serverDate,...register};
+    },
+    save:async ({changes})=>{
+     for(const {studentKey,status} of changes)register.records[studentKey]={status};
+     register.revision++;
+     return {ok:true,serverDate:register.date,...register};
+    }});
+   return;
+  }
   attendance.state.winterDay=Number(day.value);
   const d=WINTER_DAYS[attendance.state.winterDay-1];
   if(selectedClass==='X'){
@@ -257,7 +290,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass}){
    row:winterAttendanceDay(draft,{classId:selectedClass,paperId:'winter|'+selectedClass+'|'+d.day})});
  }
  day.onchange=()=>{
-  if(!canChange()){day.value=String(attendance.state.winterDay);return;}
+  if(!canChange()){day.value=mockButton.getAttribute('aria-expanded')==='true'?'mock':String(attendance.state.winterDay||1);return;}
   draw();
  };
  draw();
