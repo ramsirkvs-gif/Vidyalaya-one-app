@@ -39,9 +39,11 @@ export function winterAttendanceSubjects(draft,classId){
 export function winterAttendanceReportRows({subjects,students,records,academicBand}){
  return subjects.map(({subject,enrolled})=>{
   const subjectStudents=students.filter(student=>!student.transfer&&enrolled.has(student.key));
+  const registeredBySection=new Map();
   let targetPresent=0,otherPresent=0;
   const targetAbsent=[];
   for(const student of subjectStudents){
+   registeredBySection.set(student.section,(registeredBySection.get(student.section)||0)+1);
    const status=records[student.key]?.status;
    if(status!=='reported'&&status!=='not-reported')continue;
    const bands=[...enrolled.get(student.key)].map(id=>academicBand(student.key,id));
@@ -51,13 +53,14 @@ export function winterAttendanceReportRows({subjects,students,records,academicBa
    if(!band&&status==='reported')otherPresent++;
   }
   targetAbsent.sort((a,b)=>performanceOrder.indexOf(a.band)-performanceOrder.indexOf(b.band));
-  return {subject,rosterSize:subjectStudents.length,targetPresent,targetAbsent,otherPresent};
+  return {subject,rosterSize:subjectStudents.length,registeredBySection,targetPresent,targetAbsent,otherPresent};
  });
 }
 
 export function renderWinterAttendanceReport(parent,{paper,...options}){
  const rows=winterAttendanceReportRows(options);
- const sections=[...new Set(options.students.map(student=>student.section))].sort().join('+');
+ const sectionNames=[...new Set(options.students.map(student=>student.section))].sort();
+ const sections=sectionNames.join('+');
  const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table');
  const head=table.createTHead(),top=head.insertRow(),bottom=head.insertRow(),body=table.createTBody();
  for(const [text,rowSpan,colSpan] of [['Subject',2,1],['Part T · Targeted ('+sections+')',1,3],['Part O · Others ('+sections+')',1,1]]){
@@ -68,7 +71,13 @@ export function renderWinterAttendanceReport(parent,{paper,...options}){
  }
  for(const row of rows){
   const tr=body.insertRow();
-  for(const value of [row.subject,row.rosterSize?row.targetPresent:'—',row.rosterSize?row.targetAbsent.length:'—'])tr.insertCell().textContent=value;
+  const subjectCell=tr.insertCell();
+  subjectCell.append(el('div',row.subject));
+  if(row.rosterSize){
+   const breakdown=sectionNames.map(section=>section+' '+(row.registeredBySection.get(section)||0)).join(' · ');
+   subjectCell.append(el('small',breakdown+' · '+row.rosterSize+' registered'));
+  }
+  for(const value of [row.rosterSize?row.targetPresent:'—',row.rosterSize?row.targetAbsent.length:'—'])tr.insertCell().textContent=value;
   const calls=tr.insertCell();
   if(!row.rosterSize)calls.textContent='No matched roster';
   else if(!row.targetAbsent.length)calls.textContent='No students marked absent';
