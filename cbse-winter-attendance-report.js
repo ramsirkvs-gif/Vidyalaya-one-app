@@ -6,42 +6,37 @@ import {isWinterAttendanceTarget} from './cbse-winter-timetable.js';
 const subjectOrder=new Map([['Mathematics',0],['Science',1],['Artificial Intelligence',3]]);
 const subjectRank=subject=>subjectOrder.get(subject)??2;
 
-export function winterAttendanceReportRows({draft,classId,students,records,groups,academicBand}){
- const report=new Map();
+const winterSubjects={
+ X:{Mathematics:['041','241'],Science:['086'],'Social Science':['087'],'Artificial Intelligence':['417']},
+ XII:{Physics:['042'],'Artificial Intelligence':['843'],History:['027'],Mathematics:['041'],Economics:['030'],
+  'Political Science':['028'],Chemistry:['043'],Accountancy:['055'],'Computer Science':['083'],
+  'Business Studies':['054'],'Informatics Practices':['065']}
+};
+
+export function winterAttendanceReportRows({draft,classId,students,records,academicBand}){
  const roster=schoolBoardDateSheet(draft,classId).rows;
- for(const {subject,teacher,sections,codes} of groups){
-  const key=JSON.stringify([subject,teacher]);
-  const row=report.get(key)||{subject,teacher,sections:new Set(),students:new Map()};
-  for(const section of sections)row.sections.add(section);
-  for(const paper of roster){
-   if(!paper.codes.some(code=>codes.includes(code)))continue;
-   const keys=new Set(paper.studentKeys);
-   for(const student of students){
-    if(student.transfer||!sections.includes(student.section)||!keys.has(student.key))continue;
-    row.students.set(student.key,student);
-   }
-  }
-  report.set(key,row);
- }
- return [...report.values()].sort((a,b)=>subjectRank(a.subject)-subjectRank(b.subject)||a.subject.localeCompare(b.subject)||a.teacher.localeCompare(b.teacher)).map(row=>{
+ return Object.entries(winterSubjects[classId]||{}).sort(([a],[b])=>subjectRank(a)-subjectRank(b)||a.localeCompare(b)).map(([subject,codes])=>{
+  const enrolled=new Set(roster.filter(paper=>paper.codes.some(code=>codes.includes(code))).flatMap(paper=>paper.studentKeys));
+  const subjectStudents=students.filter(student=>!student.transfer&&enrolled.has(student.key));
   let targetPresent=0,otherPresent=0;
   const targetAbsent=[];
-  for(const student of row.students.values()){
+  for(const student of subjectStudents){
    const target=isWinterAttendanceTarget(academicBand(student.key));
    const status=records[student.key]?.status;
    if(target&&status==='reported')targetPresent++;
    if(target&&status==='not-reported')targetAbsent.push(student);
    if(!target&&status==='reported')otherPresent++;
   }
-  return {...row,targetPresent,targetAbsent,otherPresent};
+  return {subject,rosterSize:subjectStudents.length,targetPresent,targetAbsent,otherPresent};
  });
 }
 
 export function renderWinterAttendanceReport(parent,{paper,...options}){
  const rows=winterAttendanceReportRows(options);
+ const sections=[...new Set(options.students.map(student=>student.section))].sort().join('+');
  const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table');
  const head=table.createTHead(),top=head.insertRow(),bottom=head.insertRow(),body=table.createTBody();
- for(const [text,rowSpan,colSpan] of [['Subject',2,1],['Sections',2,1],['Teacher',2,1],['Part T · Targeted',1,3],['Part O · Others',1,1]]){
+ for(const [text,rowSpan,colSpan] of [['Subject',2,1],['Part T · Targeted ('+sections+')',1,3],['Part O · Others ('+sections+')',1,1]]){
   const th=el('th',text);th.rowSpan=rowSpan;th.colSpan=colSpan;th.scope=colSpan>1?'colgroup':'col';top.append(th);
  }
  for(const text of ['Present','Absent','Call student','Present']){
@@ -49,9 +44,9 @@ export function renderWinterAttendanceReport(parent,{paper,...options}){
  }
  for(const row of rows){
   const tr=body.insertRow();
-  for(const value of [row.subject,[...row.sections].sort().join('+'),row.teacher,row.students.size?row.targetPresent:'—',row.students.size?row.targetAbsent.length:'—'])tr.insertCell().textContent=value;
+  for(const value of [row.subject,row.rosterSize?row.targetPresent:'—',row.rosterSize?row.targetAbsent.length:'—'])tr.insertCell().textContent=value;
   const calls=tr.insertCell();
-  if(!row.students.size)calls.textContent='No matched roster';
+  if(!row.rosterSize)calls.textContent='No matched roster';
   else if(!row.targetAbsent.length)calls.textContent='No students marked absent';
   else{
    const list=el('details');list.append(el('summary','View call links ('+row.targetAbsent.length+')'));
@@ -70,9 +65,9 @@ export function renderWinterAttendanceReport(parent,{paper,...options}){
    }
    calls.append(list);
   }
-  tr.insertCell().textContent=row.students.size?row.otherPresent:'—';
+  tr.insertCell().textContent=row.rosterSize?row.otherPresent:'—';
  }
  scroll.append(table);
  parent.replaceChildren(el('h4',(paper.mock?'Mock attendance report':'Attendance report')+' · '+boardDateLabel(paper.date)),
-  el('p','Part T includes students flagged Critical Fail, Fail or Borderline in Mission. Open View call links in the Call student column to call a Part T absentee. Unmarked students are excluded from the counts.'),scroll);
+  el('p','Each subject combines saved attendance across all sections for students enrolled in that subject. Part T includes students flagged Critical Fail, Fail or Borderline in Mission. Open View call links in the Call student column to call a Part T absentee. Unmarked students are excluded from the counts.'),scroll);
 }
