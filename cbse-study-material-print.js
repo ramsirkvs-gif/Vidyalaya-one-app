@@ -7,9 +7,17 @@ export async function downloadStudyMaterialRegister({classId,subject,students}){
  doc.setProperties({title:'Class '+classId+' - '+subject+' - '+title});
  doc.setFontSize(14).text('PM SHRI Kendriya Vidyalaya No. 1, Itanagar',12,14);
  doc.setFontSize(12).text(title,12,21);
- doc.setFontSize(10).text('Class '+classId+' | '+subject+' | Date: _______________',12,28);
+ doc.setFontSize(10).text('Class '+classId+' | '+subject,12,28);
  doc.autoTable({
-  startY:34,
+  startY:32,
+  margin:{left:12,right:12},
+  body:[['Date: _______________','Total printed copies received: _______________']],
+  theme:'grid',
+  styles:{fontSize:10,cellPadding:2},
+  columnStyles:{0:{cellWidth:76}}
+ });
+ doc.autoTable({
+  startY:doc.lastAutoTable.finalY+4,
   margin:{left:12,right:12},
   head:[['No.','Section','Roll no.','Student name','Signature on receipt']],
   body:students.map(({section,roll,name},index)=>[index+1,section,roll||'',name,'']),
