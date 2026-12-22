@@ -236,6 +236,7 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
  gap:12px;
  margin:12px 0;
 }
+.winter-shortcuts[hidden] {display:none}
 .winter-shortcuts > :is(a.button,button) {
  display:grid;
  place-items:center;
@@ -265,12 +266,12 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
  border-color:#9dcabb;
  color:#14554c;
 }
-.winter-overview > button:first-child[aria-expanded="true"] {
+.winter-overview > button:first-child:is([aria-expanded="true"],[aria-pressed="true"]) {
  background:#234c8d;
  border-color:#234c8d;
  color:#fff;
 }
-.winter-overview > button:nth-child(2)[aria-expanded="true"] {
+.winter-overview > button:nth-child(2):is([aria-expanded="true"],[aria-pressed="true"]) {
  background:#176357;
  border-color:#176357;
  color:#fff;
