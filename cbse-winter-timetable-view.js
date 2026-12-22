@@ -234,11 +234,26 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
   draw();
  };
  label.append(day);
+ const mockClassControls=el('div',undefined,'winter-shortcuts winter-overview');
+ const mockClassButtons=new Map();
+ mockClassControls.setAttribute('role','group');
+ mockClassControls.setAttribute('aria-label','Class for mock attendance');
+ for(const classId of ['X','XII']){
+  const button=el('button','Class '+classId+' mock attendance');
+  button.type='button';
+  button.onclick=()=>{
+   if(classId===selectedClass||!canChange())return;
+   selectedClass=classId;
+   draw();
+  };
+  mockClassButtons.set(classId,button);
+  mockClassControls.append(button);
+ }
  const tableHost=el('section');
  let attendanceHost=el('section');
  const details=el('section');
  details.id='winter-class-details';
- details.append(label,tableHost,attendanceHost);
+ details.append(label,mockClassControls,tableHost,attendanceHost);
  const downloads=el('div',undefined,'winter-shortcuts winter-downloads winter-overview');
  const classXIIDownload=el('button','Download Class XII timetable · All days (PDF)');
  classXIIDownload.type='button';
@@ -265,7 +280,10 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,acad
   return !parent.querySelector('[data-portal-dirty="true"]')||window.confirm('Discard unsaved attendance and change the register?');
  }
  function draw(){
-  mockButton.setAttribute('aria-expanded',String(!!selectedClass&&day.value==='mock'));
+  const mockOpen=!!selectedClass&&day.value==='mock';
+  mockButton.setAttribute('aria-expanded',String(mockOpen));
+  mockClassControls.hidden=!mockOpen;
+  for(const [classId,button] of mockClassButtons)button.setAttribute('aria-pressed',String(classId===selectedClass));
   for(const [classId,button] of classButtons)button.setAttribute('aria-expanded',String(classId===selectedClass));
   details.hidden=!selectedClass;
   attendanceHost.remove();
