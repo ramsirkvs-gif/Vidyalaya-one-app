@@ -409,3 +409,27 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
  padding-left:22px;
 }
 .winter-present-students li {break-inside:avoid}
+
+.winter-attendance-entry {
+ --attendance-accent:#24529a;
+ --attendance-surface:#edf4ff;
+ margin:16px 0 22px;
+}
+.winter-attendance-entry[data-winter-class="XII"] {
+ --attendance-accent:#176357;
+ --attendance-surface:#eaf7f2;
+}
+.winter-attendance-entry > h3 {
+ padding:12px 14px;
+ border-radius:10px;
+ background:var(--attendance-accent);
+ color:#fff;
+}
+.winter-attendance-entry > .exam-centre-controls {
+ padding:12px;
+ border:1px solid var(--attendance-accent);
+ border-radius:10px;
+ background:var(--attendance-surface);
+ color:var(--attendance-accent);
+}
+.winter-attendance-entry input[type="search"] {border-color:var(--attendance-accent)}

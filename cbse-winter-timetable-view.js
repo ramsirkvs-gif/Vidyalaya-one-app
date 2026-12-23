@@ -235,7 +235,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   classButtons.get(previousClass)?.focus();
  };
  const classHeading=el('h3');
- details.append(back,classHeading,label,tableHost,attendanceHost);
+ details.append(back,classHeading,label,attendanceHost,tableHost);
  const downloads=el('div',undefined,'winter-shortcuts winter-downloads winter-overview');
  const classXIIDownload=el('button','Download Class XII timetable · All days (PDF)');
  classXIIDownload.type='button';
@@ -358,7 +358,8 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   }else{
    renderClassXIITimetable(tableHost);
   }
-  const host=el('section');
+  const host=el('section',undefined,'winter-attendance-entry');
+  host.dataset.winterClass=selectedClass;
   attendanceHost.append(host);
   renderRegister(host,selectedClass,d);
  }
