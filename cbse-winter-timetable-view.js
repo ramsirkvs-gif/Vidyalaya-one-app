@@ -223,6 +223,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
  label.append(day);
  const tableHost=el('section');
  const attendanceHost=el('div');
+ const printHost=el('div',undefined,'winter-attendance-print-actions');
  const details=el('section');
  details.id='winter-class-details';
  const back=el('button','← Back to Class X and XII');
@@ -235,7 +236,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   classButtons.get(previousClass)?.focus();
  };
  const classHeading=el('h3');
- details.append(back,classHeading,label,attendanceHost,tableHost);
+ details.append(back,classHeading,label,attendanceHost,tableHost,printHost);
  const downloads=el('div',undefined,'winter-shortcuts winter-downloads winter-overview');
  const classXIIDownload=el('button','Download Class XII timetable · All days (PDF)');
  classXIIDownload.type='button';
@@ -306,7 +307,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
     }
    }
   }
-  renderExamCentreAttendance(host,{...attendance,exam:'winter',...options,
+  renderExamCentreAttendance(host,{...attendance,exam:'winter',...options,printHost,
    read:values=>{
     if(options.attendanceReport&&Date.now()-lastTotalsRead>=20000)void refreshTotals();
     return attendance.read(values);
@@ -341,6 +342,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   downloadStatus.hidden=true;
   attendanceHost.replaceChildren();
   tableHost.replaceChildren();
+  printHost.replaceChildren();
   if(!selectedClass)return;
   attendance.state.winterDay=Number(day.value);
   const d=WINTER_DAYS[(attendance.state.winterDay||defaultDay)-1];

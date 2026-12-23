@@ -433,3 +433,6 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
  color:var(--attendance-accent);
 }
 .winter-attendance-entry input[type="search"] {border-color:var(--attendance-accent)}
+
+.winter-attendance-print-actions {margin-top:16px}
+.winter-attendance-print-actions p:empty {display:none}
