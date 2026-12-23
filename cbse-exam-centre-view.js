@@ -36,7 +36,32 @@ export function renderExamCentreAttendance(parent,{exam,row,staff={},principal=f
  parent.replaceChildren();parent.dataset.examCentreWorkspace='true';const notice=el('p'),controls=el('div',undefined,'exam-centre-controls'),actor=el('select'),section=el('select'),search=el('input'),body=el('div'),submit=button(principal?'Save attendance':'Save attendance · PIN',()=>update()),reason=el('textarea');notice.setAttribute('role','status');actor.name='exam-attendance-staff';section.name='exam-attendance-section';search.name='exam-attendance-search';search.type='search';reason.name='exam-attendance-reason';reason.maxLength=500;const roster=rollSettingsRoster(winter?winterTimetableStaff(staff,row.classId):staff).filter(p=>p.ids.some(id=>staff[id]?.status==='active'));options(actor,[['','Choose your name'],...roster.map(p=>[p.ids.find(id=>staff[id]?.status==='active'),p.name])],state.staffId||'');actor.onchange=()=>state.staffId=actor.value;
  const field=(label,input)=>{const wrap=el('label',label);wrap.append(input);controls.append(wrap);};if(gate){field('Search Class '+row.classId+' by student name or roll',search);search.placeholder='Type a name or roll number';}
  if(!principal&&!winter&&!gate)field('Your name',actor);if(!gate&&!winter)field('Section',section);if(!gate)field(winter?'Find student by name or roll across all sections':'Find student / roll',search);const refresh=button('Refresh attendance',()=>load());if(!winter&&!gate)controls.append(refresh);parent.append(el('h3',(exam==='preboard2'?'On-gate attendance · ':'Attendance · ')+row.name));if(!gate&&(exam==='preboard1'||exam==='preboard2'))parent.append(el('p','Exam centre: KV-1 Itanagar · School’s own centre','exam-centre-venue'));const vemsNotice=el('p',undefined,'exam-centre-vems-status');if(exam==='preboard1'){const link=el('a','Open VEMS · Invigilator PIN attendance','button');link.href=VEMS_PORTAL;link.target='_blank';link.rel='noopener noreferrer';parent.append(link,vemsNotice);}if(exam==='preboard2'&&!gate)parent.append(el('p','Mark student arrivals at the school gate on the scheduled exam date. Staff save using their personal PIN.'));parent.append(...(gate?[controls,notice,body]:[notice,controls,body,submit]));let data,loading=0,saving=false,gateTotals,gateCallList;const drafts=new Map(),gateCards=[],gatePending=new Map(),gateMessages=new Map(),scope={exam,classId:row.classId,paperId:row.id};
- const print=button(mock?'Print mock class-wide attendance & snacks sheet':'Print class-wide attendance & snacks signature sheet',()=>{try{if(drafts.size)throw Error('Save your attendance changes before printing.');printWinterSignatureSheet({paper:data.paper,students:data.students,records:data.records,isTargetedForPrint});}catch(e){notice.textContent=e.message;}});print.name='winter-attendance-print';print.disabled=true;if(exam==='winter')parent.append(print);
+ let printing=false;
+ const print=button(mock?'Print mock class-wide attendance & snacks sheet':'Print class-wide attendance & snacks signature sheet',async()=>{
+  if(printing||saving||!data)return;
+  printing=true;
+  sync();
+  try{
+   if(drafts.size)throw Error('Save your attendance changes before printing.');
+   notice.textContent='Checking the latest saved attendance…';
+   const latest=await read(scope);
+   if(!parent.isConnected)return;
+   if(drafts.size)throw Error('Save your attendance changes before printing.');
+   if(latest.revision>=data.revision)data=latest;
+   draw();
+   const present=winterStudents().filter(student=>data.records[student.key]?.status==='reported').length;
+   notice.textContent=present?'Printing '+present+' students marked present.':'No Present marks are saved for this class and day. The sheet has blank late-arrival rows.';
+   printWinterSignatureSheet({paper:data.paper,students:data.students,records:data.records,isTargetedForPrint});
+  }catch(e){
+   if(parent.isConnected)notice.textContent=e.message;
+  }finally{
+   printing=false;
+   if(parent.isConnected)sync();
+  }
+ });
+ print.name='winter-attendance-print';
+ print.disabled=true;
+ if(winter)parent.append(print);
  const report=el('details'),reportBody=el('div');
  if(attendanceReport){
   report.open=true;
@@ -47,7 +72,7 @@ export function renderExamCentreAttendance(parent,{exam,row,staff={},principal=f
  const completed=()=>winter&&data&&winterAttendanceComplete(data.students.filter(p=>!p.transfer).map(p=>p.key),data.records);
  const winterStudents=()=>data?.students.filter(p=>!p.transfer)||[];
  const hasChanges=()=>drafts.size>0;
- const editable=()=>data&&!data.vems&&(data.serverDate===data.paper.date||(principal||winter)&&data.paper.date<data.serverDate),sync=()=>{submit.disabled=saving||!editable()||!hasChanges();submit.textContent=mock?'Save mock attendance':winter?(data?.students.some(p=>data.records[p.key]?.status)?'Save attendance changes':'Save attendance'):completed()?(principal?'Save attendance changes':'Save attendance changes · PIN'):principal?'Save attendance':'Save attendance · PIN';print.disabled=saving||drafts.size>0||!data?.students.some(p=>['reported','not-reported'].includes(data.records[p.key]?.status));parent.dataset.portalDirty=String(drafts.size>0||gatePending.size>0);
+ const editable=()=>data&&!data.vems&&(data.serverDate===data.paper.date||(principal||winter)&&data.paper.date<data.serverDate),sync=()=>{submit.disabled=saving||printing||!editable()||!hasChanges();submit.textContent=mock?'Save mock attendance':winter?(data?.students.some(p=>data.records[p.key]?.status)?'Save attendance changes':'Save attendance'):completed()?(principal?'Save attendance changes':'Save attendance changes · PIN'):principal?'Save attendance':'Save attendance · PIN';print.disabled=saving||printing||drafts.size>0||!data;parent.dataset.portalDirty=String(drafts.size>0||gatePending.size>0);
  for(const {person,actions,status,message} of gateCards){
   const record=data.records[person.key],pending=gatePending.get(person.key),value=pending?.status||record?.status;
   status.textContent=value==='reported'?'Present':value==='not-reported'?'Absent':'Attendance not taken';
