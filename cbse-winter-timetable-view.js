@@ -216,8 +216,8 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
  const label=el('label','Choose teaching day'),day=el('select');
  day.name='winter-day';
  const defaultDay=WINTER_DAYS.find(item=>item.date===today)?.day||1;
- const restoredDay=savedSelection?.day==='mock'&&savedSelection.date!==today?'':savedSelection?.day;
- options(day,[['mock','Today · Mock attendance practice'],...WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)])],
+ const restoredDay=WINTER_DAYS.find(item=>String(item.day)===savedSelection?.day)?.day;
+ options(day,WINTER_DAYS.map(d=>[String(d.day),'Day '+d.day+' · '+boardDateLabel(d.date)]),
   String(initialDay||restoredDay||attendance.state.winterDay||defaultDay));
  let selectedDay=day.value;
  label.append(day);
@@ -270,38 +270,12 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   return !parent.querySelector('[data-portal-dirty="true"]')||window.confirm('Discard unsaved attendance and change the register?');
  }
  function renderRegister(host,classId,teachingDay){
-  if(day.value==='mock'){
-   const practiceDay=WINTER_DAYS[0];
-   const row=winterAttendanceDay(draft,{classId,paperId:'winter|'+classId+'|'+practiceDay.day});
-   let register,storageKey;
-   renderExamCentreAttendance(host,{...attendance,exam:'winter',mock:true,
-    ...reportOptions(classId),
-    row:{...row,name:'Mock practice · Class '+classId},
-    read:async scope=>{
-     const {paper,students,serverDate}=await attendance.read(scope);
-     storageKey='mission.winter.mock.'+row.classId;
-     const saved=readWinterSession(storageKey);
-     register=saved?.date===serverDate?saved:{records:{},revision:0,date:serverDate};
-     return {paper:{...paper,date:serverDate,mock:true},students,serverDate,
-      records:register.records,revision:register.revision};
-    },
-    save:async ({changes})=>{
-     const records={...register.records};
-     for(const {studentKey,status} of changes)records[studentKey]={status};
-     const next={...register,records,revision:register.revision+1};
-     try{sessionStorage.setItem(storageKey,JSON.stringify(next));}
-     catch{throw Error('This browser could not keep the mock attendance after a refresh. Your changes are still on screen.');}
-     register=next;
-     return {ok:true,serverDate:register.date,records:register.records,revision:register.revision};
-    }});
-   return;
-  }
   renderExamCentreAttendance(host,{...attendance,exam:'winter',...reportOptions(classId),
    row:winterAttendanceDay(draft,{classId,paperId:'winter|'+classId+'|'+teachingDay.day})});
  }
  function draw(){
   try{
-   sessionStorage.setItem(winterSelectionKey,JSON.stringify({classId:selectedClass,day:day.value,date:today}));
+   sessionStorage.setItem(winterSelectionKey,JSON.stringify({classId:selectedClass,day:day.value}));
   }catch{}
   for(const [classId,button] of classButtons)button.setAttribute('aria-expanded',String(classId===selectedClass));
   master.hidden=!!selectedClass;
@@ -313,10 +287,9 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   attendanceHost.replaceChildren();
   tableHost.replaceChildren();
   if(!selectedClass)return;
-  const mock=day.value==='mock';
-  if(!mock)attendance.state.winterDay=Number(day.value);
+  attendance.state.winterDay=Number(day.value);
   const d=WINTER_DAYS[(attendance.state.winterDay||defaultDay)-1];
-  if(!mock&&selectedClass==='X'){
+  if(selectedClass==='X'){
    const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table winter-period-table'),head=el('thead'),row=el('tr');
    table.append(el('caption','Class X · Day '+d.day+' · '+boardDateLabel(d.date)+' · Break 11:00–11:30 a.m. IST'));
    for(const title of ['Class',...WINTER_PERIODS])row.append(el('th',title));
@@ -332,7 +305,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
    table.append(body);
    scroll.append(table);
    tableHost.append(scroll,el('p',historyDuty(d)));
-  }else if(!mock){
+  }else{
    renderClassXIITimetable(tableHost);
   }
   const host=el('section');
