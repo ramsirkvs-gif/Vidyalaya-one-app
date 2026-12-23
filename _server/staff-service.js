@@ -1395,7 +1395,12 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
      const present=[...activeKeys].filter(key=>records[key]?.status==='reported').length;
      const history=Object.values(register.audit||{});
      const everPresent=new Set(history.filter(entry=>entry.previous?.status==='reported'||entry.current?.status==='reported').map(entry=>entry.studentKey));
-     return {present,history:{savedChanges:history.length,studentsEverPresent:everPresent.size,
+     const sections=Object.entries(draft.classes[classId]?.sections||{}).map(([sectionId,section])=>{
+      const keys=[...activeKeys].filter(key=>key.split(':')[1]===sectionId);
+      return {name:section.name,registered:keys.length,present:keys.filter(key=>records[key]?.status==='reported').length,
+       everPresent:keys.filter(key=>everPresent.has(key)).length};
+     }).sort((a,b)=>a.name.localeCompare(b.name));
+     return {present,history:{savedChanges:history.length,studentsEverPresent:everPresent.size,sections,
       excludedPresent:[...everPresent].filter(key=>!activeKeys.has(key)).length}};
     }));
     return {present:{X:counts[0].present,XII:counts[1].present},total:counts[0].present+counts[1].present,

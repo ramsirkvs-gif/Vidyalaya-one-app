@@ -275,6 +275,10 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   totals.setAttribute('role','status');
   const historyNote=el('p');
   historyNote.hidden=true;
+  const sectionHistory=el('details');
+  sectionHistory.hidden=true;
+  const sectionHistoryList=el('ul');
+  sectionHistory.append(el('summary','Saved attendance history by section'),sectionHistoryList);
   let totalsRequest=0,lastTotalsRead=0;
   async function refreshTotals(){
    const ticket=++totalsRequest;
@@ -285,6 +289,10 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
      totals.textContent='Class X total present: '+present.X+' · Class XII total present: '+present.XII+' · Grand total present: '+total;
      const summary=history?.[classId];
      historyNote.hidden=present[classId]!==0||!summary;
+     sectionHistory.hidden=!summary?.sections?.length;
+     sectionHistoryList.replaceChildren(...(summary?.sections||[]).map(section=>el('li',
+      'Class '+classId+'-'+section.name+' · '+section.registered+' registered · '+section.present+
+      ' present · '+section.everPresent+' with a Present mark in history')));
      if(!historyNote.hidden){
       historyNote.textContent='Class '+classId+' saved history · '+summary.savedChanges+' changes · '+
        summary.studentsEverPresent+' students ever marked Present'+
@@ -295,6 +303,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
     if(host.isConnected&&ticket===totalsRequest){
      totals.textContent='Combined present totals could not load.';
      historyNote.hidden=true;
+     sectionHistory.hidden=true;
     }
    }
   }
@@ -310,7 +319,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
    },
    attendanceReport:options.attendanceReport&&((target,data)=>{
     options.attendanceReport(target,data);
-    target.append(totals,historyNote);
+    target.append(totals,historyNote,sectionHistory);
    }),
    row:winterAttendanceDay(draft,{classId,paperId:'winter|'+classId+'|'+teachingDay.day})});
  }
