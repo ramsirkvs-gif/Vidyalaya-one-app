@@ -272,14 +272,11 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
  }
  function renderRegister(host,classId,teachingDay){
   const options=reportOptions(classId);
-  const totals=el('p','Loading Class X and XII totals…','exam-centre-totals');
+  const totals=el('div',undefined,'exam-centre-totals');
+  const classXTotal=el('div','Loading Class X total…'),classXIITotal=el('div','Loading Class XII total…');
   totals.setAttribute('role','status');
-  const historyNote=el('p');
-  historyNote.hidden=true;
-  const sectionHistory=el('details');
-  sectionHistory.hidden=true;
-  const sectionHistoryList=el('ul');
-  sectionHistory.append(el('summary','Saved attendance history by section'),sectionHistoryList);
+  totals.append(classXTotal,classXIITotal);
+  const clock=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit',hour12:true});
   const callPanel=el('details'),callContent=el('div');
   callPanel.append(el('summary','Subject-wise attendance and call links'),callContent);
   let callData,lastCallRecords,lastCallStudents;
@@ -296,26 +293,16 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
    const ticket=++totalsRequest;
    lastTotalsRead=Date.now();
    try{
-    const {present,total,history}=await attendance.read({exam:'winter',presentTotals:true,day:teachingDay.day});
+    const {present,serverTime}=await attendance.read({exam:'winter',presentTotals:true,day:teachingDay.day});
     if(host.isConnected&&ticket===totalsRequest){
-     totals.textContent='Class X total present: '+present.X+' · Class XII total present: '+present.XII+' · Grand total present: '+total;
-     const summary=history?.[classId];
-     historyNote.hidden=present[classId]!==0||!summary;
-     sectionHistory.hidden=!summary?.sections?.length;
-     sectionHistoryList.replaceChildren(...(summary?.sections||[]).map(section=>el('li',
-      'Class '+classId+'-'+section.name+' · '+section.registered+' registered · '+section.present+
-      ' present · '+section.everPresent+' with a Present mark in history')));
-     if(!historyNote.hidden){
-      historyNote.textContent='Class '+classId+' saved history · '+summary.savedChanges+' changes · '+
-       summary.studentsEverPresent+' students ever marked Present'+
-       (summary.excludedPresent?' · '+summary.excludedPresent+' outside the active roster for this day':'')+'.';
-     }
+     const time=clock.format(serverTime)+' IST';
+     classXTotal.textContent='Class X present as of '+time+' · '+present.X;
+     classXIITotal.textContent='Class XII present as of '+time+' · '+present.XII;
     }
    }catch{
     if(host.isConnected&&ticket===totalsRequest){
-     totals.textContent='Combined present totals could not load.';
-     historyNote.hidden=true;
-     sectionHistory.hidden=true;
+     classXTotal.textContent='Class X present · unavailable';
+     classXIITotal.textContent='Class XII present · unavailable';
     }
    }
   }
@@ -331,10 +318,11 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
    },
    attendanceReport:options.attendanceReport&&((target,data)=>{
     options.attendanceReport(target,data);
-    target.append(totals,historyNote,sectionHistory);
+    const report=target.parentElement;
+    if(totals.nextSibling!==report)report.before(totals);
     if(options.callReport){
      callData=data;
-     target.append(callPanel);
+     if(report.nextSibling!==callPanel)report.after(callPanel);
      drawCalls();
     }
    }),
