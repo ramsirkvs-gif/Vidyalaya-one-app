@@ -270,7 +270,36 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   return !parent.querySelector('[data-portal-dirty="true"]')||window.confirm('Discard unsaved attendance and change the register?');
  }
  function renderRegister(host,classId,teachingDay){
-  renderExamCentreAttendance(host,{...attendance,exam:'winter',...reportOptions(classId),
+  const options=reportOptions(classId);
+  const totals=el('p','Loading Class X and XII totals…','exam-centre-totals');
+  totals.setAttribute('role','status');
+  let totalsRequest=0,lastTotalsRead=0;
+  async function refreshTotals(){
+   const ticket=++totalsRequest;
+   lastTotalsRead=Date.now();
+   try{
+    const {present,total}=await attendance.read({exam:'winter',presentTotals:true,day:teachingDay.day});
+    if(host.isConnected&&ticket===totalsRequest){
+     totals.textContent='Class X total present: '+present.X+' · Class XII total present: '+present.XII+' · Grand total present: '+total;
+    }
+   }catch{
+    if(host.isConnected&&ticket===totalsRequest)totals.textContent='Combined present totals could not load.';
+   }
+  }
+  renderExamCentreAttendance(host,{...attendance,exam:'winter',...options,
+   read:values=>{
+    if(options.attendanceReport&&Date.now()-lastTotalsRead>=20000)void refreshTotals();
+    return attendance.read(values);
+   },
+   save:async values=>{
+    const result=await attendance.save(values);
+    if(result?.ok&&host.isConnected&&options.attendanceReport)void refreshTotals();
+    return result;
+   },
+   attendanceReport:options.attendanceReport&&((target,data)=>{
+    options.attendanceReport(target,data);
+    target.append(totals);
+   }),
    row:winterAttendanceDay(draft,{classId,paperId:'winter|'+classId+'|'+teachingDay.day})});
  }
  function draw(){

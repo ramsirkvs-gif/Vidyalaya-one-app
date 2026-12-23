@@ -1382,9 +1382,21 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(action==='exam-attendance-read'){
    let admin=false;if(token){await principal(token);admin=true;}else{const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}}
+   if(input.exam==='winter'&&input.presentTotals===true){
+    const day=String(input.day??'');
+    if(!/^(?:[1-9]|10)$/.test(day))throw new AccessError('Choose a winter-break teaching day.',400);
+    const transfers=await read('cbse/mission/studentTransfers')||{};
+    const counts=await Promise.all(['X','XII'].map(async classId=>{
+     const draft={classes:{[classId]:await read('cbse/draft/classes/'+classId)}};
+     const paper=examCentrePaper(draft,{exam:'winter',classId,paperId:'winter|'+classId+'|'+day});
+     const records=examCentreRecords(await read('cbse/examCentreAttendance/'+paper.storeKey)||{});
+     return paper.studentKeys.filter(key=>records[key]?.status==='reported'&&!(transfers[key]?.date<=paper.date)).length;
+    }));
+    return {present:{X:counts[0],XII:counts[1]},total:counts[0]+counts[1]};
+   }
    if(!['X','XII'].includes(input.classId))throw new AccessError('Choose Class X or XII.',400);const classDraft=await read('cbse/draft/classes/'+input.classId),draft={classes:{[input.classId]:classDraft}};let paper;try{paper=examCentrePaper(draft,input);}catch(e){throw new AccessError(e.message,400);}if(input.exam==='preboard1'){let source;try{source=matchVemsAttendance(await readVemsAttendance({displayKey}),paper,draft);}catch(e){throw new AccessError(e.message,503);}if(paper.date>examCentreToday(now())){source.records={};source.note='Attendance opens on the scheduled exam date. Submit in VEMS on that day.';}const {records,...vems}=source,revision='vems_'+createHash('sha256').update(JSON.stringify(source)).digest('hex').slice(0,20);if(input.attendanceOnly===true)return revision===input.revision?{ok:true,unchanged:true,revision,serverDate:examCentreToday(now())}:{ok:true,records,revision,vems,serverDate:examCentreToday(now())};const contacts=await read('cbse/mission/students');return {ok:true,paper,students:examCentreRoster(draft,contacts,paper),records,revision,vems,serverDate:examCentreToday(now()),serverTime:now(),principal:admin};}if(input.attendanceOnly===true){const revision=await read('cbse/examCentreAttendance/'+paper.storeKey+'/revision')||0;if(revision===input.revision)return {ok:true,unchanged:true,revision,serverDate:examCentreToday(now())};const value=input.exam==='winter'?await read('cbse/examCentreAttendance/'+paper.storeKey):
     {students:await read('cbse/examCentreAttendance/'+paper.storeKey+'/students'),revision};
-    return {ok:true,records:examCentreRecords(value||{},admin),revision:value?.revision||0,serverDate:examCentreToday(now())};}const [contacts,value,transfers]=await Promise.all([read('cbse/mission/students'),read('cbse/examCentreAttendance/'+paper.storeKey),input.exam==='preboard2'?read('cbse/mission/studentTransfers'):null]);return {ok:true,revision:value?.revision||0,paper,students:examCentreRoster(draft,contacts,paper,transfers),records:examCentreRecords(value||{},admin),serverDate:examCentreToday(now()),serverTime:now(),principal:admin};
+    return {ok:true,records:examCentreRecords(value||{},admin),revision:value?.revision||0,serverDate:examCentreToday(now())};}const [contacts,value,transfers]=await Promise.all([read('cbse/mission/students'),read('cbse/examCentreAttendance/'+paper.storeKey),['preboard2','winter'].includes(input.exam)?read('cbse/mission/studentTransfers'):null]);return {ok:true,revision:value?.revision||0,paper,students:examCentreRoster(draft,contacts,paper,transfers),records:examCentreRecords(value||{},admin),serverDate:examCentreToday(now()),serverTime:now(),principal:admin};
   }
   if(action==='student-tc-principal'){
    await principal(token);
