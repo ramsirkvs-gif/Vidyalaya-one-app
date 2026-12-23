@@ -667,7 +667,7 @@ async function submitExamAttendance(values){
   if(version!==generation)throw Error('Your session changed. Reopen attendance to check the saved status.');
   return result;
  }
- if(!canBrowse()||busy)throw Error('Wait for the current save.');const version=generation;busy=true;document.documentElement.dataset.portalBusy='true';try{const result=editable()?await staffAPI('exam-attendance-principal',values):await sharedAPI('pin-submit',{...values,operation:'exam-attendance-save'});if(version!==generation)throw Error('Your session changed. Reopen attendance to check the saved status.');return result;}finally{busy=false;document.documentElement.dataset.portalBusy='false';}}
+ if(!canBrowse()||busy)throw Error('Wait for the current save.');const version=generation;busy=true;document.documentElement.dataset.portalBusy='true';try{const result=editable()?await staffAPI('exam-attendance-principal',values):values.exam==='winter'?await sharedAPI('winter-attendance-save',values):await sharedAPI('pin-submit',{...values,operation:'exam-attendance-save'});if(version!==generation)throw Error('Your session changed. Reopen attendance to check the saved status.');return result;}finally{busy=false;document.documentElement.dataset.portalBusy='false';}}
 
 const compactCreditReads=createReadCoalescer();
 function readContributionCredits(values={}){const load=()=>editable()?staffAPI('credits-read',values):sharedAPI('credits-read',values);return values.compact?compactCreditReads(generation+'|'+!!editable(),load):load();}

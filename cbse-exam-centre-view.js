@@ -47,7 +47,7 @@ export function renderExamCentreAttendance(parent,{exam,row,staff={},principal=f
  const completed=()=>winter&&data&&winterAttendanceComplete(data.students.filter(p=>!p.transfer).map(p=>p.key),data.records);
  const winterStudents=()=>data?.students.filter(p=>!p.transfer)||[];
  const hasChanges=()=>drafts.size>0||winter&&winterStudents().some(p=>!['reported','not-reported'].includes(data.records[p.key]?.status));
- const editable=()=>data&&!data.vems&&(data.serverDate===data.paper.date||principal&&data.paper.date<data.serverDate),sync=()=>{submit.disabled=saving||!editable()||!hasChanges();submit.textContent=mock?'Save mock attendance':winter?(principal?'Save attendance':'Save attendance · PIN'):completed()?(principal?'Save attendance changes':'Save attendance changes · PIN'):principal?'Save attendance':'Save attendance · PIN';print.disabled=saving||drafts.size>0||!data?.students.some(p=>['reported','not-reported'].includes(data.records[p.key]?.status));parent.dataset.portalDirty=String(drafts.size>0||gatePending.size>0);
+ const editable=()=>data&&!data.vems&&(data.serverDate===data.paper.date||principal&&data.paper.date<data.serverDate),sync=()=>{submit.disabled=saving||!editable()||!hasChanges();submit.textContent=mock?'Save mock attendance':winter?(data?.students.some(p=>data.records[p.key]?.status)?'Save attendance changes':'Save attendance'):completed()?(principal?'Save attendance changes':'Save attendance changes · PIN'):principal?'Save attendance':'Save attendance · PIN';print.disabled=saving||drafts.size>0||!data?.students.some(p=>['reported','not-reported'].includes(data.records[p.key]?.status));parent.dataset.portalDirty=String(drafts.size>0||gatePending.size>0);
  for(const {person,actions,status,message} of gateCards){
   const record=data.records[person.key],pending=gatePending.get(person.key),value=pending?.status||record?.status;
   status.textContent=value==='reported'?'Present':value==='not-reported'?'Absent':'Attendance not taken';
@@ -191,7 +191,7 @@ export function renderExamCentreAttendance(parent,{exam,row,staff={},principal=f
   const students=winter?winterStudents():[];
   const present=students.filter(p=>(drafts.get(p.key)?.status||data.records[p.key]?.status)==='reported').length;
   const confirmation=winter?'Save Class '+row.classId+' attendance for all sections? '+present+' present · '+(students.length-present)+' absent.':'';
-  if(winter&&(principal||mock)&&!window.confirm(confirmation))throw Error('Cancelled. Your choices are kept.');
+  if(winter&&!window.confirm(confirmation))throw Error('Cancelled. Your choices are kept.');
   const pending=new Map(drafts);
   for(const student of students){
    const record=data.records[student.key];
@@ -200,10 +200,9 @@ export function renderExamCentreAttendance(parent,{exam,row,staff={},principal=f
    }
   }
   const changes=[...pending].map(([studentKey,draft])=>({studentKey,...draft}));
-  const credentials=principal||mock?{}:await askPIN(actor,{chooseTeacher:winter,confirmation});
+  const credentials=principal||winter?{}:await askPIN(actor);
   if(!credentials)throw Error('Cancelled. Your choices are kept.');
   if(!parent.isConnected)return;
-  if(winter&&!principal&&!mock){actor.value=credentials.staffId;state.staffId=credentials.staffId;}
   const result=await save({...scope,changes,reason:reason.value.trim(),...credentials});
   if(!parent.isConnected)return;
   if(result?.ok!==true)throw Error('Save not confirmed. Refresh to check.');
@@ -217,5 +216,5 @@ export function renderExamCentreAttendance(parent,{exam,row,staff={},principal=f
   saving=false;
   if(parent.isConnected){actor.disabled=section.disabled=search.disabled=refresh.disabled=reason.disabled=false;draw();}
  }}
- let refreshTimer,checking=false;async function checkUpdates(){if(!parent.isConnected){clearTimeout(refreshTimer);document.removeEventListener('visibilitychange',visible);return;}try{if(!document.hidden&&!saving&&(gate||!drafts.size)&&data&&!checking){checking=true;const result=await read({...scope,attendanceOnly:true,revision:data.revision});if(parent.isConnected&&!saving&&(gate||!drafts.size)&&!result.unchanged&&result.records&&(!gate||result.revision>=data.revision)){data.records=result.records;data.revision=result.revision;data.serverDate=result.serverDate;if(gate)for(const [key,draft] of drafts)if(data.records[key]?.status===draft.status)drafts.delete(key);if(result.vems){data.vems=result.vems;vemsNotice.textContent=data.vems.note;}if(gate)refreshGateView();else draw();}}}catch{if(parent.isConnected){notice.textContent='Live status could not refresh.';if(gate)notice.append(' ',button('Retry refresh',()=>load()));else notice.textContent+=winter?' Reload the page to try again.':' Use Refresh attendance.';};}finally{checking=false;clearTimeout(refreshTimer);if(parent.isConnected)refreshTimer=setTimeout(checkUpdates,8000);}}function visible(){if(!document.hidden)checkUpdates();}if(!mock){document.addEventListener('visibilitychange',visible);refreshTimer=setTimeout(checkUpdates,8000);}section.onchange=draw;search.oninput=draw;load();
+ let refreshTimer,checking=false;async function checkUpdates(){if(!parent.isConnected){clearTimeout(refreshTimer);document.removeEventListener('visibilitychange',visible);return;}try{if(!document.hidden&&!saving&&(gate||!drafts.size)&&data&&!checking){checking=true;const result=await read({...scope,attendanceOnly:true,revision:data.revision});if(parent.isConnected&&!saving&&(gate||!drafts.size)&&!result.unchanged&&result.records&&(!(gate||winter)||result.revision>=data.revision)){data.records=result.records;data.revision=result.revision;data.serverDate=result.serverDate;if(gate)for(const [key,draft] of drafts)if(data.records[key]?.status===draft.status)drafts.delete(key);if(result.vems){data.vems=result.vems;vemsNotice.textContent=data.vems.note;}if(gate)refreshGateView();else draw();}}}catch{if(parent.isConnected){notice.textContent='Live status could not refresh.';if(gate)notice.append(' ',button('Retry refresh',()=>load()));else notice.textContent+=winter?' Reload the page to try again.':' Use Refresh attendance.';};}finally{checking=false;clearTimeout(refreshTimer);if(parent.isConnected)refreshTimer=setTimeout(checkUpdates,8000);}}function visible(){if(!document.hidden)checkUpdates();}if(!mock){document.addEventListener('visibilitychange',visible);refreshTimer=setTimeout(checkUpdates,8000);}section.onchange=draw;search.oninput=draw;load();
 }

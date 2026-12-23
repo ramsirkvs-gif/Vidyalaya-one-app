@@ -61,6 +61,14 @@ export function renderWinterAttendanceReport(parent,{paper,...options}){
  const rows=winterAttendanceReportRows(options);
  const sectionNames=[...new Set(options.students.map(student=>student.section))].sort();
  const sections=sectionNames.join('+');
+ const presentBySection=new Map(sectionNames.map(section=>[section,0]));
+ let presentTotal=0;
+ for(const student of options.students){
+  if(student.transfer||options.records[student.key]?.status!=='reported')continue;
+  presentBySection.set(student.section,presentBySection.get(student.section)+1);
+  presentTotal++;
+ }
+ const sectionTotals=sectionNames.map(section=>section+' '+presentBySection.get(section)).join(' · ');
  const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table');
  const head=table.createTHead(),top=head.insertRow(),bottom=head.insertRow(),body=table.createTBody();
  for(const [text,rowSpan,colSpan] of [['Subject',2,1],['Part T · Targeted ('+sections+')',1,3],['Part O · Others ('+sections+')',1,1]]){
@@ -105,5 +113,6 @@ export function renderWinterAttendanceReport(parent,{paper,...options}){
  }
  scroll.append(table);
  parent.replaceChildren(el('h4',(paper.mock?'Mock attendance report':'Attendance report')+' · '+boardDateLabel(paper.date)),
+  el('p','Class '+paper.classId+' present · '+sectionTotals+' · Total '+presentTotal,'exam-centre-totals'),
   el('p','Each subject combines saved attendance across all sections for students enrolled in that subject. Part T uses each student’s Critical Fail, Fail or Borderline result in that subject. Open View call links in the Call student column to call a Part T absentee. Unmarked students are excluded from the counts.'),scroll);
 }
