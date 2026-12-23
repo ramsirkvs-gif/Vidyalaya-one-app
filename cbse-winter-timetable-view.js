@@ -258,10 +258,10 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   return reportBands.get(key).get(subjectId);
  }
  function reportOptions(classId){
-  if(!academicProgress)return {};
+  if(!academicProgress)return {attendanceReport:renderWinterAttendanceReport};
   const subjects=winterAttendanceSubjects(draft,classId);
   return {
-   attendanceReport:(host,data)=>renderWinterAttendanceReport(host,{...data,subjects,academicBand:bandForSubject}),
+   attendanceReport:renderWinterAttendanceReport,
    isTargetedForPrint:key=>subjects.some(({enrolled})=>[...(enrolled.get(key)||[])].some(id=>isWinterAttendanceTarget(bandForSubject(key,id))))
   };
  }

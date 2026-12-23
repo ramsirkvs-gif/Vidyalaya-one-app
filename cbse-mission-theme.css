@@ -402,3 +402,10 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
 
 .winter-shortcuts.winter-class-folders {grid-template-columns:repeat(2,minmax(0,1fr))}
 .winter-downloads > button[hidden] {display:none}
+
+.winter-present-students {
+ columns:2 210px;
+ margin:4px 0 12px;
+ padding-left:22px;
+}
+.winter-present-students li {break-inside:avoid}
