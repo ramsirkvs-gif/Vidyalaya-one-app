@@ -3,7 +3,7 @@ import {WINTER_TITLE,WINTER_PERIODS,WINTER_TIMETABLE,WINTER_DAYS,winterAttendanc
 import {renderExamCentreAttendance} from './cbse-exam-centre-view.js';
 import {examCentreToday} from './cbse-exam-centre-model.js';
 import {WINTER_XII_TIMETABLE,WINTER_XII_PERIODS,WINTER_XII_TEACHERS,WINTER_XII_HISTORY_INVIGILATORS} from './cbse-winter-xii-timetable.js';
-import {renderWinterAttendanceReport,winterAttendanceSubjects} from './cbse-winter-attendance-report.js';
+import {renderWinterAttendanceReport,renderWinterSubjectCallReport,winterAttendanceSubjects} from './cbse-winter-attendance-report.js';
 import {boardDateLabel} from './cbse-board-datesheet-model.js';
 
 const historyDuty=day=>WINTER_XII_HISTORY_INVIGILATORS[day.pattern]+' · 8:00–9:00 a.m. · XII D+E History writing practice / MCQ test · XII-E';
@@ -262,6 +262,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   const subjects=winterAttendanceSubjects(draft,classId);
   return {
    attendanceReport:renderWinterAttendanceReport,
+   callReport:(host,data)=>renderWinterSubjectCallReport(host,{...data,subjects,academicBand:bandForSubject}),
    isTargetedForPrint:key=>subjects.some(({enrolled})=>[...(enrolled.get(key)||[])].some(id=>isWinterAttendanceTarget(bandForSubject(key,id))))
   };
  }
@@ -279,6 +280,17 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   sectionHistory.hidden=true;
   const sectionHistoryList=el('ul');
   sectionHistory.append(el('summary','Saved attendance history by section'),sectionHistoryList);
+  const callPanel=el('details'),callContent=el('div');
+  callPanel.append(el('summary','Subject-wise attendance and call links'),callContent);
+  let callData,lastCallRecords,lastCallStudents;
+  function drawCalls(){
+   if(!callPanel.open||!callData||
+    lastCallRecords===callData.records&&lastCallStudents===callData.students)return;
+   options.callReport(callContent,callData);
+   lastCallRecords=callData.records;
+   lastCallStudents=callData.students;
+  }
+  callPanel.addEventListener('toggle',drawCalls);
   let totalsRequest=0,lastTotalsRead=0;
   async function refreshTotals(){
    const ticket=++totalsRequest;
@@ -320,6 +332,11 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
    attendanceReport:options.attendanceReport&&((target,data)=>{
     options.attendanceReport(target,data);
     target.append(totals,historyNote,sectionHistory);
+    if(options.callReport){
+     callData=data;
+     target.append(callPanel);
+     drawCalls();
+    }
    }),
    row:winterAttendanceDay(draft,{classId,paperId:'winter|'+classId+'|'+teachingDay.day})});
  }
