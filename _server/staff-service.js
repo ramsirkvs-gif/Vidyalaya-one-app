@@ -2189,7 +2189,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const changes=Array.isArray(input.changes)?input.changes:[input];
     if(changes.some(change=>transfers[change?.studentKey]?.date<=paper.date))throw new AccessError('A transferred student cannot be marked present or absent. Refresh the attendance register.',409);
    }const actor={id,name:admin?'Principal':gateObserver?'Gate observer':winterStaff?'Winter attendance staff':staff[id].name,role:admin?'principal':'staff',status:admin||sharedAttendance?'active':staff[id].status};let reason='';const path='cbse/examCentreAttendance/'+paper.storeKey;
-   const apply=current=>{reason='';try{return (input.changes!==undefined?applyExamCentreAttendanceBatch:applyExamCentreAttendance)(current,input,actor,paper,now());}catch(e){reason=e.message;return;}};
+   const apply=current=>{reason='';try{return (input.changes!==undefined?applyExamCentreAttendanceBatch:applyExamCentreAttendance)(current,input,actor,paper,now(),{allowPastWinter:winterStaff});}catch(e){reason=e.message;return;}};
    const saved=input.exam==='preboard2'&&restTransaction?await restTransaction(path,apply):await db.ref(path).transaction(apply);if(!saved.committed||!saved.snapshot.val())throw new AccessError(reason||'Attendance could not be saved. Refresh and retry.',409);return {ok:true,revision:saved.snapshot.val().revision||0,records:examCentreRecords(saved.snapshot.val(),admin),serverDate:examCentreToday(now()),serverTime:now()};
   }
   if(action==='podcast-list'||action==='podcast-ack'){
