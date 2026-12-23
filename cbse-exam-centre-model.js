@@ -18,8 +18,8 @@ export function examCentreRecords(value={},principal=false){
   for(const entry of Object.values(value.audit||{})){
    const saved=students[entry.studentKey];
    const present=[entry.current,entry.previous].find(record=>record?.status==='reported');
-   if(saved&&saved.status!=='reported'&&present){
-    students[entry.studentKey]={...present,revision:saved.revision};
+   if(entry.studentKey&&saved?.status!=='reported'&&present){
+    students[entry.studentKey]={...present,revision:saved?.revision??present.revision};
    }
   }
  }
