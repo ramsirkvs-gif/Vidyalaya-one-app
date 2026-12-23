@@ -1389,10 +1389,17 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
     const counts=await Promise.all(['X','XII'].map(async classId=>{
      const draft={classes:{[classId]:await read('cbse/draft/classes/'+classId)}};
      const paper=examCentrePaper(draft,{exam:'winter',classId,paperId:'winter|'+classId+'|'+day});
-     const records=examCentreRecords(await read('cbse/examCentreAttendance/'+paper.storeKey)||{});
-     return paper.studentKeys.filter(key=>records[key]?.status==='reported'&&!(transfers[key]?.date<=paper.date)).length;
+     const register=await read('cbse/examCentreAttendance/'+paper.storeKey)||{};
+     const records=examCentreRecords(register);
+     const activeKeys=new Set(paper.studentKeys.filter(key=>!(transfers[key]?.date<=paper.date)));
+     const present=[...activeKeys].filter(key=>records[key]?.status==='reported').length;
+     const history=Object.values(register.audit||{});
+     const everPresent=new Set(history.filter(entry=>entry.previous?.status==='reported'||entry.current?.status==='reported').map(entry=>entry.studentKey));
+     return {present,history:{savedChanges:history.length,studentsEverPresent:everPresent.size,
+      excludedPresent:[...everPresent].filter(key=>!activeKeys.has(key)).length}};
     }));
-    return {present:{X:counts[0],XII:counts[1]},total:counts[0]+counts[1]};
+    return {present:{X:counts[0].present,XII:counts[1].present},total:counts[0].present+counts[1].present,
+     history:{X:counts[0].history,XII:counts[1].history}};
    }
    if(!['X','XII'].includes(input.classId))throw new AccessError('Choose Class X or XII.',400);const classDraft=await read('cbse/draft/classes/'+input.classId),draft={classes:{[input.classId]:classDraft}};let paper;try{paper=examCentrePaper(draft,input);}catch(e){throw new AccessError(e.message,400);}if(input.exam==='preboard1'){let source;try{source=matchVemsAttendance(await readVemsAttendance({displayKey}),paper,draft);}catch(e){throw new AccessError(e.message,503);}if(paper.date>examCentreToday(now())){source.records={};source.note='Attendance opens on the scheduled exam date. Submit in VEMS on that day.';}const {records,...vems}=source,revision='vems_'+createHash('sha256').update(JSON.stringify(source)).digest('hex').slice(0,20);if(input.attendanceOnly===true)return revision===input.revision?{ok:true,unchanged:true,revision,serverDate:examCentreToday(now())}:{ok:true,records,revision,vems,serverDate:examCentreToday(now())};const contacts=await read('cbse/mission/students');return {ok:true,paper,students:examCentreRoster(draft,contacts,paper),records,revision,vems,serverDate:examCentreToday(now()),serverTime:now(),principal:admin};}if(input.attendanceOnly===true){const revision=await read('cbse/examCentreAttendance/'+paper.storeKey+'/revision')||0;if(revision===input.revision)return {ok:true,unchanged:true,revision,serverDate:examCentreToday(now())};const value=input.exam==='winter'?await read('cbse/examCentreAttendance/'+paper.storeKey):
     {students:await read('cbse/examCentreAttendance/'+paper.storeKey+'/students'),revision};

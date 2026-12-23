@@ -273,17 +273,29 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
   const options=reportOptions(classId);
   const totals=el('p','Loading Class X and XII totals…','exam-centre-totals');
   totals.setAttribute('role','status');
+  const historyNote=el('p');
+  historyNote.hidden=true;
   let totalsRequest=0,lastTotalsRead=0;
   async function refreshTotals(){
    const ticket=++totalsRequest;
    lastTotalsRead=Date.now();
    try{
-    const {present,total}=await attendance.read({exam:'winter',presentTotals:true,day:teachingDay.day});
+    const {present,total,history}=await attendance.read({exam:'winter',presentTotals:true,day:teachingDay.day});
     if(host.isConnected&&ticket===totalsRequest){
      totals.textContent='Class X total present: '+present.X+' · Class XII total present: '+present.XII+' · Grand total present: '+total;
+     const summary=history?.[classId];
+     historyNote.hidden=present[classId]!==0||!summary;
+     if(!historyNote.hidden){
+      historyNote.textContent='Class '+classId+' saved history · '+summary.savedChanges+' changes · '+
+       summary.studentsEverPresent+' students ever marked Present'+
+       (summary.excludedPresent?' · '+summary.excludedPresent+' outside the active roster for this day':'')+'.';
+     }
     }
    }catch{
-    if(host.isConnected&&ticket===totalsRequest)totals.textContent='Combined present totals could not load.';
+    if(host.isConnected&&ticket===totalsRequest){
+     totals.textContent='Combined present totals could not load.';
+     historyNote.hidden=true;
+    }
    }
   }
   renderExamCentreAttendance(host,{...attendance,exam:'winter',...options,
@@ -298,7 +310,7 @@ export function renderWinterTimetable(parent,{draft,attendance,initialClass,init
    },
    attendanceReport:options.attendanceReport&&((target,data)=>{
     options.attendanceReport(target,data);
-    target.append(totals);
+    target.append(totals,historyNote);
    }),
    row:winterAttendanceDay(draft,{classId,paperId:'winter|'+classId+'|'+teachingDay.day})});
  }
