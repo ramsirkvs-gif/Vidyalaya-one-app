@@ -436,3 +436,69 @@ body.mission-app.mission-home-view #mission-nav button[data-master-segment] {
 
 .winter-attendance-print-actions {margin-top:16px}
 .winter-attendance-print-actions p:empty {display:none}
+
+@media (max-width:640px) {
+ [data-winter-timetable] .winter-call-report {max-height:none;overflow:visible}
+ .winter-call-report :is(table,tbody) {display:block;width:100%;min-width:0}
+ .winter-call-report thead {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+ }
+ .winter-call-report tbody > tr {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+  padding:10px;
+  margin-bottom:12px;
+  border:1px solid #bed4cc;
+  border-radius:10px;
+  background:#f5faf8;
+ }
+ .winter-call-report tbody > tr > td {
+  min-width:0;
+  padding:6px;
+  border:0;
+  background:transparent;
+ }
+ .winter-call-report td[data-label] {background:#fff;border-radius:6px}
+ .winter-call-report td[data-label]::before {
+  content:attr(data-label);
+  display:block;
+  color:#39594f;
+  font-size:11px;
+  font-weight:600;
+ }
+ .winter-call-report :is(.winter-call-subject,.winter-call-links) {grid-column:1/-1}
+ .winter-call-report .winter-call-links {order:1}
+ .winter-call-report .winter-call-links summary {
+  min-height:44px;
+  box-sizing:border-box;
+  padding:12px 10px;
+  border-radius:8px;
+  background:#dfeee8;
+  color:#174f42;
+  font-weight:700;
+ }
+ .winter-call-report .winter-call-student {
+  background:#fff;
+  border:1px solid #d9e5e0;
+  border-radius:8px;
+  margin-top:8px;
+  padding:10px;
+ }
+ .winter-call-report .contact-number-actions {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr));
+  gap:6px;
+  margin-top:8px;
+ }
+ .winter-call-report .contact-number-actions .button {
+  display:grid;
+  place-items:center;
+  min-height:44px;
+  min-width:0;
+  box-sizing:border-box;
+  padding:7px;
+  white-space:normal;
+  text-align:center;
+ }
+}

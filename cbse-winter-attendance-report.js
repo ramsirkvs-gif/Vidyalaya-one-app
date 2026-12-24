@@ -94,7 +94,7 @@ export function renderWinterSubjectCallReport(parent,options){
  const openSubjects=new Set([...parent.querySelectorAll('details[open][data-subject]')].map(list=>list.dataset.subject));
  const sectionNames=[...new Set(options.students.map(student=>student.section))].sort();
  const sections=sectionNames.join('+');
- const scroll=el('div',undefined,'table-scroll'),table=el('table',undefined,'board-formal-table');
+ const scroll=el('div',undefined,'table-scroll winter-call-report'),table=el('table',undefined,'board-formal-table');
  const head=table.createTHead(),top=head.insertRow(),bottom=head.insertRow(),body=table.createTBody();
  for(const [text,rowSpan,colSpan] of [['Subject',2,1],['Part T · Targeted ('+sections+')',1,4],['Part O · Others ('+sections+')',1,1]]){
   const th=el('th',text);th.rowSpan=rowSpan;th.colSpan=colSpan;th.scope=colSpan>1?'colgroup':'col';top.append(th);
@@ -105,13 +105,19 @@ export function renderWinterSubjectCallReport(parent,options){
  for(const row of rows){
   const tr=body.insertRow();
   const subjectCell=tr.insertCell();
-  subjectCell.append(el('div',row.subject));
+  subjectCell.className='winter-call-subject';
+  subjectCell.append(el('strong',row.subject));
   if(row.rosterSize){
    const breakdown=sectionNames.map(section=>section+' '+(row.registeredBySection.get(section)||0)).join(' · ');
    subjectCell.append(el('small',breakdown+' · '+row.rosterSize+' registered'));
   }
-  for(const value of [row.rosterSize?row.targetPresent:'—',row.rosterSize?row.targetAbsent:'—',row.rosterSize?row.targetUnmarked:'—'])tr.insertCell().textContent=value;
+  for(const [label,value] of [['T Present',row.targetPresent],['T Absent',row.targetAbsent],['T Unmarked',row.targetUnmarked]]){
+   const count=tr.insertCell();
+   count.dataset.label=label;
+   count.textContent=row.rosterSize?value:'—';
+  }
   const calls=tr.insertCell();
+  calls.className='winter-call-links';
   if(!row.rosterSize)calls.textContent='No matched roster';
   else if(!row.followUp.length)calls.textContent='No students to call';
   else{
@@ -121,7 +127,7 @@ export function renderWinterSubjectCallReport(parent,options){
    list.append(el('summary','View call links ('+row.followUp.length+')'));
    for(const {student,band,absent} of row.followUp){
     const entry=el('div',undefined,'winter-call-student');
-    entry.append(el('div',student.name+' · '+student.classId+'-'+student.section),
+    entry.append(el('strong',student.name+' · '+student.classId+'-'+student.section),
      el('small',performanceLabels[band],'band '+band),
      el('div',absent?'Marked absent':'Attendance unmarked'));
     const line=el('div',undefined,'contact-number-actions');
@@ -138,7 +144,9 @@ export function renderWinterSubjectCallReport(parent,options){
    }
    calls.append(list);
   }
-  tr.insertCell().textContent=row.rosterSize?row.otherPresent:'—';
+  const other=tr.insertCell();
+  other.dataset.label='O Present';
+  other.textContent=row.rosterSize?row.otherPresent:'—';
  }
  scroll.append(table);
  parent.replaceChildren(el('p','Call links cover Part T students recorded absent or still unmarked. Part T uses the student’s performance in that subject.'),scroll);
