@@ -181,7 +181,7 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    head(figures.createTHead(),['Measure','All classes']);
    const totals=figures.createTBody();
    for(const [label,value,highlight] of [
-    ['Recorded enrolment',known.length?enrolledTotal:'—'],
+    ['Enrolled students',known.length?enrolledTotal:'—'],
     [todayLabel+' new registrations',grand.todayCount],
     [todayLabel+' registration %',grand.todayPercent],
     ['Grand total registered to date',withReports.length?registeredTotal:'—',true],
@@ -248,7 +248,10 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    }
    const enrolled=input('number','Enrolled students for '+section.className);
    Object.assign(enrolled,{min:1,max:999,value:draft.enrolled,inputMode:'numeric'});
-   cell(row,'').append(enrolled);
+   if(section.enrolmentLocked)cell(row,section.enrolled).append(el('small','Locked'));
+   else cell(row,'').append(enrolled);
+   if(section.enrolled!=null&&countToDate>section.enrolled)
+    classCell.append(el('small','Saved registrations exceed enrolment','ppc-saved-state'));
    const inputs=Object.fromEntries(PPC_DAYS.map(day=>{
     const node=input('number','New registrations for '+section.className+' on '+dateLabel(day));
     Object.assign(node,{min:0,max:999,value:draft.daily[day],inputMode:'numeric'});

@@ -2,6 +2,17 @@ import {ppcStaffRoster} from './ppc-staff-roster.js';
 import {PPC_DAYS,PPC_STATUS} from '../cbse-ppc-2027.js';
 import {PPC_SEED} from './ppc-2027-seed.js';
 
+// Section totals from the supplied school enrolment workbook.
+const sectionEnrolment={
+ 'VI A':40, 'VI B':40, 'VI C':40, 'VI D':40,
+ 'VII A':40, 'VII B':41, 'VII C':38, 'VII D':41,
+ 'VIII A':37, 'VIII B':42, 'VIII C':43, 'VIII D':38,
+ 'IX A':42, 'IX B':44, 'IX C':38, 'IX D':37,
+ 'X A':24, 'X B':27, 'X C':24, 'X D':22,
+ 'XI A':42, 'XI B':35, 'XI C':40, 'XI D':39, 'XI E':37,
+ 'XII A':24, 'XII B':29, 'XII C':26, 'XII D':35, 'XII E':27
+};
+
 const nameKey=value=>String(value||'').toLowerCase().replace(/\b(mr|mrs|ms|shri|smt|dr)\b/g,'').replace(/[^a-z0-9]/g,'');
 export function ppcTeacher(staff,entry,className){
  if(Object.hasOwn(entry,'staffId'))return staff[entry.staffId]?.name?entry.staffId:'';
@@ -33,7 +44,7 @@ export function ppcView(store,staff,actor){
   const classTeachers=ppcClassTeachers(staff,row,className);
   if(!actor.principal&&!classTeachers.some(person=>actor.ids.includes(person.id)))return [];
   return [{className,teacher:staff[staffId]?.name||row.teacher||'',staffId,classTeachers,daily:row.daily||{},
-   enrolled:row.enrolled??null,revision:row.revision||0,updatedAt:row.updatedAt||null}];
+   enrolled:sectionEnrolment[className]??row.enrolled??null,enrolmentLocked:Object.hasOwn(sectionEnrolment,className),revision:row.revision||0,updatedAt:row.updatedAt||null}];
  });
  const roster=ppcStaffRoster(staff);
  const teachers=(actor.principal?roster:roster.filter(person=>person.id===actor.id)).map(person=>{
@@ -126,8 +137,12 @@ export function updatePpc(current,input,staff,actor,now){
  if(!input.daily||typeof input.daily!=='object'||Array.isArray(input.daily)||
   Object.entries(input.daily).some(([day,count])=>!PPC_DAYS.includes(day)||!Number.isSafeInteger(count)||count<0||count>999))
   throw Error('Enter whole-number counts for the listed dates.');
- if(input.enrolled!==null&&(!Number.isSafeInteger(input.enrolled)||input.enrolled<1||input.enrolled>999))throw Error('Enter a valid enrolment total.');
- if(input.enrolled!==null&&Object.values(input.daily).reduce((sum,count)=>sum+count,0)>input.enrolled)
+ const locked=Object.hasOwn(sectionEnrolment,input.className);
+ const enrolled=locked?sectionEnrolment[input.className]:input.enrolled;
+ const total=Object.values(input.daily).reduce((sum,count)=>sum+count,0);
+ const previousTotal=Object.values(row.daily||{}).reduce((sum,count)=>sum+count,0);
+ if(enrolled!==null&&(!Number.isSafeInteger(enrolled)||enrolled<1||enrolled>999))throw Error('Enter a valid enrolment total.');
+ if(enrolled!==null&&total>enrolled&&(!locked||total>previousTotal))
   throw Error('The cumulative registrations exceed enrolment. Count each student only once.');
  if(input.staffId!==undefined){
   if(!actor.principal||input.staffId&&!Object.hasOwn(staff,input.staffId))throw Error('Choose an active class teacher.');
@@ -139,7 +154,7 @@ export function updatePpc(current,input,staff,actor,now){
   row.coStaffId=input.coStaffId;
  }
  row.daily={...input.daily};
- row.enrolled=input.enrolled;
+ if(!locked)row.enrolled=enrolled;
  row.revision=input.revision+1;
  row.updatedAt=now;
  return store;
