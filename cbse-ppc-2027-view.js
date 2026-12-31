@@ -110,8 +110,17 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    }
    teacherSummary.textContent=activePanel==='teachers'?'Teachers · '+teacherHeadline:'Students · '+studentHeadline;
   }
-  content.prepend(shortcuts);
-  shortcuts.after(el('p','CTs and Co-CTs, please update student registrations for your section under Student registration.','ppc-class-analysis'));
+  const steps=el('div',undefined,'ppc-section-strips ppc-registration-steps');
+  for(const instruction of [
+   'Please complete your own PPC registration and mark Yes below.',
+   'Then, if you are a CT or Co-CT, update your assigned class’s student registrations.'
+  ]){
+   const note=el('p',instruction),arrow=el('span','↓');
+   arrow.setAttribute('aria-hidden','true');
+   note.append(arrow);
+   steps.append(note);
+  }
+  content.prepend(steps,shortcuts);
   const teachersNotRegistered=data.teachers.filter(teacher=>teacher.registration==='no').length;
   const teacherAnalysis=el('div',undefined,'ppc-class-analysis');
   teacherAnalysis.append(el('h4','Teacher registration analysis'));

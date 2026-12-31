@@ -571,6 +571,9 @@
  gap:8px;
  margin:8px 0 12px;
 }
+.ppc-registration-steps {margin-bottom:0;text-align:center}
+.ppc-registration-steps p {margin:0;padding:8px;background:#edf6fa;border-radius:9px}
+.ppc-registration-steps span {display:block;font-size:1.25em;font-weight:700}
 .ppc-section-strips button {
  min-height:46px;
  padding:8px;
