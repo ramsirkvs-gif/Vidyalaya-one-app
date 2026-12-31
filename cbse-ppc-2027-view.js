@@ -30,12 +30,37 @@ export async function openPpcTracker(host,{principal,request,button,message,back
  const readBoard=()=>principal?send('ppc-read'):request({action:'task-read',operation:'ppc-board'});
  let classFilter='',activePanel='teachers';
  const classDrafts=new Map();
+ let board;
  draw(await readBoard());
 
+ function showStudentReminder(staffId){
+  const assigned=board.sections.filter(section=>section.classTeachers?.some(person=>person.id===staffId));
+  if(!assigned.length)return;
+  const dialog=el('dialog'),form=el('form');
+  const choice=el('select');
+  options(choice,assigned.map(section=>[section.className,'Class '+section.className]),assigned[0].className);
+  const ok=el('button','OK');
+  form.append(el('h3','Update your class’s student registrations'),
+   el('p','Choose your section to view its figures and enter any new student registrations.'),labelled('Your section',choice),ok);
+  form.onsubmit=event=>{
+   event.preventDefault();
+   classFilter=choice.value;
+   activePanel='students';
+   dialog.close();
+   draw(board);
+   document.getElementById('ppc-students-panel')?.scrollIntoView({block:'start'});
+  };
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.append(form);
+  content.append(dialog);
+  dialog.showModal();
+ }
+
  function draw(data){
+  board=data;
   const totalTeachers=data.teachers.length;
   const teachersRegistered=data.teachers.filter(teacher=>teacher.registration==='yes').length;
-  teacherSummary.textContent='Teachers · '+totalTeachers+' total · '+teachersRegistered+' registered · '+percent(teachersRegistered,totalTeachers)+' registered';
+  const teacherHeadline=teachersRegistered+' of '+totalTeachers+' staff registered · '+percent(teachersRegistered,totalTeachers);
   const status=el('p',data.published?'Published':'Awaiting publication');
   content.replaceChildren(status);
   if(principal){
@@ -65,7 +90,7 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   shortcuts.setAttribute('role','group');
   shortcuts.setAttribute('aria-label','PPC tracker sections');
   const panels=[
-   ['teachers','Teacher status',staffPanel],
+   ['teachers','Teacher registration',staffPanel],
    ['students','Student registration by class',studentPanel]
   ].map(([key,label,panel])=>{
    panel.id='ppc-'+key+'-panel';
@@ -81,10 +106,12 @@ export async function openPpcTracker(host,{principal,request,button,message,back
     const selected=key===activePanel;
     panel.hidden=!selected;
     choice.setAttribute('aria-expanded',String(selected));
+    choice.textContent=(key==='teachers'?'Teacher registration · '+teacherHeadline:'Student registration · '+studentHeadline);
    }
+   teacherSummary.textContent=activePanel==='teachers'?'Teachers · '+teacherHeadline:'Students · '+studentHeadline;
   }
-  showPanel();
   content.prepend(shortcuts);
+  shortcuts.after(el('p','CTs and Co-CTs, please update student registrations for your section under Student registration.','ppc-class-analysis'));
   const teachersNotRegistered=data.teachers.filter(teacher=>teacher.registration==='no').length;
   const teacherAnalysis=el('div',undefined,'ppc-class-analysis');
   teacherAnalysis.append(el('h4','Teacher registration analysis'));
@@ -127,6 +154,7 @@ export async function openPpcTracker(host,{principal,request,button,message,back
      if(!await save('ppc-staff-save',{
       targetId:teacher.id,revision:teacher.revision,registration:registration.value
      },teacher.id,teacher.name))restore();
+     else if(registration.value==='yes')showStudentReminder(teacher.id);
     }catch(error){restore();message(error.message,true);}
     finally{registration.disabled=false;}
    };
@@ -138,10 +166,13 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   studentPanel.append(el('h3','Student registration by class'),
    el('p','Enter new registrations for each day. Totals and percentages use the section’s recorded enrolment. Existing figures were imported from the workbook’s participation columns.'));
   const filter=el('select');
-  options(filter,[['','All classes'],...[...new Set(data.sections.map(row=>row.className.split(' ')[0]))].map(value=>[value,'Class '+value])],classFilter);
-  filter.setAttribute('aria-label','Filter by class');
+  options(filter,[['','All classes'],...[...new Set(data.sections.map(row=>row.className.split(' ')[0]))].map(value=>[value,'Class '+value]),
+   ...data.sections.map(row=>[row.className,'Section '+row.className])],classFilter);
+  filter.setAttribute('aria-label','Choose class or section');
   const analysis=el('div',undefined,'ppc-class-analysis');
-  studentPanel.append(analysis,labelled('Class',filter));
+  const focusSummary=el('p',undefined,'ppc-class-analysis');
+  focusSummary.setAttribute('role','status');
+  studentPanel.append(labelled('Class or section',filter),focusSummary,analysis);
   const table=el('table',undefined,'ppc-student-table'),thead=table.createTHead(),body=table.createTBody();
   head(thead,['Class','CT / Co-CT','Enrolled',...PPC_DAYS.map(day=>dateLabel(day)+(day===PPC_TARGET?' · Target':'')),
    'Registered to date','Registered %']);
@@ -172,8 +203,9 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   }
   function drawRows(){
    body.replaceChildren();
-   const sections=data.sections.filter(row=>!filter.value||row.className.startsWith(filter.value+' '));
-   const grand=registrationStats(data.sections);
+   const sections=data.sections.filter(row=>!filter.value||row.className===filter.value||row.className.startsWith(filter.value+' '));
+   focusSummary.hidden=!filter.value;
+   focusSummary.textContent=filter.value?'Class '+filter.value+' · '+summaryLine(registrationStats(sections)):'';
    const {known,enrolledTotal,withReports,registeredTotal,countedTotal}=grand;
    analysis.replaceChildren(el('h4','Student registration analysis'),el('p',
     'Classes VI–XII · '+data.sections.length+' sections · '+withReports.length+' reporting'));
@@ -285,8 +317,11 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    track();
   }
   filter.onchange=()=>{classFilter=filter.value;drawRows();};
+  const grand=registrationStats(data.sections);
+  const studentHeadline=(grand.withReports.length?grand.registeredTotal:'—')+' registered to date · '+grand.cumulativePercent;
   drawRows();
   content.append(studentPanel);
+  showPanel();
 
   async function save(operation,values,staffId,staffName,assigned){
    if(principal){
