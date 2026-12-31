@@ -587,7 +587,12 @@
 
 .ppc-class-analysis {background:#edf6fa;padding:12px;border-radius:9px;margin-bottom:12px}
 .ppc-class-analysis h4,.ppc-class-analysis p {margin:0 0 6px}
-.ppc-class-analysis dl {display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:8px 0}
-.ppc-class-analysis dd {margin:0;font-weight:700}
+.ppc-analysis-table {width:100%;border-collapse:collapse;background:#fff;margin:8px 0}
+.ppc-analysis-table th,.ppc-analysis-table td,
+.ppc-student-table th,.ppc-student-table td {border:1px solid #97afb9}
+.ppc-analysis-table th,.ppc-analysis-table td {padding:7px 10px}
+.ppc-analysis-table th[scope="row"] {position:static;text-align:left;font-weight:500}
+.ppc-analysis-table td {text-align:right;font-variant-numeric:tabular-nums}
+.ppc-analysis-table .ppc-grand-total > * {background:#dcefe7;color:#12483f;font-weight:700}
 .ppc-student-table input[type="number"] {width:100%;min-width:52px}
 .ppc-student-table td > small {display:block}

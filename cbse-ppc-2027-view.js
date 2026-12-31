@@ -140,7 +140,7 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    const todayTotal=todayReports.reduce((sum,section)=>sum+section.daily[data.today],0);
    const todayComparable=todayReports.filter(section=>section.enrolled!=null);
    const todayCounted=todayComparable.reduce((sum,section)=>sum+section.daily[data.today],0);
-   return {known,enrolledTotal,withReports,registeredTotal,
+   return {known,enrolledTotal,withReports,registeredTotal,countedTotal,
     cumulativePercent:comparable.length?percent(countedTotal,enrolledTotal):'—',
     todayCount:todayReports.length?todayTotal:'—',
     todayPercent:todayComparable.length?percent(todayCounted,enrolledTotal):'—'};
@@ -153,20 +153,30 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   function drawRows(){
    body.replaceChildren();
    const sections=data.sections.filter(row=>!filter.value||row.className.startsWith(filter.value+' '));
-   const stats=registrationStats(sections);
-   const {known,enrolledTotal,withReports,registeredTotal}=stats;
+   const grand=registrationStats(data.sections);
+   const {known,enrolledTotal,withReports,registeredTotal,countedTotal}=grand;
    analysis.replaceChildren(el('h4','Student registration analysis'),el('p',
-    (filter.value?'Class '+filter.value:'Grand total · Classes VI–XII')+' · '+sections.length+' sections · '+withReports.length+' reporting'));
-   const figures=el('dl');
-   for(const [label,value] of [
+    'Classes VI–XII · '+data.sections.length+' sections · '+withReports.length+' reporting'));
+   const figures=el('table',undefined,'ppc-analysis-table');
+   head(figures.createTHead(),['Measure','All classes']);
+   const totals=figures.createTBody();
+   for(const [label,value,highlight] of [
     ['Recorded enrolment',known.length?enrolledTotal:'—'],
-    ['Registrations to date',withReports.length?registeredTotal:'—'],
-    [todayLabel+' new registrations',stats.todayCount],
-    [todayLabel+' registration %',stats.todayPercent],
-    ['Registration % to date',stats.cumulativePercent]
-   ])figures.append(el('dt',label),el('dd',String(value)));
+    [todayLabel+' new registrations',grand.todayCount],
+    [todayLabel+' registration %',grand.todayPercent],
+    ['Grand total registered to date',withReports.length?registeredTotal:'—',true],
+    ['Grand registration % to date',grand.cumulativePercent,true]
+   ]){
+    const row=totals.insertRow(),heading=el('th',label);
+    heading.scope='row';
+    if(highlight)row.className='ppc-grand-total';
+    row.append(heading);
+    cell(row,value);
+   }
    analysis.append(figures);
-   if(known.length<sections.length)analysis.append(el('small','Enrolment is available for '+known.length+' of '+sections.length+' sections. The percentage uses only registrations and enrolment from sections with a known enrolment.'));
+   if(known.length<data.sections.length)analysis.append(el('small',
+    'Enrolment is available for '+known.length+' of '+data.sections.length+' sections. The grand percentage uses '+
+    countedTotal+' registrations out of '+enrolledTotal+' recorded enrolments. The grand count includes every reporting section.'));
    const grades=new Map();
    for(const section of sections){
     const grade=section.className.split(' ')[0];
