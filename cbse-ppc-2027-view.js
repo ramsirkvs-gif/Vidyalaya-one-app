@@ -57,6 +57,8 @@ export async function openPpcTracker(host,{principal,request,button,message,back
  }
 
  function draw(data){
+  const previousScroll=content.querySelector('.ppc-student-scroll');
+  const previousTop=previousScroll?.scrollTop||0,previousLeft=previousScroll?.scrollLeft||0;
   board=data;
   const totalTeachers=data.teachers.length;
   const teachersRegistered=data.teachers.filter(teacher=>teacher.registration==='yes').length;
@@ -185,7 +187,11 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   const table=el('table',undefined,'ppc-student-table'),thead=table.createTHead(),body=table.createTBody();
   head(thead,['Class','CT / Co-CT','Enrolled',...PPC_DAYS.map(day=>dateLabel(day)+(day===PPC_TARGET?' · Target':'')),
    'Registered to date','Registered %']);
-  const scroll=el('div',undefined,'task-scroll');scroll.append(table);studentPanel.append(scroll);
+  const scroll=el('div',undefined,'task-scroll ppc-student-scroll');
+  scroll.tabIndex=0;
+  scroll.setAttribute('role','region');
+  scroll.setAttribute('aria-label','Student registration table');
+  scroll.append(table);studentPanel.append(scroll);
   const recorded=section=>Object.entries(section.daily).filter(([day])=>!data.today||day<=data.today);
   const registered=section=>recorded(section).reduce((sum,[,count])=>sum+count,0);
   const todayLabel=data.today?'Today ('+dateLabel(data.today)+')':'Today';
@@ -325,12 +331,16 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    for(const node of [enrolled,teacher,coTeacher,...Object.values(inputs)])node.oninput=track;
    track();
   }
-  filter.onchange=()=>{classFilter=filter.value;drawRows();};
+  filter.onchange=()=>{classFilter=filter.value;drawRows();scroll.scrollTop=0;};
   const grand=registrationStats(data.sections);
   const studentHeadline=(grand.withReports.length?grand.registeredTotal:'—')+' registered to date · '+grand.cumulativePercent;
   drawRows();
   content.append(studentPanel);
   showPanel();
+  if(previousScroll&&activePanel==='students'){
+   scroll.scrollTop=previousTop;
+   scroll.scrollLeft=previousLeft;
+  }
 
   async function save(operation,values,staffId,staffName,assigned){
    if(principal){

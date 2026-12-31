@@ -599,3 +599,15 @@
 .ppc-analysis-table .ppc-grand-total > * {background:#dcefe7;color:#12483f;font-weight:700}
 .ppc-student-table input[type="number"] {width:100%;min-width:52px}
 .ppc-student-table td > small {display:block}
+
+.ppc-student-scroll {
+ max-height:68vh;
+ overflow:auto;
+}
+.ppc-student-table thead th {
+ position:sticky;
+ top:0;
+ z-index:2;
+ background:#eaf2f9;
+ box-shadow:0 1px #97afb9;
+}
