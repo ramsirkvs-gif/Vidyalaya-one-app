@@ -395,6 +395,32 @@ $('mission-thresholds').onclick=()=>go({tab:'grading'});
 $('mission-backup').onclick=()=>{if(!mission)return;const url=URL.createObjectURL(new Blob([JSON.stringify(mission,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download='Mission_Perfect_100_Private.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 async function staffAPI(action,values={}){const controller=new AbortController();let timer;const timed=['remedial-principal','contact-principal'].includes(action);try{const request=(async()=>{const response=await fetch('/api/staff-access',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:`Bearer ${await user.getIdToken()}`},body:JSON.stringify({action,...values})});return await readStaffResponse(response);})();return await (timed?Promise.race([request,new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();const error=Error('timeout');error.name='AbortError';reject(error);},45000);})]):request);}catch(e){if(e.name==='AbortError')throw Error(action==='contact-principal'?'Save was not confirmed in time. Your entries are kept. Close and reopen this student to check before retrying.':'Saving timed out. Check your connection and retry.');throw e;}finally{clearTimeout(timer);}}
 let pinAccess={},generatedPINs={},pinRoster=null;
+function missingStaffPINs(roster,access){
+ return entries(roster).filter(([id,person])=>person.status==='active'&&
+  !access[person.pinOwnerId||id]?.pinSet&&access[person.pinOwnerId||id]?.enabled!==false);
+}
+function renderMissingStaffPINs(){
+ const host=$('mission-missing-pin-list');
+ const missing=missingStaffPINs(pinRoster,pinAccess);
+ host.replaceChildren();
+ if(!pinRoster)host.textContent='Loading staff roster…';
+ else if(!missing.length)host.textContent='No initial PINs are missing.';
+ else{
+  host.append(el('p',missing.length+' staff need an initial PIN before Excel download.'));
+  const list=el('ul');
+  for(const name of [...new Set(missing.map(([,person])=>person.name))].sort((a,b)=>a.localeCompare(b)))
+   list.append(el('li',name));
+  host.append(list);
+ }
+ $('mission-generate-pins').disabled=!pinRoster||!missing.length;
+ $('mission-download-pin-list').disabled=!pinRoster||!!missing.length;
+}
+function applyPINList(result){
+ pinRoster=result.staff||{};
+ pinAccess=result.access||{};
+ generatedPINs=Object.fromEntries(entries(pinAccess).filter(([,record])=>record.pin).map(([id,record])=>[id,record.pin]));
+ renderPINSettings();
+}
 let pinExcelLoader;
 function loadPINExcel(){
  if(window.ExcelJS)return Promise.resolve(window.ExcelJS);
@@ -413,6 +439,11 @@ $('mission-download-pin-list').onclick=async()=>{
  try{
   const [ExcelJS,result]=await Promise.all([loadPINExcel(),staffAPI('list')]);
   if(!editable()||!$('mission-pins').open)return;
+  if(missingStaffPINs(result.staff,result.access).length){
+   applyPINList(result);
+   notice.textContent='Generate the missing PINs before downloading Excel.';
+   return;
+  }
   const conflicts=new Set((result.pinAudit?.duplicates||[]).flatMap(group=>group.accounts.map(account=>account.key)));
   const workbook=new ExcelJS.Workbook(),sheet=workbook.addWorksheet('Staff PINs',{views:[{state:'frozen',ySplit:1}]});
   sheet.columns=[{header:'Staff name',width:40},{header:'Active 3-digit PIN',width:22,style:{numFmt:'@'}},{header:'Status',width:29}];
@@ -434,21 +465,51 @@ $('mission-download-pin-list').onclick=async()=>{
   downloadPrivate('Staff_PIN_List_Private.xlsx',bytes,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   notice.textContent=(sheet.rowCount-1)+' staff entries exported. '+active+' have an available active three-digit PIN.';
  }catch(error){notice.textContent=error.message;}
- finally{control.disabled=false;}
+ finally{if($('mission-pins').open)renderMissingStaffPINs();}
 };
 
 function renderPINSettings(){
+ renderMissingStaffPINs();
  $('mission-show-pin-list').textContent='Show PIN list';$('mission-pin-body').replaceChildren();
  for(const[id,t]of entries(pinRoster||staff()).filter(([,s])=>s.status==='active')){
   const row=el('tr');cell(row,t.name);cell(row,t.classId?`Class ${t.classId} faculty`:t.kind);const state=cell(row,pinAccess[id]?.enabled?'Enabled':pinAccess[id]?.pinSet?'Disabled':'Not set'),actions=cell(row,'');
   const input=el('input');input.type='password';input.inputMode='numeric';input.maxLength=3;input.pattern='[0-9]{3}';input.placeholder=pinAccess[id]?.pinSet?'New PIN to replace saved PIN':'Set initial 3-digit PIN';input.autocomplete='new-password';input.setAttribute('aria-label',`New PIN for ${t.name}`);input.value=generatedPINs[id]||'';
   const show=button('Show',()=>{input.type=input.type==='password'?'text':'password';show.textContent=input.type==='password'?'Show':'Hide';});
-  const savePIN=button('Save PIN',async()=>{if(!/^[0-9]{3}$/.test(input.value)){$('mission-pin-message').textContent='Enter exactly three digits.';return;}savePIN.disabled=true;try{await staffAPI('set-pin',{staffId:id,pin:input.value});generatedPINs[id]=input.value;pinAccess[id]={enabled:true,pinSet:true};state.textContent='Enabled';$('mission-pin-message').textContent=`PIN saved for ${t.name}. Share it privately.`;}catch(error){$('mission-pin-message').textContent=error.message;}finally{savePIN.disabled=false;}});
-  actions.append(input,show,savePIN,button('Disable',async()=>{try{await staffAPI('disable',{staffId:id});pinAccess[id]={...pinAccess[id],enabled:false};delete generatedPINs[id];input.value='';state.textContent='Disabled';$('mission-pin-message').textContent=`PIN access disabled for ${t.name}.`;}catch(error){$('mission-pin-message').textContent=error.message;}}));$('mission-pin-body').append(row);
+  const savePIN=button('Save PIN',async()=>{if(!/^[0-9]{3}$/.test(input.value)){$('mission-pin-message').textContent='Enter exactly three digits.';return;}savePIN.disabled=true;try{await staffAPI('set-pin',{staffId:id,pin:input.value});generatedPINs[id]=input.value;pinAccess[id]={enabled:true,pinSet:true};state.textContent='Enabled';renderMissingStaffPINs();$('mission-pin-message').textContent=`PIN saved for ${t.name}. Share it privately.`;}catch(error){$('mission-pin-message').textContent=error.message;}finally{savePIN.disabled=false;}});
+  actions.append(input,show,savePIN,button('Disable',async()=>{try{await staffAPI('disable',{staffId:id});pinAccess[id]={...pinAccess[id],enabled:false};renderMissingStaffPINs();delete generatedPINs[id];input.value='';state.textContent='Disabled';$('mission-pin-message').textContent=`PIN access disabled for ${t.name}.`;}catch(error){$('mission-pin-message').textContent=error.message;}}));$('mission-pin-body').append(row);
  }
 }
-$('mission-pin-settings').onclick=async()=>{if(!editable())return;$('mission-pins').showModal();generatedPINs={};$('mission-pin-body').replaceChildren();$('mission-generate-pins').disabled=true;$('mission-pin-message').textContent='Loading secure staff access…';try{const result=await staffAPI('list',{generateMissing:true});if(!editable()||!$('mission-pins').open)return;pinRoster=result.staff||null;pinAccess=result.access;for(const[id,a]of entries(pinAccess))if(a.pin)generatedPINs[id]=a.pin;renderPINSettings();$('mission-generate-pins').disabled=false;$('mission-pin-message').textContent=`${entries(pinRoster||staff()).filter(([,t])=>t.status==='active').length} active staff listed. ${result.created?.length||0} missing PIN(s) generated and saved. Use Show PIN list to read them. Existing and disabled PINs were retained.`;loadPINDirectory();}catch(error){$('mission-pin-message').textContent=error.message;}};
-$('mission-generate-pins').onclick=async()=>{$('mission-generate-pins').disabled=true;try{const result=await staffAPI('generate-pins');if(!editable()||!$('mission-pins').open)return;if(result.staff)pinRoster=result.staff;for(const p of result.created){generatedPINs[p.staffId]=p.pin;pinAccess[p.staffId]={enabled:true,pinSet:true};}renderPINSettings();$('mission-pin-message').textContent=`${result.created.length} PINs generated and saved. Use Show beside each name and share privately. Existing PINs were retained.`;}catch(error){$('mission-pin-message').textContent=error.message;}finally{$('mission-generate-pins').disabled=false;}};
+$('mission-pin-settings').onclick=async()=>{
+ if(!editable())return;
+ $('mission-pins').showModal();
+ pinRoster=null;pinAccess={};generatedPINs={};
+ $('mission-pin-body').replaceChildren();
+ renderMissingStaffPINs();
+ const notice=$('mission-pin-message');
+ notice.textContent='Loading secure staff access…';
+ try{
+  const result=await staffAPI('list');
+  if(!editable()||!$('mission-pins').open)return;
+  applyPINList(result);
+  notice.textContent=entries(pinRoster).length+' active staff listed.';
+  loadPINDirectory();
+ }catch(error){notice.textContent=error.message;}
+};
+$('mission-generate-pins').onclick=async()=>{
+ if(!editable()||!$('mission-pins').open)return;
+ $('mission-generate-pins').disabled=true;
+ $('mission-download-pin-list').disabled=true;
+ const notice=$('mission-pin-message');
+ notice.textContent='Generating unique PINs for staff who need them…';
+ try{
+  const generated=await staffAPI('generate-pins');
+  const result=await staffAPI('list');
+  if(!editable()||!$('mission-pins').open)return;
+  applyPINList(result);
+  notice.textContent=generated.created.length+' PIN records added.';
+ }catch(error){notice.textContent=error.message;}
+ finally{if($('mission-pins').open)renderMissingStaffPINs();}
+};
 $('mission-pins').addEventListener('close',()=>{generatedPINs={};pinAccess={};pinRoster=null;$('mission-pin-body').replaceChildren();});
 $('mission-close-pins').onclick=()=>$('mission-pins').close();
 $('mission-copy-rules').onclick=async()=>{try{const text=await(await fetch('database.rules.json',{cache:'no-store'})).text();JSON.parse(text);try{await navigator.clipboard.writeText(text);message('Rules copied. Publish in Firebase, then Reload Mission.');}catch{$('mission-rules-text').hidden=false;$('mission-rules-text').value=text;$('mission-rules-text').select();}}catch{message('Could not load the prepared rules. Reload and try again.','error');}};
