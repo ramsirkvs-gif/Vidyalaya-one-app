@@ -395,6 +395,48 @@ $('mission-thresholds').onclick=()=>go({tab:'grading'});
 $('mission-backup').onclick=()=>{if(!mission)return;const url=URL.createObjectURL(new Blob([JSON.stringify(mission,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download='Mission_Perfect_100_Private.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 async function staffAPI(action,values={}){const controller=new AbortController();let timer;const timed=['remedial-principal','contact-principal'].includes(action);try{const request=(async()=>{const response=await fetch('/api/staff-access',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:`Bearer ${await user.getIdToken()}`},body:JSON.stringify({action,...values})});return await readStaffResponse(response);})();return await (timed?Promise.race([request,new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();const error=Error('timeout');error.name='AbortError';reject(error);},45000);})]):request);}catch(e){if(e.name==='AbortError')throw Error(action==='contact-principal'?'Save was not confirmed in time. Your entries are kept. Close and reopen this student to check before retrying.':'Saving timed out. Check your connection and retry.');throw e;}finally{clearTimeout(timer);}}
 let pinAccess={},generatedPINs={},pinRoster=null;
+let pinExcelLoader;
+function loadPINExcel(){
+ if(window.ExcelJS)return Promise.resolve(window.ExcelJS);
+ return pinExcelLoader||=new Promise((resolve,reject)=>{
+  const script=el('script');
+  script.src='vendor/exceljs/exceljs.min.js';
+  script.onload=()=>window.ExcelJS?resolve(window.ExcelJS):reject(Error('Excel support could not be loaded.'));
+  script.onerror=()=>{script.remove();reject(Error('Excel support could not be loaded.'));};
+  document.head.append(script);
+ }).catch(error=>{pinExcelLoader=null;throw error;});
+}
+$('mission-download-pin-list').onclick=async()=>{
+ if(!editable()||!$('mission-pins').open)return;
+ const control=$('mission-download-pin-list'),notice=$('mission-pin-message');
+ control.disabled=true;
+ try{
+  const [ExcelJS,result]=await Promise.all([loadPINExcel(),staffAPI('list')]);
+  if(!editable()||!$('mission-pins').open)return;
+  const conflicts=new Set((result.pinAudit?.duplicates||[]).flatMap(group=>group.accounts.map(account=>account.key)));
+  const workbook=new ExcelJS.Workbook(),sheet=workbook.addWorksheet('Staff PINs',{views:[{state:'frozen',ySplit:1}]});
+  sheet.columns=[{header:'Staff name',width:40},{header:'Active 3-digit PIN',width:22,style:{numFmt:'@'}},{header:'Status',width:29}];
+  sheet.getRow(1).font={bold:true};
+  let active=0;
+  for(const [id,person] of entries(result.staff).sort(([,a],[,b])=>a.name.localeCompare(b.name))){
+   const owner=person.pinOwnerId||id,access=result.access?.[owner];
+   let pin='',status='No PIN set';
+   if(access?.pinSet){
+    if(!access.enabled)status='Disabled';
+    else if(conflicts.has('staff:'+owner))status='PIN conflict';
+    else if(!/^\d{3}$/.test(access.pin||''))status='Active PIN unavailable';
+    else{pin=access.pin;status='Active';active++;}
+   }
+   sheet.addRow([person.name,pin,status]);
+  }
+  const bytes=await workbook.xlsx.writeBuffer();
+  if(!editable()||!$('mission-pins').open)return;
+  downloadPrivate('Staff_PIN_List_Private.xlsx',bytes,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  notice.textContent=(sheet.rowCount-1)+' staff entries exported. '+active+' have an available active three-digit PIN.';
+ }catch(error){notice.textContent=error.message;}
+ finally{control.disabled=false;}
+};
+
 function renderPINSettings(){
  $('mission-show-pin-list').textContent='Show PIN list';$('mission-pin-body').replaceChildren();
  for(const[id,t]of entries(pinRoster||staff()).filter(([,s])=>s.status==='active')){
