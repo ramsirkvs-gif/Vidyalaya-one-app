@@ -49,7 +49,8 @@ export function ppcView(store,staff,actor){
  const roster=ppcStaffRoster(staff);
  const teachers=(actor.principal?roster:roster.filter(person=>person.id===actor.id)).map(person=>{
   const saved=person.id?store.staffStatus?.[person.id]||{}:{};
-  return {...person,registration:saved.registration||(registeredStaffSerials.has(person.serial)?'yes':'unknown'),quiz:saved.quiz||'unknown',revision:saved.revision||0,updatedAt:saved.updatedAt||null};
+  const confirmed=person.designation==='Principal'||registeredStaffSerials.has(person.serial);
+  return {...person,registration:saved.registration||(confirmed?'yes':'unknown'),quiz:saved.quiz||'unknown',revision:saved.revision||0,updatedAt:saved.updatedAt||null};
  });
  return {published:!!store.published,sections,teachers,decemberSnapshot:store.decemberSnapshot||null};
 }
