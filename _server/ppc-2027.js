@@ -11,6 +11,18 @@ export function ppcTeacher(staff,entry,className){
  return matches.length===1?matches[0][0]:'';
 }
 
+function ppcClassTeachers(staff,row,className){
+ const staffId=ppcTeacher(staff,row,className);
+ const coIds=Object.hasOwn(row,'coStaffId')?[row.coStaffId]:Object.entries(staff)
+  .filter(([,person])=>person.classRoles?.some(role=>role.role==='Co-CT'&&
+   [role.classId,role.sectionName].join(' ').toUpperCase()===className)).map(([id])=>id);
+ return [
+  ...(staffId?[{id:staffId,name:staff[staffId].name,role:'CT'}]:[]),
+  ...coIds.filter(id=>id&&id!==staffId&&Object.hasOwn(staff,id))
+   .map(id=>({id,name:staff[id].name,role:'Co-CT'}))
+ ];
+}
+
 export function ppcDraft(){
  return {published:true,sections:structuredClone(PPC_SEED),staffStatus:{}};
 }
@@ -18,8 +30,9 @@ export function ppcDraft(){
 export function ppcView(store,staff,actor){
  const sections=Object.entries(store.sections||{}).flatMap(([className,row])=>{
   const staffId=ppcTeacher(staff,row,className);
-  if(!actor.principal&&!actor.ids.includes(staffId))return [];
-  return [{className,teacher:staff[staffId]?.name||row.teacher||'',staffId,daily:row.daily||{},
+  const classTeachers=ppcClassTeachers(staff,row,className);
+  if(!actor.principal&&!classTeachers.some(person=>actor.ids.includes(person.id)))return [];
+  return [{className,teacher:staff[staffId]?.name||row.teacher||'',staffId,classTeachers,daily:row.daily||{},
    enrolled:row.enrolled??null,revision:row.revision||0,updatedAt:row.updatedAt||null}];
  });
  const roster=ppcStaffRoster(staff);
@@ -106,8 +119,9 @@ export function updatePpc(current,input,staff,actor,now){
   return store;
  }
  if(input.operation!=='ppc-class-save'||!Object.hasOwn(store.sections,input.className))throw Error('Choose a class section.');
- const row=store.sections[input.className],assigned=ppcTeacher(staff,row,input.className);
- if(!actor.principal&&!actor.ids.includes(assigned))throw Error('Only the assigned class teacher can update this section.');
+ const row=store.sections[input.className];
+ if(!actor.principal&&!ppcClassTeachers(staff,row,input.className).some(person=>actor.ids.includes(person.id)))
+  throw Error('Only the assigned CT or Co-CT can update this section.');
  if((row.revision||0)!==input.revision)throw Error('The section changed. Reopen the tracker before saving.');
  if(!input.daily||typeof input.daily!=='object'||Array.isArray(input.daily)||
   Object.entries(input.daily).some(([day,count])=>!PPC_DAYS.includes(day)||!Number.isSafeInteger(count)||count<0||count>999))
@@ -119,6 +133,10 @@ export function updatePpc(current,input,staff,actor,now){
   if(!actor.principal||input.staffId&&!Object.hasOwn(staff,input.staffId))throw Error('Choose an active class teacher.');
   row.staffId=input.staffId;
   if(input.staffId)row.teacher=staff[input.staffId].name;
+ }
+ if(input.coStaffId!==undefined){
+  if(!actor.principal||input.coStaffId&&!Object.hasOwn(staff,input.coStaffId))throw Error('Choose an active co-class teacher.');
+  row.coStaffId=input.coStaffId;
  }
  row.daily={...input.daily};
  row.enrolled=input.enrolled;

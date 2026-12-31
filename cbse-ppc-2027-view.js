@@ -125,7 +125,7 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   const analysis=el('div',undefined,'ppc-class-analysis');
   studentPanel.append(analysis,labelled('Class',filter));
   const table=el('table',undefined,'ppc-student-table'),thead=table.createTHead(),body=table.createTBody();
-  head(thead,['Class','Class teacher','Enrolled',...PPC_DAYS.map(day=>dateLabel(day)+(day===PPC_TARGET?' · Target':'')),
+  head(thead,['Class','CT / Co-CT','Enrolled',...PPC_DAYS.map(day=>dateLabel(day)+(day===PPC_TARGET?' · Target':'')),
    'Registered to date','Registered %']);
   const scroll=el('div',undefined,'task-scroll');scroll.append(table);studentPanel.append(scroll);
   const recorded=section=>Object.entries(section.daily).filter(([day])=>!data.today||day<=data.today);
@@ -190,24 +190,33 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    const stats=registrationStats([section]);
    classCell.append(el('small',todayLabel+' · '+stats.todayPercent+' · To date · '+stats.cumulativePercent,'ppc-saved-state'));
    if(section.updatedAt)classCell.append(el('small','Updated '+dateTime.format(section.updatedAt)+' IST','ppc-saved-state'));
-   if(!principal&&!section.staffId){
+   const assigned=section.classTeachers||[];
+   const names=[
+    'CT · '+(assigned.find(person=>person.role==='CT')?.name||section.teacher||'Unassigned'),
+    'Co-CT · '+(assigned.filter(person=>person.role==='Co-CT').map(person=>person.name).join(', ')||'Unassigned')
+   ];
+   const teacherCell=cell(row,'');
+   for(const name of names)teacherCell.append(el('div',name));
+   if(!principal&&!assigned.length){
     classCell.append(el('small','CT assignment needed','ppc-saved-state'));
-    cell(row,section.teacher||'Unassigned');cell(row,section.enrolled??'—');
+    cell(row,section.enrolled??'—');
     for(const day of PPC_DAYS)cell(row,section.daily[day]??'—');
     cell(row,entries.length?countToDate:'—');cell(row,entries.length?percent(countToDate,section.enrolled):'—');
     return;
    }
-   const initial={enrolled:String(section.enrolled??''),staffId:section.staffId||'',
+   const initial={enrolled:String(section.enrolled??''),staffId:section.staffId||'',coStaffId:assigned.find(person=>person.role==='Co-CT')?.id||'',
     daily:Object.fromEntries(PPC_DAYS.map(day=>[day,String(section.daily[day]??'')])),revision:section.revision};
    const draft=classDrafts.get(section.className)||initial;
-   const teacherCell=cell(row,principal?'':section.teacher);
-   const teacher=el('select');
+   const teacher=el('select'),coTeacher=el('select');
    if(principal){
     teacher.setAttribute('aria-label','Class teacher for '+section.className);
     const choices=data.teachers.filter(person=>person.id).map(person=>[person.id,person.name]);
     if(section.staffId&&!choices.some(([id])=>id===section.staffId))choices.push([section.staffId,section.teacher]);
     options(teacher,[['','Unassigned'],...choices],draft.staffId);
-    teacherCell.append(teacher);
+    coTeacher.setAttribute('aria-label','Co-class teacher for '+section.className);
+    for(const person of assigned)if(!choices.some(([id])=>id===person.id))choices.push([person.id,person.name]);
+    options(coTeacher,[['','Unassigned'],...choices],draft.coStaffId);
+    teacherCell.append(labelled('CT',teacher),labelled('Co-CT',coTeacher));
    }
    const enrolled=input('number','Enrolled students for '+section.className);
    Object.assign(enrolled,{min:1,max:999,value:draft.enrolled,inputMode:'numeric'});
@@ -227,11 +236,11 @@ export async function openPpcTracker(host,{principal,request,button,message,back
     await save('ppc-class-save',{className:section.className,revision:changes.revision,
      enrolled:changes.enrolled===''?null:Number(changes.enrolled),
      daily:Object.fromEntries(Object.entries(changes.daily).filter(([,value])=>value!=='').map(([day,value])=>[day,Number(value)])),
-     ...(principal?{staffId:changes.staffId}:{})},section.staffId,section.teacher);
+     ...(principal?{staffId:changes.staffId,...(changes.coStaffId!==initial.coStaffId?{coStaffId:changes.coStaffId}:{})}:{})},section.staffId,section.teacher,assigned);
    });
    classCell.append(saveRow);
    function takeDraft(){
-    return {enrolled:enrolled.value,staffId:principal?teacher.value:initial.staffId,
+    return {enrolled:enrolled.value,staffId:principal?teacher.value:initial.staffId,coStaffId:principal?coTeacher.value:initial.coStaffId,
      daily:Object.fromEntries(Object.entries(inputs).map(([day,node])=>[day,node.value])),revision:draft.revision};
    }
    function track(){
@@ -241,14 +250,14 @@ export async function openPpcTracker(host,{principal,request,button,message,back
     else classDrafts.delete(section.className);
     saveRow.disabled=!changed;
    }
-   for(const node of [enrolled,teacher,...Object.values(inputs)])node.oninput=track;
+   for(const node of [enrolled,teacher,coTeacher,...Object.values(inputs)])node.oninput=track;
    track();
   }
   filter.onchange=()=>{classFilter=filter.value;drawRows();};
   drawRows();
   content.append(studentPanel);
 
-  async function save(operation,values,staffId,staffName){
+  async function save(operation,values,staffId,staffName,assigned){
    if(principal){
     const result=await send(operation,values);
     if(values.className)classDrafts.delete(values.className);
@@ -257,7 +266,14 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    const dialog=el('dialog'),form=el('form'),pin=pinInput(),submit=el('button','Confirm and save'),cancel=el('button','Cancel'),errorText=el('p',undefined,'task-error');
    errorText.setAttribute('role','alert');
    cancel.type='button';cancel.onclick=()=>dialog.close();
-   form.append(el('h3','Confirm PPC update'),el('p',staffName),labelled('Personal PIN',pin),submit,cancel,errorText);
+   const staffChoice=assigned?.length?el('select'):null;
+   if(staffChoice){
+    staffChoice.required=true;
+    options(staffChoice,[['','Select your name'],...assigned.map(person=>[person.id,person.name+' · '+person.role])],'');
+    staffChoice.onchange=()=>{pin.value='';};
+   }
+   form.append(el('h3','Confirm PPC update'),staffChoice?labelled('CT or Co-CT',staffChoice):el('p',staffName),
+    labelled('Personal PIN',pin),submit,cancel,errorText);
    let saved=false;
    form.onsubmit=async event=>{
     event.preventDefault();
@@ -265,7 +281,7 @@ export async function openPpcTracker(host,{principal,request,button,message,back
     submit.disabled=cancel.disabled=true;
     errorText.textContent='';
     try{
-     const result=await send(operation,values,{staffId,pin:pin.value});
+     const result=await send(operation,values,{staffId:staffChoice?.value||staffId,pin:pin.value});
      saved=true;
      if(values.className)classDrafts.delete(values.className);
      // Merge only the rows this PIN is allowed to see. The full board stays open.
