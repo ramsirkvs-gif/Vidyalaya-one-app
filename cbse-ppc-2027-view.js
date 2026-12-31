@@ -85,9 +85,9 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   }
   showPanel();
   content.prepend(shortcuts);
-  staffPanel.append(el('h3','Teacher registration and quiz status'));
+  staffPanel.append(el('h3','Teacher registration status'));
   const staffTable=el('table'),staffHead=staffTable.createTHead(),staffBody=staffTable.createTBody();
-  head(staffHead,['S.N.','Teacher','PPC registration','Quiz participation']);
+  head(staffHead,['S.N.','Teacher','PPC registration']);
   for(const teacher of data.teachers){
    const row=staffBody.insertRow();
    cell(row,teacher.serial);
@@ -95,24 +95,22 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    identity.append(el('small',teacher.designation+' · '+teacher.employment,'ppc-saved-state'));
    if(!teacher.id)identity.append(el('small','No linked staff PIN','ppc-saved-state'));
    if(teacher.updatedAt)identity.append(el('small','✓ Saved successfully','ppc-saved-state'));
-   const registration=el('select'),quiz=el('select');
+   const registration=el('select');
    registration.setAttribute('aria-label','Registration status for '+teacher.name);
-   quiz.setAttribute('aria-label','Quiz status for '+teacher.name);
    options(registration,PPC_STATUS,teacher.registration);
-   options(quiz,PPC_STATUS,teacher.quiz);
-   registration.disabled=quiz.disabled=!teacher.id;
-   cell(row,'').append(registration);cell(row,'').append(quiz);
-   const restore=()=>{registration.value=teacher.registration;quiz.value=teacher.quiz;};
+   registration.disabled=!teacher.id;
+   cell(row,'').append(registration);
+   const restore=()=>{registration.value=teacher.registration;};
    const update=async()=>{
-    registration.disabled=quiz.disabled=true;
+    registration.disabled=true;
     try{
      if(!await save('ppc-staff-save',{
-      targetId:teacher.id,revision:teacher.revision,registration:registration.value,quiz:quiz.value
+      targetId:teacher.id,revision:teacher.revision,registration:registration.value
      },teacher.id,teacher.name))restore();
     }catch(error){restore();message(error.message,true);}
-    finally{registration.disabled=quiz.disabled=false;}
+    finally{registration.disabled=false;}
    };
-   registration.onchange=quiz.onchange=update;
+   registration.onchange=update;
   }
   const staffScroll=el('div',undefined,'task-scroll');staffScroll.append(staffTable);staffPanel.append(staffScroll);
   content.append(staffPanel);

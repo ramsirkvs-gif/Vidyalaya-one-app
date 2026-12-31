@@ -38,7 +38,7 @@ export function ppcView(store,staff,actor){
  const roster=ppcStaffRoster(staff);
  const teachers=(actor.principal?roster:roster.filter(person=>person.id===actor.id)).map(person=>{
   const saved=person.id?store.staffStatus?.[person.id]||{}:{};
-  return {...person,registration:saved.registration||'unknown',quiz:saved.quiz||'unknown',revision:saved.revision||0,updatedAt:saved.updatedAt||null};
+  return {...person,registration:saved.registration||(registeredStaffSerials.has(person.serial)?'yes':'unknown'),quiz:saved.quiz||'unknown',revision:saved.revision||0,updatedAt:saved.updatedAt||null};
  });
  return {published:!!store.published,sections,teachers,decemberSnapshot:store.decemberSnapshot||null};
 }
@@ -113,9 +113,9 @@ export function updatePpc(current,input,staff,actor,now){
   const old=store.staffStatus?.[id];
   if((old?.revision||0)!==input.revision)throw Error('The teacher’s PPC status changed. Reopen the tracker.');
   const valid=value=>PPC_STATUS.some(([key])=>key===value);
-  if(!valid(input.registration)||!valid(input.quiz))throw Error('Choose a registration status and a quiz status.');
+  if(!valid(input.registration)||input.quiz!==undefined&&!valid(input.quiz))throw Error('Choose a valid PPC status.');
   store.staffStatus||={};
-  store.staffStatus[id]={registration:input.registration,quiz:input.quiz,revision:input.revision+1,updatedAt:now};
+  store.staffStatus[id]={registration:input.registration,quiz:input.quiz??old?.quiz??'unknown',revision:input.revision+1,updatedAt:now};
   return store;
  }
  if(input.operation!=='ppc-class-save'||!Object.hasOwn(store.sections,input.className))throw Error('Choose a class section.');
