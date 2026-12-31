@@ -13,6 +13,9 @@ const sectionEnrolment={
  'XII A':24, 'XII B':29, 'XII C':26, 'XII D':35, 'XII E':27
 };
 
+const sectionPositions=new Map(Object.keys(sectionEnrolment).map((name,index)=>[name,index]));
+const sectionPosition=name=>sectionPositions.get(name)??sectionPositions.size;
+
 const nameKey=value=>String(value||'').toLowerCase().replace(/\b(mr|mrs|ms|shri|smt|dr)\b/g,'').replace(/[^a-z0-9]/g,'');
 export function ppcTeacher(staff,entry,className){
  if(Object.hasOwn(entry,'staffId'))return staff[entry.staffId]?.name?entry.staffId:'';
@@ -46,6 +49,7 @@ export function ppcView(store,staff,actor){
   return [{className,teacher:staff[staffId]?.name||row.teacher||'',staffId,classTeachers,daily:row.daily||{},
    enrolled:sectionEnrolment[className]??row.enrolled??null,enrolmentLocked:Object.hasOwn(sectionEnrolment,className),revision:row.revision||0,updatedAt:row.updatedAt||null}];
  });
+ sections.sort((a,b)=>sectionPosition(a.className)-sectionPosition(b.className)||a.className.localeCompare(b.className));
  const roster=ppcStaffRoster(staff);
  const teachers=(actor.principal?roster:roster.filter(person=>person.id===actor.id)).map(person=>{
   const saved=person.id?store.staffStatus?.[person.id]||{}:{};
