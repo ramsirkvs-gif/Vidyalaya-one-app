@@ -17,17 +17,28 @@ const sectionPositions=new Map(Object.keys(sectionEnrolment).map((name,index)=>[
 const sectionPosition=name=>sectionPositions.get(name)??sectionPositions.size;
 
 const nameKey=value=>String(value||'').toLowerCase().replace(/\b(mr|mrs|ms|shri|smt|dr)\b/g,'').replace(/[^a-z0-9]/g,'');
+function ppcStaffId(staff,id){
+ if(!id)return '';
+ if(Object.hasOwn(staff,id))return id;
+ return Object.keys(staff).find(key=>staff[key].ppcAliases?.some(alias=>alias.id===id))||'';
+}
+
+function ppcSavedStatus(store,staff,id){
+ return store.staffStatus?.[id]||staff[id]?.ppcAliases?.map(alias=>store.staffStatus?.[alias.id])
+  .filter(Boolean).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+}
+
 export function ppcTeacher(staff,entry,className){
- if(Object.hasOwn(entry,'staffId'))return staff[entry.staffId]?.name?entry.staffId:'';
+ if(Object.hasOwn(entry,'staffId'))return ppcStaffId(staff,entry.staffId);
  const name=nameKey(entry.teacher);
- const matches=Object.entries(staff).filter(([,person])=>name?nameKey(person.name)===name:
+ const matches=Object.entries(staff).filter(([,person])=>name?(nameKey(person.name)===name||person.ppcAliases?.some(alias=>nameKey(alias.name)===name)):
   person.classRoles?.some(role=>role.role==='CT'&&[role.classId,role.sectionName].join(' ').toUpperCase()===className));
  return matches.length===1?matches[0][0]:'';
 }
 
 function ppcClassTeachers(staff,row,className){
  const staffId=ppcTeacher(staff,row,className);
- const coIds=Object.hasOwn(row,'coStaffId')?[row.coStaffId]:Object.entries(staff)
+ const coIds=Object.hasOwn(row,'coStaffId')?[ppcStaffId(staff,row.coStaffId)]:Object.entries(staff)
   .filter(([,person])=>person.classRoles?.some(role=>role.role==='Co-CT'&&
    [role.classId,role.sectionName].join(' ').toUpperCase()===className)).map(([id])=>id);
  return [
@@ -52,7 +63,7 @@ export function ppcView(store,staff,actor){
  sections.sort((a,b)=>sectionPosition(a.className)-sectionPosition(b.className)||a.className.localeCompare(b.className));
  const roster=ppcStaffRoster(staff);
  const teachers=(actor.principal?roster:roster.filter(person=>person.id===actor.id)).map(person=>{
-  const saved=person.id?store.staffStatus?.[person.id]||{}:{};
+  const saved=person.id?ppcSavedStatus(store,staff,person.id)||{}:{};
   const confirmed=person.designation==='Principal'||registeredStaffSerials.has(person.serial);
   // The Principal confirmed Ganga Devi’s registration separately from the workbook.
   const registration=saved.registration||(confirmed||person.serial===13?'yes':'unknown');
@@ -128,7 +139,7 @@ export function updatePpc(current,input,staff,actor,now){
  if(input.operation==='ppc-staff-save'){
   const id=actor.principal?input.targetId:actor.id;
   if(!Object.hasOwn(staff,id))throw Error('Choose an active teacher.');
-  const old=store.staffStatus?.[id];
+  const old=ppcSavedStatus(store,staff,id);
   if((old?.revision||0)!==input.revision)throw Error('The teacher’s PPC status changed. Reopen the tracker.');
   const valid=value=>PPC_STATUS.some(([key])=>key===value);
   if(!valid(input.registration)||input.quiz!==undefined&&!valid(input.quiz))throw Error('Choose a valid PPC status.');

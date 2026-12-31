@@ -570,13 +570,20 @@ test('PPC links Ganga’s duplicate profiles to her existing PIN account',async(
  data.cbse.facultyDraft.classes.XII.teachers.ganga={name:'LAISHRAM GANGA DEVI',designation:'PGT-Chemistry',status:'active'};
  data.cbse.mission.staff={ganga:{name:'MS. L. GANGA DEVI',designation:'PGT-Chemistry',status:'active',kind:'other_support'}};
  await service('set-pin',{staffId:'XII:ganga',pin:'123'},'principal');
+ data.cbse.chamber={ppc2027:{published:true,sections:{
+  'XI A':{coStaffId:'support:ganga',daily:{'2026-12-31':7}}
+ },staffStatus:{'support:ganga':{registration:'yes',revision:2}}}};
  const board=await service('task-principal',{operation:'ppc-read'},'principal');
  const row=board.teachers.find(person=>person.serial===13);
  assert.equal(row.id,'XII:ganga');
+ assert.equal(row.revision,2);
+ assert.deepEqual(board.sections[0].classTeachers,[{id:'XII:ganga',name:'LAISHRAM GANGA DEVI',role:'Co-CT'}]);
+ assert.equal(board.sections[0].daily['2026-12-31'],7);
  const {viewerToken}=await service('view-login',{password:'synthetic-curtain'});
  const saved=await service('pin-submit',{operation:'task-manager',taskOperation:'ppc-staff-save',
   staffId:row.id,pin:'123',registration:'yes',revision:row.revision},'','ppc-ganga',{viewerToken});
  assert.equal(saved.teachers.find(person=>person.serial===13).registration,'yes');
+ assert.equal(data.cbse.chamber.ppc2027.staffStatus['support:ganga'].revision,2);
 });
 
 

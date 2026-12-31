@@ -1091,6 +1091,12 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   const directory=monitoringDirectory(await directoryStaff());
   const staff=Object.fromEntries(entries(directory).filter(([id,p])=>p.status==='active'&&rollReportingStaff(p)&&
    ['primary','secondary'].includes(rollWing(p))&&(!p.pinOwnerId||p.pinOwnerId===id)));
+  for(const [id,person] of entries(directory)){
+   const owner=staff[person.pinOwnerId];
+   if(person.status!=='active'||!owner||!isGangaDeviProfile(person)||id===person.pinOwnerId)continue;
+   owner.ppcAliases=[...(owner.ppcAliases||[]),{id,name:person.name}];
+   owner.classRoles=[...(owner.classRoles||[]),...(person.classRoles||[])];
+  }
   const stored=await read(ppcPath);
   if(!actor.principal&&stored?.published===false)throw new AccessError('The PPC tracker has not been published.',403);
   if(operation==='ppc-directory')return {teachers:entries(staff).map(([id,p])=>({id,name:p.name}))};
