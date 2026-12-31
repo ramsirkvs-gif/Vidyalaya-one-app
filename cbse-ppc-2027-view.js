@@ -47,10 +47,12 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   content.append(shortcuts);
   staffPanel.append(el('h3','Teacher registration and quiz status'));
   const staffTable=el('table'),staffHead=staffTable.createTHead(),staffBody=staffTable.createTBody();
-  head(staffHead,['Teacher','PPC registration','Quiz participation']);
-  for(const teacher of [...data.teachers].sort((a,b)=>a.name.localeCompare(b.name))){
+  head(staffHead,['S.N.','Teacher','PPC registration','Quiz participation']);
+  for(const [index,teacher] of data.teachers.entries()){
    const row=staffBody.insertRow();
+   cell(row,index+1);
    const identity=cell(row,teacher.name);
+   if(!teacher.seniorityListed)identity.append(el('small','Seniority unconfirmed','ppc-saved-state'));
    if(teacher.updatedAt)identity.append(el('small','✓ Saved successfully','ppc-saved-state'));
    const registration=el('select'),quiz=el('select');
    registration.setAttribute('aria-label','Registration status for '+teacher.name);

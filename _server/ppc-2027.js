@@ -1,3 +1,5 @@
+import {compareRollStaff,secondaryStaffEntry} from '../cbse-roll-call-roster.js';
+import {primaryStaffEntry} from '../cbse-primary-roster.js';
 import {PPC_DAYS,PPC_STATUS} from '../cbse-ppc-2027.js';
 import {PPC_SEED} from './ppc-2027-seed.js';
 
@@ -21,9 +23,12 @@ export function ppcView(store,staff,actor){
   return [{className,teacher:staff[staffId]?.name||row.teacher||'',staffId,daily:row.daily||{},
    enrolled:row.enrolled??null,revision:row.revision||0,updatedAt:row.updatedAt||null}];
  });
- const teachers=Object.entries(staff).filter(([id])=>actor.principal||actor.id===id).map(([id,person])=>{
+ const hasRecordedOrder=person=>!!(secondaryStaffEntry(person)||primaryStaffEntry(person));
+ const teachers=Object.entries(staff).filter(([id])=>actor.principal||actor.id===id)
+  .sort(([,a],[,b])=>Number(hasRecordedOrder(b))-Number(hasRecordedOrder(a))||compareRollStaff(a,b))
+  .map(([id,person])=>{
   const saved=store.staffStatus?.[id]||{};
-  return {id,name:person.name,registration:saved.registration||'unknown',quiz:saved.quiz||'unknown',revision:saved.revision||0,updatedAt:saved.updatedAt||null};
+  return {id,name:person.name,seniorityListed:hasRecordedOrder(person),registration:saved.registration||'unknown',quiz:saved.quiz||'unknown',revision:saved.revision||0,updatedAt:saved.updatedAt||null};
  });
  return {published:!!store.published,sections,teachers};
 }
