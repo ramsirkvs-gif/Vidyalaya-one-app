@@ -27,11 +27,66 @@ export function ppcView(store,staff,actor){
   const saved=person.id?store.staffStatus?.[person.id]||{}:{};
   return {...person,registration:saved.registration||'unknown',quiz:saved.quiz||'unknown',revision:saved.revision||0,updatedAt:saved.updatedAt||null};
  });
- return {published:!!store.published,sections,teachers};
+ return {published:!!store.published,sections,teachers,decemberSnapshot:store.decemberSnapshot||null};
+}
+
+// PPC figures supplied on 31 December. Later date cells were blank or placeholder zeros.
+const decemberSnapshot={
+ 'VI A':[0,0,0,0], 'VI B':[0,0,0,0], 'VI C':[0,3,2],
+ 'VII D':[0,41,0,0], 'VIII B':[0,3,9,18], 'VIII D':[0,0,0,19],
+ 'IX A':[0,0,0,25], 'IX B':[5,3,7,8], 'IX D':[8,8,0,21],
+ 'X A':[5,4,15,0], 'XI E':[0,0,0,1], 'XII A':[0,0,0,24],
+ 'XII B':[0,0,1], 'XII E':[0,0,0,7]
+};
+const registeredStaffSerials=new Set([8,11,12,14,16,17,20,22,23,26,28,29,30,31,34,35,36,40,54]);
+const snapshotDay='2026-12-31';
+
+function applyDecemberSnapshot(store,staff,now){
+ if(store.decemberSnapshot)return store;
+ const skippedSections=[];
+ const skippedTeachers=['Sushil Yadav'];
+ for(const [className,counts] of Object.entries(decemberSnapshot)){
+  const row=store.sections?.[className];
+  if(!row){skippedSections.push(className);continue;}
+  const daily={...row.daily};
+  let preserved=false;
+  counts.forEach((count,index)=>{
+   const day=PPC_DAYS[index];
+   if((row.daily?.[day]??0)>0&&!count||row.updatedAt&&row.daily?.[day]!=null){
+    if(row.daily[day]!==count)preserved=true;
+    return;
+   }
+   daily[day]=count;
+  });
+  if(row.enrolled!=null&&Object.values(daily).reduce((sum,count)=>sum+count,0)>row.enrolled){
+   skippedSections.push(className);
+   continue;
+  }
+  if(preserved)skippedSections.push(className);
+  if(Object.entries(daily).some(([day,count])=>row.daily?.[day]!==count)){
+   Object.assign(row,{daily,revision:(row.revision||0)+1,updatedAt:now});
+  }
+ }
+ store.staffStatus||={};
+ for(const person of ppcStaffRoster(staff)){
+  if(!registeredStaffSerials.has(person.serial))continue;
+  if(!person.id){skippedTeachers.push(person.name);continue;}
+  const saved=store.staffStatus[person.id];
+  if(saved?.registration==='yes')continue;
+  if(saved?.registration==='no'){skippedTeachers.push(person.name);continue;}
+  store.staffStatus[person.id]={...saved,registration:'yes',quiz:saved?.quiz||'unknown',
+   revision:(saved?.revision||0)+1,updatedAt:now};
+ }
+ store.decemberSnapshot={day:snapshotDay,appliedAt:now,skippedSections,skippedTeachers};
+ return store;
 }
 
 export function updatePpc(current,input,staff,actor,now){
  const store=structuredClone(current||ppcDraft());
+ if(input.operation==='ppc-import-december-snapshot'){
+  if(!actor.principal)throw Error('Principal access required.');
+  return applyDecemberSnapshot(store,staff,now);
+ }
  if(input.operation==='ppc-publish'){
   if(!actor.principal)throw Error('Principal access required.');
   store.published=true;

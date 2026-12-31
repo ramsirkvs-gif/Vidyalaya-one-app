@@ -38,6 +38,24 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   teacherSummary.textContent='Teachers · '+totalTeachers+' total · '+teachersRegistered+' registered · '+percent(teachersRegistered,totalTeachers)+' registered';
   const status=el('p',data.published?'Published':'Awaiting publication');
   content.replaceChildren(status);
+  if(principal){
+   if(data.decemberSnapshot){
+    const {skippedTeachers,skippedSections}=data.decemberSnapshot;
+    content.append(el('p','31 December PPC figures imported.'+
+     (skippedTeachers?.length?' Teacher registration to review · '+skippedTeachers.join(', ')+'.':'')+
+     (skippedSections?.length?' Section figures to review · '+skippedSections.join(', ')+'.':'')));
+   }else{
+    const apply=button('Import 31 December PPC figures',async()=>{
+     if(!window.confirm('Import the supplied PPC registrations and class figures through 31 December?'))return;
+     apply.disabled=true;
+     try{
+      const result=await send('ppc-import-december-snapshot');
+      draw(result);message('PPC figures imported.');
+     }finally{apply.disabled=false;}
+    });
+    content.append(apply);
+   }
+  }
   if(principal&&!data.published)content.append(button('Publish urgent PPC task',async()=>{
    draw(await send('ppc-publish'));message('The urgent PPC task is published.');
   }));
@@ -112,31 +130,65 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   const scroll=el('div',undefined,'task-scroll');scroll.append(table);studentPanel.append(scroll);
   const recorded=section=>Object.entries(section.daily).filter(([day])=>!data.today||day<=data.today);
   const registered=section=>recorded(section).reduce((sum,[,count])=>sum+count,0);
-  function drawRows(){
-   body.replaceChildren();
-   const sections=data.sections.filter(row=>!filter.value||row.className.startsWith(filter.value+' '));
+  const todayLabel=data.today?'Today ('+dateLabel(data.today)+')':'Today';
+  function registrationStats(sections){
    const known=sections.filter(section=>section.enrolled!=null);
    const enrolledTotal=known.reduce((sum,section)=>sum+section.enrolled,0);
    const withReports=sections.filter(section=>recorded(section).length);
    const comparable=known.filter(section=>recorded(section).length);
    const registeredTotal=withReports.reduce((sum,section)=>sum+registered(section),0);
    const countedTotal=comparable.reduce((sum,section)=>sum+registered(section),0);
+   const todayReports=sections.filter(section=>section.daily[data.today]!=null);
+   const todayTotal=todayReports.reduce((sum,section)=>sum+section.daily[data.today],0);
+   const todayComparable=todayReports.filter(section=>section.enrolled!=null);
+   const todayCounted=todayComparable.reduce((sum,section)=>sum+section.daily[data.today],0);
+   return {known,enrolledTotal,withReports,registeredTotal,
+    cumulativePercent:comparable.length?percent(countedTotal,enrolledTotal):'—',
+    todayCount:todayReports.length?todayTotal:'—',
+    todayPercent:todayComparable.length?percent(todayCounted,enrolledTotal):'—'};
+  }
+  function summaryLine(stats){
+   return todayLabel+' · '+stats.todayCount+' new · '+stats.todayPercent+
+    ' | To date · '+(stats.withReports.length?stats.registeredTotal:'—')+' registered of '+
+    (stats.known.length?stats.enrolledTotal:'—')+' enrolled · '+stats.cumulativePercent;
+  }
+  function drawRows(){
+   body.replaceChildren();
+   const sections=data.sections.filter(row=>!filter.value||row.className.startsWith(filter.value+' '));
+   const stats=registrationStats(sections);
+   const {known,enrolledTotal,withReports,registeredTotal}=stats;
    analysis.replaceChildren(el('h4','Student registration analysis'),el('p',
-    (filter.value?'Class '+filter.value:'Classes VI–XII')+' · '+sections.length+' sections · '+withReports.length+' reporting'));
+    (filter.value?'Class '+filter.value:'Grand total · Classes VI–XII')+' · '+sections.length+' sections · '+withReports.length+' reporting'));
    const figures=el('dl');
    for(const [label,value] of [
     ['Recorded enrolment',known.length?enrolledTotal:'—'],
     ['Registrations to date',withReports.length?registeredTotal:'—'],
-    ['Registration %',comparable.length?percent(countedTotal,enrolledTotal):'—']
+    [todayLabel+' new registrations',stats.todayCount],
+    [todayLabel+' registration %',stats.todayPercent],
+    ['Registration % to date',stats.cumulativePercent]
    ])figures.append(el('dt',label),el('dd',String(value)));
    analysis.append(figures);
    if(known.length<sections.length)analysis.append(el('small','Enrolment is available for '+known.length+' of '+sections.length+' sections. The percentage uses only registrations and enrolment from sections with a known enrolment.'));
-   for(const section of sections)drawRow(section);
+   const grades=new Map();
+   for(const section of sections){
+    const grade=section.className.split(' ')[0];
+    if(!grades.has(grade))grades.set(grade,[]);
+    grades.get(grade).push(section);
+   }
+   for(const [grade,gradeSections] of grades){
+    const row=body.insertRow(),heading=el('th','Class '+grade);
+    heading.colSpan=PPC_DAYS.length+5;
+    heading.append(el('div',summaryLine(registrationStats(gradeSections))));
+    row.append(heading);
+    for(const section of gradeSections)drawRow(section);
+   }
   }
 
   function drawRow(section){
    const row=body.insertRow(),entries=recorded(section),countToDate=registered(section);
    const classCell=cell(row,section.className);
+   const stats=registrationStats([section]);
+   classCell.append(el('small',todayLabel+' · '+stats.todayPercent+' · To date · '+stats.cumulativePercent,'ppc-saved-state'));
    if(section.updatedAt)classCell.append(el('small','Updated '+dateTime.format(section.updatedAt)+' IST','ppc-saved-state'));
    if(!principal&&!section.staffId){
     classCell.append(el('small','CT assignment needed','ppc-saved-state'));
