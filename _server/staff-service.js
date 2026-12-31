@@ -1088,7 +1088,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
  async function ppcWorkspace(input,actor){
   const operation=input.operation;
   if(operation==='ppc-meta')return {published:(await read(ppcPath+'/published'))!==false};
-  const directory=await directoryStaff();
+  const directory=monitoringDirectory(await directoryStaff());
   const staff=Object.fromEntries(entries(directory).filter(([id,p])=>p.status==='active'&&rollReportingStaff(p)&&
    ['primary','secondary'].includes(rollWing(p))&&(!p.pinOwnerId||p.pinOwnerId===id)));
   const stored=await read(ppcPath);

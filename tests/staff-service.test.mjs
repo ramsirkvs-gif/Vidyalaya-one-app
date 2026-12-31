@@ -565,6 +565,21 @@ test('Mission PIN selector lists Ganga once and retains both existing PIN record
 });
 
 
+test('PPC links Ganga’s duplicate profiles to her existing PIN account',async()=>{
+ const {service,data}=fixture();
+ data.cbse.facultyDraft.classes.XII.teachers.ganga={name:'LAISHRAM GANGA DEVI',designation:'PGT-Chemistry',status:'active'};
+ data.cbse.mission.staff={ganga:{name:'MS. L. GANGA DEVI',designation:'PGT-Chemistry',status:'active',kind:'other_support'}};
+ await service('set-pin',{staffId:'XII:ganga',pin:'123'},'principal');
+ const board=await service('task-principal',{operation:'ppc-read'},'principal');
+ const row=board.teachers.find(person=>person.serial===13);
+ assert.equal(row.id,'XII:ganga');
+ const {viewerToken}=await service('view-login',{password:'synthetic-curtain'});
+ const saved=await service('pin-submit',{operation:'task-manager',taskOperation:'ppc-staff-save',
+  staffId:row.id,pin:'123',registration:'yes',revision:row.revision},'','ppc-ganga',{viewerToken});
+ assert.equal(saved.teachers.find(person=>person.serial===13).registration,'yes');
+});
+
+
 test('Principal-only mock cleanup requires confirmation and never exposes private archives to staff',async()=>{
  const f=fixture();await f.service('set-pin',{staffId:'X:one',pin:'123'},'principal');const view=await f.service('view-login',{password:'synthetic-curtain'}),session={viewerToken:view.viewerToken};const {publishedReporting}=await import('../cbse-reporting-model.js'),form=publishedReporting(null),answers=Object.fromEntries(form.groups.morning.map(q=>[q.id,'yes']));
  const payload={operation:'roll-call',staffId:'X:one',pin:'123',rollOperation:'report',workflowVersion:3,formVersion:form.version,undertaking:true,wing:'secondary',period:'morning',reported:'yes',answers};await f.service('pin-submit',payload,'','cleanup',session);
