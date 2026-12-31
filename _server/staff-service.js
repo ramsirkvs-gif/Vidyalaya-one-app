@@ -1,3 +1,4 @@
+import {ppcDraft,ppcView,updatePpc} from './ppc-2027.js';
 import {inspectionTeacherFields} from '../cbse-inspection-proforma-model.js';
 import {recordStudentTransfers} from '../cbse-student-transfer.js';
 import {openInspectionTimetable} from './inspection-observation-sealed.js';
@@ -1083,6 +1084,42 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(!record)throw new AccessError(reason||'Task 4 changed. Reopen the tracker before saving.',409);
   return actor.id?{revision:record.revision,row:record.rows[input.rowId]}:record;
  }
+ const ppcPath='cbse/chamber/ppc2027';
+ async function ppcWorkspace(input,actor){
+  const operation=input.operation;
+  if(operation==='ppc-meta')return {published:(await read(ppcPath+'/published'))!==false};
+  const directory=await directoryStaff();
+  const staff=Object.fromEntries(entries(directory).filter(([id,p])=>p.status==='active'&&rollReportingStaff(p)&&
+   ['primary','secondary'].includes(rollWing(p))&&(!p.pinOwnerId||p.pinOwnerId===id)));
+  const stored=await read(ppcPath);
+  if(!actor.principal&&stored?.published===false)throw new AccessError('The PPC tracker has not been published.',403);
+  if(operation==='ppc-directory')return {teachers:entries(staff).map(([id,p])=>({id,name:p.name}))};
+  if(!actor.principal&&!Object.hasOwn(staff,actor.id))throw new AccessError('An active teacher PIN is required.',403);
+  const view=async value=>{
+   const result=ppcView(value,staff,actor);
+   result.today=rollToday(now());
+   const [figures,rosters,transfers]=await Promise.all([
+    read('cbse/taskManager/classFigures'),read('cbse/draft/classes'),read('cbse/mission/studentTransfers')
+   ]);
+   for(const row of result.sections){
+    if(row.enrolled!=null)continue;
+    const [classId,section]=row.className.split(' ');
+    const roster=entries(rosters?.[classId]?.sections).find(([,entry])=>entry.name.trim().toUpperCase()===section);
+    if(roster&&Object.keys(roster[1].students||{}).length){
+     row.enrolled=Object.keys(roster[1].students).filter(id=>!(transfers?.[[classId,roster[0],id].join(':')]?.date<=rollToday(now()))).length;
+    }else if(Number.isSafeInteger(figures?.[row.className]?.total)&&figures[row.className].total>0)row.enrolled=figures[row.className].total;
+   }
+   return result;
+  };
+  if(operation==='ppc-read')return view(stored||ppcDraft());
+  let reason;
+  const saved=await mcqTransaction(db,ppcPath,current=>{
+   if(current===null&&stored!==null)return null;
+   try{return updatePpc(current,input,staff,actor,now());}catch(error){reason=error.message;return;}
+  },{restTransaction});
+  if(!saved.committed||!saved.snapshot?.val())throw new AccessError(reason||'The PPC tracker could not be saved.',409);
+  return view(saved.snapshot.val());
+ }
  return async function handle(action,input={},token='',ip='unknown',session={}){
   if(action==='completed-remedial-public'){
    if(['photo','staff-photo'].includes(input.operation)){
@@ -1118,6 +1155,10 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   if(action==='task-principal'||action==='task-read'){
    const admin=action==='task-principal',adminIdentity=admin?await principal(token):null;
+   if(String(input.operation||'').startsWith('ppc-')){
+    if(!admin&&!['ppc-meta','ppc-directory'].includes(input.operation))throw new AccessError('Use your personal PIN to open PPC.',403);
+    return ppcWorkspace(input,{principal:admin,id:'',ids:[]});
+   }
    if(['pb1-samagam-preview','pb1-samagam-import'].includes(input.operation)){
     if(!adminIdentity)throw new AccessError('Principal access required.',403);
     return samagamPB1Workspace(input,adminIdentity);
@@ -2076,6 +2117,8 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    if(!pinIdentity)throw new AccessError('Verify your existing personal PIN.',403);
    const id=pinIdentity.decoded.staffId,staff=await directoryStaff(),access=await read('cbse/staffAccess/'+id);
    if(!access?.enabled||access.version!==pinIdentity.access.version||staff[id]?.status!=='active')throw new AccessError('Staff access changed. Verify your PIN again.',403);
+   if(['ppc-read','ppc-staff-save','ppc-class-save'].includes(input.taskOperation))
+    return ppcWorkspace({...input,operation:input.taskOperation,staffId:undefined},{id,ids:rollStaffIdentityIds(staff,id),principal:false});
    if(input.taskOperation==='class-ix-date-notes-save'||input.taskOperation==='class-ix-qp-notes-save')
     return saveClassIXComments(input,input.taskOperation==='class-ix-date-notes-save'?'dateNotes':'qpAssignments',{id,version:access.version});
    if(input.taskOperation==='class-ix-seating-save')return saveClassIXSeating(input,id,access);

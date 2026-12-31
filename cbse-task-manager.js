@@ -1,3 +1,5 @@
+import {PPC_TITLE} from './cbse-ppc-2027.js';
+import {openPpcTracker} from './cbse-ppc-2027-view.js';
 import {attendanceRemarksBox} from './cbse-attendance-remarks.js';
 import {renderTeacherSessionReport} from './cbse-remedial-public-view.js';
 import {renderPB1Under15} from './cbse-pb1-under-15.js';
@@ -65,14 +67,17 @@ function navigation(){
 function clearSuppliedFigures(id){if(suppliedFigures?.taskId===id){suppliedFigures=null;document.querySelector('.task-import-ready')?.remove();}}
 function adopt(result){store=result;staff=result.staff||staff;}
 async function admin(input){const result=await request({action:'task-principal',...input},true);adopt(result);return result;}
-async function load(){const portfolioRequested=location.hash==="#portfolio",attendanceRequested=location.hash==="#attendance";closeTaskPresentation();document.body.classList.remove('task-form-open');document.querySelectorAll('dialog.task-start-dialog').forEach(d=>d.remove());renderedMode=mode();navigation();host.replaceChildren();if(user){try{await admin({operation:'read'});principal=true;history.replaceState(null,'','#principal');navigation();
+async function load(){const ppcRequested=location.hash==='#ppc';const portfolioRequested=location.hash==="#portfolio",attendanceRequested=location.hash==="#attendance";closeTaskPresentation();document.body.classList.remove('task-form-open');document.querySelectorAll('dialog.task-start-dialog').forEach(d=>d.remove());renderedMode=mode();navigation();host.replaceChildren();if(user){try{await admin({operation:'read'});principal=true;history.replaceState(null,'','#principal');navigation();
  const review=pendingHalfYearlyReview;pendingHalfYearlyReview=undefined;
  if(review)await openPB1Analyser(Boolean(review.paper),'half-yearly',review.paper);
+ else if(ppcRequested)await openPpc();
  else if(portfolioRequested)await openSupportPortfolio();
  else if(attendanceRequested)await openTask6();
  else drawPrincipal();
  return;}catch(error){if(![401,403].includes(error.status))throw error;}}
- adopt(await request({action:'task-read'}));if(portfolioRequested)await openSupportPortfolio();else if(attendanceRequested)await openTask6();else drawStaff();}
+ adopt(await request({action:'task-read'}));
+ try{store.ppcPublished=(await request({action:'task-read',operation:'ppc-meta'})).published;}catch{}
+ if(ppcRequested&&store.ppcPublished)await openPpc();else if(portfolioRequested)await openSupportPortfolio();else if(attendanceRequested)await openTask6();else drawStaff();}
 
 const PB1_CONFERENCE_TITLE='PB-1 Performance, Action Taken and Action Plan for the Principal’s Conference Review';
 const PB1_CONFERENCE_DATES='4–5 December 2026';
@@ -80,6 +85,10 @@ const PB1_CONFERENCE_DATES='4–5 December 2026';
 function openTask6(){
  return openAttendanceTask(host,{principal,request,button,field,form,run,withStaffViewing,message,portrait:portfolioPortrait,
   back:()=>{if(discard())return principal?drawPrincipal():drawStaff();}});
+}
+
+function openPpc(){
+ return openPpcTracker(host,{principal,request,button,message,back:()=>principal?drawPrincipal():drawStaff()});
 }
 
 function catalogue(parent){
@@ -1018,6 +1027,7 @@ async function openDailyPending(){
 
 function drawPrincipal(){if(suppliedFigures&&Object.hasOwn(store.tasks||{},suppliedFigures.taskId)){const task=store.tasks[suppliedFigures.taskId];task.draft.headers={...task.draft.headers,...suppliedFigures.headers};task.summary=taskSummary(task);}host.replaceChildren(el('h2','Create and manage tasks'));host.append(el('p','1. Create task → 2. Select classes → 3. Assign teachers → 4. Prepare shared questions → 5. Save and publish → 6. Track submissions.','task-flow-guide'));
  if(suppliedFigures){const banner=el('p',Object.keys(suppliedFigures.headers).length+(Object.hasOwn(store.tasks||{},suppliedFigures.taskId)?' supplied class rows are loaded into the shared draft. Review the figures, assign teachers, then Save and publish task.':' supplied class rows are ready. Create the Task 1 draft to load them.'),'task-import-ready');host.append(banner);}if(suppliedFiguresError)host.append(el('p',suppliedFiguresError,'task-error'));
+ const urgent=button('High priority · '+PPC_TITLE,openPpc);urgent.className='ppc-urgent-strip';host.prepend(urgent);
  const actions=el('div',undefined,'task-actions');actions.append(button('Create Task 1 unpublished draft',async()=>{if(!discard())return;await admin({operation:'create-task1'});openPrincipalTask('task1',store.tasks.task1);message('Task 1 is an unpublished draft unless it was previously published. Existing content is preserved.');}),button('Create another task',()=>{if(!discard())return;newTask();}),button('Refresh tasks',async()=>{if(!discard())return;await admin({operation:'read'});drawPrincipal();}));actions.firstElementChild.hidden=!!store.tasks?.task1;actions.prepend(button('PB-1 Marks and Freeze Report',openPB1FreezeReport),button('Daily pending list',openDailyPending));host.append(actions);catalogue(host);drawAnalyserCards();}
 let excelLoading;
 async function taskExcel(){if(globalThis.ExcelJS&&globalThis.JSZip)return {ExcelJS:globalThis.ExcelJS,JSZip:globalThis.JSZip};excelLoading||=Promise.all([['ExcelJS','vendor/exceljs/exceljs.min.js'],['JSZip','vendor/mcq/jszip.min.js']].map(([name,src])=>globalThis[name]?Promise.resolve():new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>{excelLoading=null;reject(Error('Excel reader could not load. Retry the import.'));};document.head.append(script);}))).then(()=>({ExcelJS:globalThis.ExcelJS,JSZip:globalThis.JSZip}));return excelLoading;}
@@ -2457,6 +2467,7 @@ function drawStaff(){
   .sort(([,a],[,b])=>TASK_PRIORITIES.indexOf(a.priority)-TASK_PRIORITIES.indexOf(b.priority));
  const list=el('ol',undefined,'task-stage-list');
  for(const [number,title,status,style,open] of [
+  ...(store.ppcPublished?[['Most urgent',PPC_TITLE,'Open','priority',openPpc]]:[]),
   ...(store.pb2Published?[['Classes X & XII','PB-2 Wisdom Analyser and marks entry','Open','running',drawStaffPB2]]:[]),
   ['Task 3','Class IX Pre-Annual Exam','Running','upcoming',drawClassIXExam],
   ['Task 5',PB1_CONFERENCE_TITLE,store.portfolioPublished?'Running':'Awaiting publication',store.portfolioPublished?'running':'upcoming',openSupportPortfolio],

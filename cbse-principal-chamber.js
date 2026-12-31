@@ -12,7 +12,7 @@ window.addEventListener('hashchange',captureNeristUpdate);
 function renderChamber(){
  const open=location.hash==='#principal-chamber';chamber.hidden=!open;applications.hidden=open;hero.hidden=open;
  document.title=open?'ONLINE -Principal Chamber | Vidyalaya One':'Vidyalaya One | Integrated School Management Portal';
- if(open){loadPublishedCatalogue();window.scrollTo({top:0,behavior:'instant'});document.getElementById('chamber-title').focus({preventScroll:true});}
+ if(open){loadPublishedCatalogue();loadPpcPublication();window.scrollTo({top:0,behavior:'instant'});document.getElementById('chamber-title').focus({preventScroll:true});}
 }
 window.addEventListener('hashchange',renderChamber);renderChamber();
 
@@ -268,3 +268,13 @@ bellButton.onclick=async()=>{
   closeBell=renderSchoolBell(bellWorkspace,{schedule:bellSchedule,announcements:bellAnnouncements,savedSchedule,scheduleRequest});
  }catch(error){if(generation===bellOpening)status.textContent='Could not load the bell system. Close it and try again.';}
 };
+
+async function loadPpcPublication(){
+ const tile=document.getElementById('open-ppc-tracker');
+ if(!tile)return;
+ try{
+  const response=await fetch('/api/staff-access',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action:'task-read',operation:'ppc-meta'})});
+  if(response.ok)tile.hidden=(await response.json()).published!==true;
+ }catch{}
+}
