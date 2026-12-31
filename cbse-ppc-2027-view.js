@@ -70,17 +70,19 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   staffPanel.append(el('h3','Teacher registration and quiz status'));
   const staffTable=el('table'),staffHead=staffTable.createTHead(),staffBody=staffTable.createTBody();
   head(staffHead,['S.N.','Teacher','PPC registration','Quiz participation']);
-  for(const [index,teacher] of data.teachers.entries()){
+  for(const teacher of data.teachers){
    const row=staffBody.insertRow();
-   cell(row,index+1);
+   cell(row,teacher.serial);
    const identity=cell(row,teacher.name);
-   if(!teacher.seniorityListed)identity.append(el('small','Seniority unconfirmed','ppc-saved-state'));
+   identity.append(el('small',teacher.designation+' · '+teacher.employment,'ppc-saved-state'));
+   if(!teacher.id)identity.append(el('small','No linked staff PIN','ppc-saved-state'));
    if(teacher.updatedAt)identity.append(el('small','✓ Saved successfully','ppc-saved-state'));
    const registration=el('select'),quiz=el('select');
    registration.setAttribute('aria-label','Registration status for '+teacher.name);
    quiz.setAttribute('aria-label','Quiz status for '+teacher.name);
    options(registration,PPC_STATUS,teacher.registration);
    options(quiz,PPC_STATUS,teacher.quiz);
+   registration.disabled=quiz.disabled=!teacher.id;
    cell(row,'').append(registration);cell(row,'').append(quiz);
    const restore=()=>{registration.value=teacher.registration;quiz.value=teacher.quiz;};
    const update=async()=>{
@@ -150,7 +152,9 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    const teacher=el('select');
    if(principal){
     teacher.setAttribute('aria-label','Class teacher for '+section.className);
-    options(teacher,[['','Unassigned'],...data.teachers.map(person=>[person.id,person.name])],draft.staffId);
+    const choices=data.teachers.filter(person=>person.id).map(person=>[person.id,person.name]);
+    if(section.staffId&&!choices.some(([id])=>id===section.staffId))choices.push([section.staffId,section.teacher]);
+    options(teacher,[['','Unassigned'],...choices],draft.staffId);
     teacherCell.append(teacher);
    }
    const enrolled=input('number','Enrolled students for '+section.className);
