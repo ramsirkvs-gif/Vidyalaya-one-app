@@ -528,15 +528,20 @@
 }
 
 .ppc-banner {
- margin:14px 0 18px;
- padding:clamp(16px,4vw,28px);
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ justify-content:space-between;
+ gap:8px 16px;
+ margin:10px 0 14px;
+ padding:12px 16px;
  border-radius:14px;
  background:linear-gradient(135deg,#173353,#166457);
  color:#fff;
 }
-.ppc-banner h2 {color:inherit;margin:6px 0}
-.ppc-banner p {margin:8px 0}
-.ppc-banner .button {display:inline-block;margin-top:8px;background:#fcdd91;color:#283329}
+.ppc-banner h2 {color:inherit;margin:0;font-size:18px}
+.ppc-banner p {margin:4px 0 0;font-size:13px}
+.ppc-banner .button {display:inline-block;margin-top:0;background:#fcdd91;color:#283329}
 .ppc-urgent-strip {
  width:100%;
  padding:12px 16px;
@@ -557,3 +562,7 @@
 .ppc-student-table th,.ppc-student-table td {min-width:66px}
 .ppc-student-table th:nth-child(2) {min-width:155px}
 .ppc-editor h3 {flex-basis:100%}
+
+.ppc-saved-state {display:block;margin:4px 0;color:#245e4c;font-size:12px}
+.ppc-editor {max-width:min(680px,78vw)}
+.ppc-student-table th:first-child {min-width:110px}

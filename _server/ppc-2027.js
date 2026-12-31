@@ -19,11 +19,12 @@ export function ppcView(store,staff,actor){
   const staffId=ppcTeacher(staff,row,className);
   if(!actor.principal&&!actor.ids.includes(staffId))return [];
   return [{className,teacher:staff[staffId]?.name||row.teacher||'',staffId,daily:row.daily||{},
-   enrolled:row.enrolled??null,revision:row.revision||0}];
+   enrolled:row.enrolled??null,revision:row.revision||0,updatedAt:row.updatedAt||null}];
  });
- const teachers=Object.entries(staff).filter(([id])=>actor.principal||actor.id===id).map(([id,person])=>({
-  id,name:person.name,registration:'unknown',quiz:'unknown',revision:0,...store.staffStatus?.[id]
- }));
+ const teachers=Object.entries(staff).filter(([id])=>actor.principal||actor.id===id).map(([id,person])=>{
+  const saved=store.staffStatus?.[id]||{};
+  return {id,name:person.name,registration:saved.registration||'unknown',quiz:saved.quiz||'unknown',revision:saved.revision||0,updatedAt:saved.updatedAt||null};
+ });
  return {published:!!store.published,sections,teachers};
 }
 

@@ -1094,9 +1094,9 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   const stored=await read(ppcPath);
   if(!actor.principal&&stored?.published===false)throw new AccessError('The PPC tracker has not been published.',403);
   if(operation==='ppc-directory')return {teachers:entries(staff).map(([id,p])=>({id,name:p.name}))};
-  if(!actor.principal&&!Object.hasOwn(staff,actor.id))throw new AccessError('An active teacher PIN is required.',403);
+  if(!actor.principal&&operation!=='ppc-board'&&!Object.hasOwn(staff,actor.id))throw new AccessError('An active teacher PIN is required.',403);
   const view=async value=>{
-   const result=ppcView(value,staff,actor);
+   const result=ppcView(value,staff,operation==='ppc-board'?{principal:true}:actor);
    result.today=rollToday(now());
    const [figures,rosters,transfers]=await Promise.all([
     read('cbse/taskManager/classFigures'),read('cbse/draft/classes'),read('cbse/mission/studentTransfers')
@@ -1111,7 +1111,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    }
    return result;
   };
-  if(operation==='ppc-read')return view(stored||ppcDraft());
+  if(operation==='ppc-read'||operation==='ppc-board')return view(stored||ppcDraft());
   let reason;
   const saved=await mcqTransaction(db,ppcPath,current=>{
    if(current===null&&stored!==null)return null;
@@ -1156,7 +1156,7 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(action==='task-principal'||action==='task-read'){
    const admin=action==='task-principal',adminIdentity=admin?await principal(token):null;
    if(String(input.operation||'').startsWith('ppc-')){
-    if(!admin&&!['ppc-meta','ppc-directory'].includes(input.operation))throw new AccessError('Use your personal PIN to open PPC.',403);
+    if(!admin&&!['ppc-meta','ppc-directory','ppc-board'].includes(input.operation))throw new AccessError('Use your personal PIN to open PPC.',403);
     return ppcWorkspace(input,{principal:admin,id:'',ids:[]});
    }
    if(['pb1-samagam-preview','pb1-samagam-import'].includes(input.operation)){
