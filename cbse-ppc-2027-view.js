@@ -28,7 +28,7 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   {action:'task-principal',operation,...values}:
   {action:'pin-submit',operation:'task-manager',taskOperation:operation,...values,...identity},principal);
  const readBoard=()=>principal?send('ppc-read'):request({action:'task-read',operation:'ppc-board'});
- let classFilter='',activePanel='';
+ let classFilter='',activePanel='teachers';
  const classDrafts=new Map();
  draw(await readBoard());
 
