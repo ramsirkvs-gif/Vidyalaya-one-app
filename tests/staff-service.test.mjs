@@ -587,6 +587,27 @@ test('PPC links Ganga’s duplicate profiles to her existing PIN account',async(
 });
 
 
+test('PPC accepts Bamang Meha’s active PIN from her legacy spelling profile',async()=>{
+ const {service,data}=fixture();
+ data.cbse.mission.staff={
+  meha:{name:'BAMANG MEHA',designation:'Counsellor',status:'active',kind:'counsellor'},
+  oldmeha:{name:'MS. DAMIANG MEHA',designation:'Counsellor',status:'active',kind:'counsellor'}
+ };
+ await service('set-pin',{staffId:'support:oldmeha',pin:'123'},'principal');
+ delete data.cbse.staffAccess['support:meha'];
+ const board=await service('task-principal',{operation:'ppc-read'},'principal');
+ const row=board.teachers.find(person=>person.serial===44);
+ assert.equal(row.id,'support:oldmeha');
+ const report=await service('task-principal',{operation:'ppc-pin-check'},'principal');
+ assert.ok(!report.issues.some(issue=>issue.name===row.name));
+ assert.ok(report.issues.some(issue=>issue.status==='No linked staff profile'));
+
+ const {viewerToken}=await service('view-login',{password:'synthetic-curtain'});
+ const saved=await service('pin-submit',{operation:'task-manager',taskOperation:'ppc-staff-save',
+  staffId:row.id,pin:'123',registration:'yes',revision:row.revision},'','ppc-meha',{viewerToken});
+ assert.equal(saved.teachers.find(person=>person.serial===44).registration,'yes');
+});
+
 test('Principal-only mock cleanup requires confirmation and never exposes private archives to staff',async()=>{
  const f=fixture();await f.service('set-pin',{staffId:'X:one',pin:'123'},'principal');const view=await f.service('view-login',{password:'synthetic-curtain'}),session={viewerToken:view.viewerToken};const {publishedReporting}=await import('../cbse-reporting-model.js'),form=publishedReporting(null),answers=Object.fromEntries(form.groups.morning.map(q=>[q.id,'yes']));
  const payload={operation:'roll-call',staffId:'X:one',pin:'123',rollOperation:'report',workflowVersion:3,formVersion:form.version,undertaking:true,wing:'secondary',period:'morning',reported:'yes',answers};await f.service('pin-submit',payload,'','cleanup',session);

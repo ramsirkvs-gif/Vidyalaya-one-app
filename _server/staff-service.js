@@ -43,7 +43,7 @@ import {creditQuestions,creditPapers,creditEvaluations,creditPosts,creditMission
 import {applyMovement,movementView,movementToday,movementCanApprove} from '../cbse-movement-model.js';
 import {NOTIFICATION_SOURCES,notificationsForScope} from '../cbse-notification-scope.js';
 import {rollRoleDirectory} from '../cbse-roll-call-roles.js';
-import {isGangaDeviProfile,avinashBibekIdentityIds} from '../cbse-faculty-guest.js';
+import {isBamangMehaProfile,isGangaDeviProfile,avinashBibekIdentityIds} from '../cbse-faculty-guest.js';
 import {missionMemberAllowed} from '../cbse-mission-membership.js';
 import {createPINAttemptLimiter} from './pin-attempts.js';
 import {creditSummary,applyCreditClaim} from '../cbse-contribution-credit-model.js';
@@ -1088,14 +1088,36 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
  async function ppcWorkspace(input,actor){
   const operation=input.operation;
   if(operation==='ppc-meta')return {published:(await read(ppcPath+'/published'))!==false};
-  const directory=monitoringDirectory(await directoryStaff());
+  const directory=await directoryStaff();
   const staff=Object.fromEntries(entries(directory).filter(([id,p])=>p.status==='active'&&rollReportingStaff(p)&&
-   ['primary','secondary'].includes(rollWing(p))&&(!p.pinOwnerId||p.pinOwnerId===id)));
-  for(const [id,person] of entries(directory)){
-   const owner=staff[person.pinOwnerId];
-   if(person.status!=='active'||!owner||!isGangaDeviProfile(person)||id===person.pinOwnerId)continue;
-   owner.ppcAliases=[...(owner.ppcAliases||[]),{id,name:person.name}];
-   owner.classRoles=[...(owner.classRoles||[]),...(person.classRoles||[])];
+   (['primary','secondary'].includes(rollWing(p))||isBamangMehaProfile(p))&&(!p.pinOwnerId||p.pinOwnerId===id)));
+  for(const [matches,displayName] of [
+   [isGangaDeviProfile,'LAISHRAM GANGA DEVI'],
+   [isBamangMehaProfile,'BAMANG MEHA']
+  ]){
+   const profiles=entries(staff).filter(([,person])=>matches(person))
+    .sort(([a],[b])=>Number(a.startsWith('support:'))-Number(b.startsWith('support:'))||a.localeCompare(b));
+   if(!profiles.length)continue;
+   const access=profiles.length>1?await Promise.all(profiles.map(([id])=>read('cbse/staffAccess/'+id))):[];
+   const enabled=access.findIndex(record=>record?.enabled&&record?.hash);
+   const [ownerId,owner]=profiles[enabled<0?0:enabled];
+   const aliases=profiles.filter(([id])=>id!==ownerId);
+   staff[ownerId]={...owner,name:displayName,ppcAliases:aliases.map(([id,person])=>({id,name:person.name})),
+    classRoles:profiles.flatMap(([,person])=>person.classRoles||[])};
+   for(const [id] of aliases)delete staff[id];
+  }
+  if(operation==='ppc-pin-check'){
+   if(!actor.principal)throw new AccessError('Principal access required.',403);
+   const [access,audit]=await Promise.all([read('cbse/staffAccess'),pinPolicy.audit(directory)]);
+   const conflicts=new Set(audit.duplicates.flatMap(group=>group.accounts.map(account=>account.key)));
+   const issues=ppcView({sections:{}},staff,actor).teachers.flatMap(person=>{
+    if(person.designation==='Principal')return [];
+    const pin=access?.[person.id];
+    const status=!person.id?'No linked staff profile':!pin?.hash?'No PIN set':
+     !pin.enabled?'PIN disabled':conflicts.has('staff:'+person.id)?'PIN conflict':'';
+    return status?[{name:person.name,status}]:[];
+   });
+   return {issues};
   }
   const stored=await read(ppcPath);
   if(!actor.principal&&stored?.published===false)throw new AccessError('The PPC tracker has not been published.',403);

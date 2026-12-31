@@ -66,6 +66,24 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   const status=el('p',data.published?'Published':'Awaiting publication');
   content.replaceChildren(status);
   if(principal){
+   const report=el('div');
+   report.setAttribute('aria-live','polite');
+   const check=button('Check staff PIN links',async()=>{
+    check.disabled=true;
+    report.textContent='Checking staff PIN links…';
+    try{
+     const {issues}=await send('ppc-pin-check');
+     report.replaceChildren();
+     if(!issues.length)report.textContent='All staff PPC rows have a linked, enabled PIN with no detected conflict.';
+     else{
+      const list=el('ul');
+      for(const issue of issues)list.append(el('li',issue.name+' · '+issue.status));
+      report.append(list);
+     }
+    }catch(error){report.textContent=error.message;}
+    finally{check.disabled=false;}
+   });
+   content.append(check,report);
    if(data.decemberSnapshot){
     const {skippedTeachers,skippedSections}=data.decemberSnapshot;
     content.append(el('p','31 December PPC figures imported.'+
