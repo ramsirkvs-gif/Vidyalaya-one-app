@@ -85,7 +85,27 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   }
   showPanel();
   content.prepend(shortcuts);
-  staffPanel.append(el('h3','Teacher registration status'));
+  const teachersNotRegistered=data.teachers.filter(teacher=>teacher.registration==='no').length;
+  const teacherAnalysis=el('div',undefined,'ppc-class-analysis');
+  teacherAnalysis.append(el('h4','Teacher registration analysis'));
+  const teacherFigures=el('table',undefined,'ppc-analysis-table');
+  head(teacherFigures.createTHead(),['Measure','All staff']);
+  const teacherTotals=teacherFigures.createTBody();
+  for(const [label,value,highlight] of [
+   ['Total staff',totalTeachers],
+   ['Registered',teachersRegistered,true],
+   ['Registration %',percent(teachersRegistered,totalTeachers),true],
+   ['Not registered',teachersNotRegistered],
+   ['No information',totalTeachers-teachersRegistered-teachersNotRegistered]
+  ]){
+   const row=teacherTotals.insertRow(),heading=el('th',label);
+   heading.scope='row';
+   if(highlight)row.className='ppc-grand-total';
+   row.append(heading);
+   cell(row,value);
+  }
+  teacherAnalysis.append(teacherFigures);
+  staffPanel.append(teacherAnalysis,el('h3','Teacher registration status'));
   const staffTable=el('table'),staffHead=staffTable.createTHead(),staffBody=staffTable.createTBody();
   head(staffHead,['S.N.','Teacher','PPC registration']);
   for(const teacher of data.teachers){
