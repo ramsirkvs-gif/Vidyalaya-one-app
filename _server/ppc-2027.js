@@ -55,7 +55,7 @@ export function ppcView(store,staff,actor){
   const saved=person.id?store.staffStatus?.[person.id]||{}:{};
   const confirmed=person.designation==='Principal'||registeredStaffSerials.has(person.serial);
   // The Principal confirmed Ganga Devi’s registration separately from the workbook.
-  const registration=person.serial===13?'yes':saved.registration||(confirmed?'yes':'unknown');
+  const registration=saved.registration||(confirmed||person.serial===13?'yes':'unknown');
   return {...person,registration,quiz:saved.quiz||'unknown',revision:saved.revision||0,updatedAt:saved.updatedAt||null};
  });
  return {published:!!store.published,sections,teachers,decemberSnapshot:store.decemberSnapshot||null};
