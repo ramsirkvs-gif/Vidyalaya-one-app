@@ -28,7 +28,7 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   {action:'task-principal',operation,...values}:
   {action:'pin-submit',operation:'task-manager',taskOperation:operation,...values,...identity},principal);
  const readBoard=()=>principal?send('ppc-read'):request({action:'task-read',operation:'ppc-board'});
- let classFilter='';
+ let classFilter='',activePanel='';
  draw(await readBoard());
 
  function draw(data){
@@ -42,9 +42,30 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   }));
   const staffPanel=el('section',undefined,'task-card');
   const studentPanel=el('section',undefined,'task-card');
-  const shortcuts=el('div',undefined,'task-actions');
-  shortcuts.append(button('Teacher status',()=>staffPanel.scrollIntoView()),button('Class status',()=>studentPanel.scrollIntoView()));
-  content.append(shortcuts);
+  const shortcuts=el('div',undefined,'ppc-section-strips');
+  shortcuts.setAttribute('role','group');
+  shortcuts.setAttribute('aria-label','PPC tracker sections');
+  const panels=[
+   ['teachers','Teacher status',staffPanel],
+   ['students','Student registration by class',studentPanel]
+  ].map(([key,label,panel])=>{
+   panel.id='ppc-'+key+'-panel';
+   const choice=el('button',label);
+   choice.type='button';
+   choice.setAttribute('aria-controls',panel.id);
+   choice.onclick=()=>{activePanel=key;showPanel();};
+   shortcuts.append(choice);
+   return {key,panel,choice};
+  });
+  function showPanel(){
+   for(const {key,panel,choice} of panels){
+    const selected=key===activePanel;
+    panel.hidden=!selected;
+    choice.setAttribute('aria-expanded',String(selected));
+   }
+  }
+  showPanel();
+  content.prepend(shortcuts);
   staffPanel.append(el('h3','Teacher registration and quiz status'));
   const staffTable=el('table'),staffHead=staffTable.createTHead(),staffBody=staffTable.createTBody();
   head(staffHead,['S.N.','Teacher','PPC registration','Quiz participation']);

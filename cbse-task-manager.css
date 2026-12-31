@@ -566,3 +566,23 @@
 .ppc-saved-state {display:block;margin:4px 0;color:#245e4c;font-size:12px}
 .ppc-editor {max-width:min(680px,78vw)}
 .ppc-student-table th:first-child {min-width:110px}
+
+.ppc-section-strips {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:8px;
+ margin:8px 0 12px;
+}
+.ppc-section-strips button {
+ min-height:46px;
+ padding:8px;
+ border-radius:9px;
+ background:#edf5ff;
+ color:#183d68;
+ font-weight:700;
+ white-space:normal;
+}
+.ppc-section-strips button:nth-child(2) {background:#e8f6ef;color:#19594a}
+.ppc-section-strips button[aria-expanded="true"] {background:#204d80;color:#fff}
+.ppc-section-strips button:nth-child(2)[aria-expanded="true"] {background:#176357}
+.ppc-content > section[hidden] {display:none}
