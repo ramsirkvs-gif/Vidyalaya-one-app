@@ -29,6 +29,7 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   {action:'pin-submit',operation:'task-manager',taskOperation:operation,...values,...identity},principal);
  const readBoard=()=>principal?send('ppc-read'):request({action:'task-read',operation:'ppc-board'});
  let classFilter='',activePanel='';
+ const classDrafts=new Map();
  draw(await readBoard());
 
  function draw(data){
@@ -101,67 +102,102 @@ export async function openPpcTracker(host,{principal,request,button,message,back
   const filter=el('select');
   options(filter,[['','All classes'],...[...new Set(data.sections.map(row=>row.className.split(' ')[0]))].map(value=>[value,'Class '+value])],classFilter);
   filter.setAttribute('aria-label','Filter by class');
-  studentPanel.append(labelled('Class',filter));
+  const analysis=el('div',undefined,'ppc-class-analysis');
+  studentPanel.append(analysis,labelled('Class',filter));
   const table=el('table',undefined,'ppc-student-table'),thead=table.createTHead(),body=table.createTBody();
   head(thead,['Class','Class teacher','Enrolled',...PPC_DAYS.map(day=>dateLabel(day)+(day===PPC_TARGET?' · Target':'')),
    'Registered to date','Registered %']);
   const scroll=el('div',undefined,'task-scroll');scroll.append(table);studentPanel.append(scroll);
+  const recorded=section=>Object.entries(section.daily).filter(([day])=>!data.today||day<=data.today);
+  const registered=section=>recorded(section).reduce((sum,[,count])=>sum+count,0);
   function drawRows(){
    body.replaceChildren();
-   for(const section of data.sections.filter(row=>!filter.value||row.className.startsWith(filter.value+' '))){
-    const row=body.insertRow();
-    const recorded=Object.entries(section.daily).filter(([day])=>!data.today||day<=data.today);
-    const registered=recorded.reduce((sum,[,count])=>sum+count,0);
-    const classCell=cell(row,section.className);
-    if(section.updatedAt)classCell.append(el('small','Updated '+dateTime.format(section.updatedAt)+' IST','ppc-saved-state'));
-    if(principal||section.staffId)classCell.append(button('Edit '+section.className,()=>editSection(section,row)));
-    else classCell.append(el('small','CT assignment needed','ppc-saved-state'));
+   const sections=data.sections.filter(row=>!filter.value||row.className.startsWith(filter.value+' '));
+   const known=sections.filter(section=>section.enrolled!=null);
+   const enrolledTotal=known.reduce((sum,section)=>sum+section.enrolled,0);
+   const withReports=sections.filter(section=>recorded(section).length);
+   const comparable=known.filter(section=>recorded(section).length);
+   const registeredTotal=withReports.reduce((sum,section)=>sum+registered(section),0);
+   const countedTotal=comparable.reduce((sum,section)=>sum+registered(section),0);
+   analysis.replaceChildren(el('h4','Student registration analysis'),el('p',
+    (filter.value?'Class '+filter.value:'Classes VI–XII')+' · '+sections.length+' sections · '+withReports.length+' reporting'));
+   const figures=el('dl');
+   for(const [label,value] of [
+    ['Recorded enrolment',known.length?enrolledTotal:'—'],
+    ['Registrations to date',withReports.length?registeredTotal:'—'],
+    ['Registration %',comparable.length?percent(countedTotal,enrolledTotal):'—']
+   ])figures.append(el('dt',label),el('dd',String(value)));
+   analysis.append(figures);
+   if(known.length<sections.length)analysis.append(el('small','Enrolment is available for '+known.length+' of '+sections.length+' sections. The percentage uses only registrations and enrolment from sections with a known enrolment.'));
+   for(const section of sections)drawRow(section);
+  }
+
+  function drawRow(section){
+   const row=body.insertRow(),entries=recorded(section),countToDate=registered(section);
+   const classCell=cell(row,section.className);
+   if(section.updatedAt)classCell.append(el('small','Updated '+dateTime.format(section.updatedAt)+' IST','ppc-saved-state'));
+   if(!principal&&!section.staffId){
+    classCell.append(el('small','CT assignment needed','ppc-saved-state'));
     cell(row,section.teacher||'Unassigned');cell(row,section.enrolled??'—');
-    for(const day of PPC_DAYS){
-     const count=section.daily[day];
-     cell(row,count==null?'—':count+' · '+percent(count,section.enrolled));
-    }
-    cell(row,recorded.length?registered:'—');cell(row,recorded.length?percent(registered,section.enrolled):'—');
+    for(const day of PPC_DAYS)cell(row,section.daily[day]??'—');
+    cell(row,entries.length?countToDate:'—');cell(row,entries.length?percent(countToDate,section.enrolled):'—');
+    return;
    }
+   const initial={enrolled:String(section.enrolled??''),staffId:section.staffId||'',
+    daily:Object.fromEntries(PPC_DAYS.map(day=>[day,String(section.daily[day]??'')])),revision:section.revision};
+   const draft=classDrafts.get(section.className)||initial;
+   const teacherCell=cell(row,principal?'':section.teacher);
+   const teacher=el('select');
+   if(principal){
+    teacher.setAttribute('aria-label','Class teacher for '+section.className);
+    options(teacher,[['','Unassigned'],...data.teachers.map(person=>[person.id,person.name])],draft.staffId);
+    teacherCell.append(teacher);
+   }
+   const enrolled=input('number','Enrolled students for '+section.className);
+   Object.assign(enrolled,{min:1,max:999,value:draft.enrolled,inputMode:'numeric'});
+   cell(row,'').append(enrolled);
+   const inputs=Object.fromEntries(PPC_DAYS.map(day=>{
+    const node=input('number','New registrations for '+section.className+' on '+dateLabel(day));
+    Object.assign(node,{min:0,max:999,value:draft.daily[day],inputMode:'numeric'});
+    const dayCell=cell(row,'');
+    dayCell.append(node);
+    if(section.daily[day]!=null&&section.enrolled)dayCell.append(el('small',percent(section.daily[day],section.enrolled)));
+    return [day,node];
+   }));
+   cell(row,entries.length?countToDate:'—');cell(row,entries.length?percent(countToDate,section.enrolled):'—');
+   const saveRow=button('Save '+section.className,async()=>{
+    if([enrolled,...Object.values(inputs)].some(node=>!node.reportValidity()))return;
+    const changes=takeDraft();
+    await save('ppc-class-save',{className:section.className,revision:changes.revision,
+     enrolled:changes.enrolled===''?null:Number(changes.enrolled),
+     daily:Object.fromEntries(Object.entries(changes.daily).filter(([,value])=>value!=='').map(([day,value])=>[day,Number(value)])),
+     ...(principal?{staffId:changes.staffId}:{})},section.staffId,section.teacher);
+   });
+   classCell.append(saveRow);
+   function takeDraft(){
+    return {enrolled:enrolled.value,staffId:principal?teacher.value:initial.staffId,
+     daily:Object.fromEntries(Object.entries(inputs).map(([day,node])=>[day,node.value])),revision:draft.revision};
+   }
+   function track(){
+    const values=takeDraft();
+    const changed=JSON.stringify(values)!==JSON.stringify(initial);
+    if(changed)classDrafts.set(section.className,values);
+    else classDrafts.delete(section.className);
+    saveRow.disabled=!changed;
+   }
+   for(const node of [enrolled,teacher,...Object.values(inputs)])node.oninput=track;
+   track();
   }
   filter.onchange=()=>{classFilter=filter.value;drawRows();};
   drawRows();
   content.append(studentPanel);
 
-  function editSection(section,row){
-   body.querySelector('.ppc-editor-row')?.remove();
-   const editorRow=el('tr',undefined,'ppc-editor-row'),editorCell=editorRow.insertCell();
-   editorCell.colSpan=PPC_DAYS.length+5;
-   const editor=el('section',undefined,'ppc-editor task-card');
-   editor.append(el('h3','Update '+section.className));
-   const enrolled=input('number','Enrolled students');
-   Object.assign(enrolled,{min:1,max:999,value:section.enrolled??''});
-   editor.append(labelled('Enrolled students',enrolled));
-   const teacher=el('select');
-   if(principal){
-    options(teacher,[['','Unassigned'],...data.teachers.map(person=>[person.id,person.name])],section.staffId);
-    editor.append(labelled('Class teacher',teacher));
-   }
-   const inputs=Object.fromEntries(PPC_DAYS.map(day=>{
-    const node=input('number','New registrations on '+dateLabel(day));
-    Object.assign(node,{min:0,max:999,value:section.daily[day]??''});
-    editor.append(labelled(dateLabel(day),node));
-    return [day,node];
-   }));
-   editor.append(button('Save '+section.className,async()=>{
-    if([enrolled,...Object.values(inputs)].some(node=>!node.reportValidity()))return;
-    await save('ppc-class-save',{className:section.className,revision:section.revision,
-     enrolled:enrolled.value===''?null:Number(enrolled.value),
-     daily:Object.fromEntries(Object.entries(inputs).filter(([,node])=>node.value!=='').map(([day,node])=>[day,Number(node.value)])),
-     ...(principal?{staffId:teacher.value}:{})},section.staffId,section.teacher);
-   }),button('Cancel',()=>editorRow.remove()));
-   editorCell.append(editor);
-   row.after(editorRow);
-   enrolled.focus();
-  }
-
   async function save(operation,values,staffId,staffName){
-   if(principal){draw(await send(operation,values));message('PPC update saved.');return true;}
+   if(principal){
+    const result=await send(operation,values);
+    if(values.className)classDrafts.delete(values.className);
+    draw(result);message('PPC update saved.');return true;
+   }
    const dialog=el('dialog'),form=el('form'),pin=pinInput(),submit=el('button','Confirm and save'),cancel=el('button','Cancel'),errorText=el('p',undefined,'task-error');
    errorText.setAttribute('role','alert');
    cancel.type='button';cancel.onclick=()=>dialog.close();
@@ -175,6 +211,7 @@ export async function openPpcTracker(host,{principal,request,button,message,back
     try{
      const result=await send(operation,values,{staffId,pin:pin.value});
      saved=true;
+     if(values.className)classDrafts.delete(values.className);
      // Merge only the rows this PIN is allowed to see. The full board stays open.
      const teacherUpdates=new Map(result.teachers.map(teacher=>[teacher.id,teacher]));
      const sectionUpdates=new Map(result.sections.map(section=>[section.className,section]));

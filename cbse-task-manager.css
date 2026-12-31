@@ -552,7 +552,7 @@
  font-weight:700;
  text-align:left;
 }
-.ppc-content :is(form,.ppc-editor) {
+.ppc-content form {
  display:flex;
  flex-wrap:wrap;
  gap:10px;
@@ -561,10 +561,8 @@
 .ppc-content label {display:grid;gap:4px}
 .ppc-student-table th,.ppc-student-table td {min-width:66px}
 .ppc-student-table th:nth-child(2) {min-width:155px}
-.ppc-editor h3 {flex-basis:100%}
 
 .ppc-saved-state {display:block;margin:4px 0;color:#245e4c;font-size:12px}
-.ppc-editor {max-width:min(680px,78vw)}
 .ppc-student-table th:first-child {min-width:110px}
 
 .ppc-section-strips {
@@ -586,3 +584,10 @@
 .ppc-section-strips button[aria-expanded="true"] {background:#204d80;color:#fff}
 .ppc-section-strips button:nth-child(2)[aria-expanded="true"] {background:#176357}
 .ppc-content > section[hidden] {display:none}
+
+.ppc-class-analysis {background:#edf6fa;padding:12px;border-radius:9px;margin-bottom:12px}
+.ppc-class-analysis h4,.ppc-class-analysis p {margin:0 0 6px}
+.ppc-class-analysis dl {display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:8px 0}
+.ppc-class-analysis dd {margin:0;font-weight:700}
+.ppc-student-table input[type="number"] {width:100%;min-width:52px}
+.ppc-student-table td > small {display:block}
