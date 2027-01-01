@@ -1091,18 +1091,23 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   const directory=await directoryStaff();
   const staff=Object.fromEntries(entries(directory).filter(([id,p])=>p.status==='active'&&rollReportingStaff(p)&&
    (['primary','secondary'].includes(rollWing(p))||isBamangMehaProfile(p))&&(!p.pinOwnerId||p.pinOwnerId===id)));
-  for(const [matches,displayName] of [
-   [isGangaDeviProfile,'LAISHRAM GANGA DEVI'],
-   [isBamangMehaProfile,'BAMANG MEHA']
-  ]){
-   const profiles=entries(staff).filter(([,person])=>matches(person))
-    .sort(([a],[b])=>Number(a.startsWith('support:'))-Number(b.startsWith('support:'))||a.localeCompare(b));
-   if(!profiles.length)continue;
+  const identityGroups=new Map();
+  for(const [id,person] of entries(staff)){
+   const primary=primaryStaffEntry(person),secondary=secondaryStaffEntry(person);
+   const key=isGangaDeviProfile(person)?'ganga':isBamangMehaProfile(person)?'meha':
+    primary?'primary:'+primary.serial:secondary?'secondary:'+secondary.serial:'staff:'+id;
+   if(!identityGroups.has(key))identityGroups.set(key,[]);
+   identityGroups.get(key).push([id,person]);
+  }
+  for(const [key,profiles] of identityGroups){
+   const displayName=key==='ganga'?'LAISHRAM GANGA DEVI':key==='meha'?'BAMANG MEHA':'';
+   if(profiles.length===1&&!displayName)continue;
+   profiles.sort(([a],[b])=>Number(a.startsWith('support:'))-Number(b.startsWith('support:'))||a.localeCompare(b));
    const access=profiles.length>1?await Promise.all(profiles.map(([id])=>read('cbse/staffAccess/'+id))):[];
    const enabled=access.findIndex(record=>record?.enabled&&record?.hash);
    const [ownerId,owner]=profiles[enabled<0?0:enabled];
    const aliases=profiles.filter(([id])=>id!==ownerId);
-   staff[ownerId]={...owner,name:displayName,ppcAliases:aliases.map(([id,person])=>({id,name:person.name})),
+   staff[ownerId]={...owner,name:displayName||owner.name,ppcAliases:aliases.map(([id,person])=>({id,name:person.name})),
     classRoles:profiles.flatMap(([,person])=>person.classRoles||[])};
    for(const [id] of aliases)delete staff[id];
   }

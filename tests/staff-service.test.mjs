@@ -611,6 +611,25 @@ test('PPC bulk call links show saved CT and Co-CT numbers only to authorised vie
  assert.deepEqual(await service('task-principal',request,'principal'),expected);
 });
 
+test('PPC links Sushil PRT aliases without using the PGT account',async()=>{
+ const {service,data}=fixture();
+ data.cbse.facultyDraft.classes.XII.teachers.physics={name:'MR. SUSHIL KUMAR',designation:'PGT-Physics',status:'active'};
+ data.cbse.mission.staff={
+  sushil:{name:'MR. SUSHIL',designation:'PRT',status:'active',kind:'prt'},
+  sushilyadav:{name:'MR. SUSHIL YADAV',designation:'PRT',status:'active',kind:'prt'}
+ };
+ await service('set-pin',{staffId:'support:sushilyadav',pin:'123'},'principal');
+ delete data.cbse.staffAccess['support:sushil'];
+ const board=await service('task-principal',{operation:'ppc-read'},'principal');
+ const row=board.teachers.find(person=>person.serial===55);
+ assert.equal(row.id,'support:sushilyadav');
+ assert.equal(board.teachers.find(person=>person.serial===9).id,'XII:physics');
+ const {viewerToken}=await service('view-login',{password:'synthetic-curtain'});
+ const saved=await service('pin-submit',{operation:'task-manager',taskOperation:'ppc-staff-save',
+  staffId:row.id,pin:'123',registration:'yes',revision:row.revision},'','ppc-sushil',{viewerToken});
+ assert.equal(saved.teachers.find(person=>person.serial===55).registration,'yes');
+});
+
 test('PPC accepts Bamang Meha’s active PIN from her legacy spelling profile',async()=>{
  const {service,data}=fixture();
  data.cbse.mission.staff={

@@ -91,7 +91,7 @@ export function ppcStaffRoster(staff){
   const serial=index+1;
   const regular=serial<=10||serial>=18&&serial<=34||serial>=50&&serial<=69;
   const names=new Set([name,...aliases].map(rollNameKey));
-  const primary=serial>=50?primaryStaffEntry({name}):null;
+  const primary=serial>=50?primaryStaffEntry({name,designation}):null;
   const secondary=serial<50?secondaryStaffEntry({name}):null;
   const matches=profiles.filter(([id,person])=>!claimed.has(id)&&(
    names.has(rollNameKey(person.name))||
