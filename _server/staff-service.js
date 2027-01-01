@@ -1126,11 +1126,15 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
    const section=row&&ppcView({sections:{[input.className]:row}},staff,{principal:true}).sections[0];
    const teacher=section?.classTeachers.find(candidate=>candidate.id===input.staffId);
    if(!teacher)throw new AccessError('Choose an assigned CT or Co-CT.',404);
-   for(const id of [teacher.id,...(staff[teacher.id].ppcAliases||[]).map(alias=>alias.id)]){
-    const phone=dialNumber((await read('cbse/mission/staffContacts/'+id))?.mobile);
+   const ids=[...new Set([teacher.id,...(staff[teacher.id].ppcAliases||[]).map(alias=>alias.id),
+    ...rollStaffIdentityIds(directory,teacher.id).filter(id=>directory[id]?.status==='active')])];
+   for(const id of ids){
+    const contact=await read('cbse/mission/staffContacts/'+id);
+    const phone=dialNumber(contact?.mobile)||dialNumber(contact?.phone);
     if(phone)return {phone};
    }
-   return {phone:''};
+   const phone=ids.map(id=>dialNumber(directory[id]?.mobile)||dialNumber(directory[id]?.phone)).find(Boolean);
+   return {phone:phone||''};
   }
   if(operation==='ppc-directory')return {teachers:entries(staff).map(([id,p])=>({id,name:p.name}))};
   if(!actor.principal&&operation!=='ppc-board'&&!Object.hasOwn(staff,actor.id))throw new AccessError('An active teacher PIN is required.',403);
