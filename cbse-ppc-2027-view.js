@@ -339,11 +339,23 @@ export async function openPpcTracker(host,{principal,request,button,message,with
    else cell(row,'').append(enrolled);
    if(section.enrolled!=null&&countToDate>section.enrolled)
     classCell.append(el('small','Saved registrations exceed enrolment','ppc-saved-state'));
+   const dayButtons={};
+   let savingSection=false;
    const inputs=Object.fromEntries(PPC_DAYS.map(day=>{
     const node=input('number','New registrations for '+section.className+' on '+dateLabel(day));
     Object.assign(node,{min:0,max:999,value:draft.daily[day],inputMode:'numeric'});
     const dayCell=cell(row,'');
-    dayCell.append(node);
+    const saveDay=button('Save',async()=>{
+     if(!node.reportValidity())return;
+     const daily={...section.daily};
+     if(node.value==='')delete daily[day];
+     else daily[day]=Number(node.value);
+     await saveSection({daily,enrolled:section.enrolled},day);
+    });
+    saveDay.classList.add('ppc-day-save');
+    saveDay.setAttribute('aria-label','Save '+section.className+' for '+dateLabel(day));
+    dayButtons[day]=saveDay;
+    dayCell.append(node,saveDay);
     if(section.daily[day]!=null&&section.enrolled)dayCell.append(el('small',percent(section.daily[day],section.enrolled)));
     return [day,node];
    }));
@@ -351,16 +363,21 @@ export async function openPpcTracker(host,{principal,request,button,message,with
    const saveRow=button('Save '+section.className,async()=>{
     if([enrolled,...Object.values(inputs)].some(node=>!node.reportValidity()))return;
     const changes=takeDraft();
-    await save('ppc-class-save',{className:section.className,revision:changes.revision,
-     enrolled:changes.enrolled===''?null:Number(changes.enrolled),
+    await saveSection({enrolled:changes.enrolled===''?null:Number(changes.enrolled),
      daily:Object.fromEntries(Object.entries(changes.daily).filter(([,value])=>value!=='').map(([day,value])=>[day,Number(value)])),
-     ...(principal?{staffId:changes.staffId,...(changes.coStaffId!==initial.coStaffId?{coStaffId:changes.coStaffId}:{})}:{})},section.staffId,section.teacher,assigned);
+     ...(principal?{staffId:changes.staffId,...(changes.coStaffId!==initial.coStaffId?{coStaffId:changes.coStaffId}:{})}:{})});
    });
-   const actions=body.insertRow();
-   actions.className='ppc-section-save';
-   const actionCell=actions.insertCell();
-   actionCell.colSpan=table.tHead.rows[0].cells.length;
-   actionCell.append(saveRow);
+   classCell.append(saveRow);
+   async function saveSection(values,day){
+    if(savingSection)return;
+    savingSection=true;
+    track();
+    try{
+     await save('ppc-class-save',{...values,className:section.className,revision:draft.revision},
+      section.staffId,section.teacher,assigned,day);
+    }catch(error){message(error.message,true);}
+    finally{savingSection=false;if(row.isConnected)track();}
+   }
    function takeDraft(){
     return {enrolled:enrolled.value,staffId:principal?teacher.value:initial.staffId,coStaffId:principal?coTeacher.value:initial.coStaffId,
      daily:Object.fromEntries(Object.entries(inputs).map(([day,node])=>[day,node.value])),revision:draft.revision};
@@ -370,7 +387,8 @@ export async function openPpcTracker(host,{principal,request,button,message,with
     const changed=JSON.stringify(values)!==JSON.stringify(initial);
     if(changed)classDrafts.set(section.className,values);
     else classDrafts.delete(section.className);
-    saveRow.disabled=!changed;
+    saveRow.disabled=savingSection||!changed;
+    for(const day of PPC_DAYS)dayButtons[day].disabled=savingSection||values.daily[day]===initial.daily[day];
    }
    for(const node of [enrolled,teacher,coTeacher,...Object.values(inputs)])node.oninput=track;
    track();
@@ -386,10 +404,20 @@ export async function openPpcTracker(host,{principal,request,button,message,with
    scroll.scrollLeft=previousLeft;
   }
 
-  async function save(operation,values,staffId,staffName,assigned){
+  function updateSavedDraft(className,result,day){
+   if(!className)return;
+   const pending=classDrafts.get(className);
+   const section=result.sections.find(item=>item.className===className);
+   if(day&&pending&&section){
+    pending.daily[day]=String(section.daily[day]??'');
+    pending.revision=section.revision;
+   }else classDrafts.delete(className);
+  }
+
+  async function save(operation,values,staffId,staffName,assigned,day){
    if(principal){
     const result=await send(operation,values);
-    if(values.className)classDrafts.delete(values.className);
+    updateSavedDraft(values.className,result,day);
     draw(result);message('PPC update saved.');return true;
    }
    const dialog=el('dialog'),form=el('form'),pin=pinInput(),submit=el('button','Confirm and save'),cancel=el('button','Cancel'),errorText=el('p',undefined,'task-error');
@@ -412,7 +440,7 @@ export async function openPpcTracker(host,{principal,request,button,message,with
     try{
      const result=await send(operation,values,{staffId:staffChoice?.value||staffId,pin:pin.value});
      saved=true;
-     if(values.className)classDrafts.delete(values.className);
+     updateSavedDraft(values.className,result,day);
      // Merge only the rows this PIN is allowed to see. The full board stays open.
      const teacherUpdates=new Map(result.teachers.map(teacher=>[teacher.id,teacher]));
      const sectionUpdates=new Map(result.sections.map(section=>[section.className,section]));
