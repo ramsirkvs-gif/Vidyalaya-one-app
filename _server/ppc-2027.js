@@ -36,14 +36,15 @@ export function ppcTeacher(staff,entry,className){
  return matches.length===1?matches[0][0]:'';
 }
 
-function ppcClassTeachers(staff,row,className){
+function ppcClassTeachers(staff,row,className,mohan){
  const staffId=ppcTeacher(staff,row,className);
  const coIds=Object.hasOwn(row,'coStaffId')?[ppcStaffId(staff,row.coStaffId)]:Object.entries(staff)
   .filter(([,person])=>person.classRoles?.some(role=>role.role==='Co-CT'&&
    [role.classId,role.sectionName].join(' ').toUpperCase()===className)).map(([id])=>id);
+ const ctIds=[...new Set([staffId,className==='XII E'?mohan?.id:''].filter(Boolean))];
  return [
-  ...(staffId?[{id:staffId,name:staff[staffId].name,role:'CT'}]:[]),
-  ...coIds.filter(id=>id&&id!==staffId&&Object.hasOwn(staff,id))
+  ...ctIds.map(id=>({id,name:staff[id].name,role:'CT'})),
+  ...coIds.filter(id=>id&&!ctIds.includes(id)&&Object.hasOwn(staff,id))
    .map(id=>({id,name:staff[id].name,role:'Co-CT'}))
  ];
 }
@@ -53,15 +54,19 @@ export function ppcDraft(){
 }
 
 export function ppcView(store,staff,actor){
+ const roster=ppcStaffRoster(staff);
+ const mohan=roster.find(person=>person.serial===8);
+ const aman=roster.find(person=>person.serial===17);
  const sections=Object.entries(store.sections||{}).flatMap(([className,row])=>{
   const staffId=ppcTeacher(staff,row,className);
-  const classTeachers=ppcClassTeachers(staff,row,className);
-  if(!actor.principal&&!classTeachers.some(person=>actor.ids.includes(person.id)))return [];
-  return [{className,teacher:staff[staffId]?.name||row.teacher||'',staffId,classTeachers,daily:row.daily||{},
+  const classTeachers=ppcClassTeachers(staff,row,className,mohan);
+  const additionalEditors=aman?.id&&!classTeachers.some(person=>person.id===aman.id)?
+   [{id:aman.id,name:aman.name,role:'Additional updater'}]:[];
+  if(!actor.principal&&![...classTeachers,...additionalEditors].some(person=>actor.ids.includes(person.id)))return [];
+  return [{className,teacher:staff[staffId]?.name||row.teacher||'',staffId,classTeachers,additionalEditors,daily:row.daily||{},
    enrolled:sectionEnrolment[className]??row.enrolled??null,enrolmentLocked:Object.hasOwn(sectionEnrolment,className),revision:row.revision||0,updatedAt:row.updatedAt||null}];
  });
  sections.sort((a,b)=>sectionPosition(a.className)-sectionPosition(b.className)||a.className.localeCompare(b.className));
- const roster=ppcStaffRoster(staff);
  const teachers=(actor.principal?roster:roster.filter(person=>person.id===actor.id)).map(person=>{
   const saved=person.id?ppcSavedStatus(store,staff,person.id)||{}:{};
   const confirmed=person.designation==='Principal'||registeredStaffSerials.has(person.serial);
@@ -181,8 +186,14 @@ export function updatePpc(current,input,staff,actor,now){
  }
  if(input.operation!=='ppc-class-save'||!Object.hasOwn(store.sections,input.className))throw Error('Choose a class section.');
  const row=store.sections[input.className];
- if(!actor.principal&&!ppcClassTeachers(staff,row,input.className).some(person=>actor.ids.includes(person.id)))
-  throw Error('Only the assigned CT or Co-CT can update this section.');
+ if(!actor.principal){
+  const roster=ppcStaffRoster(staff);
+  const mohan=roster.find(person=>person.serial===8);
+  const aman=roster.find(person=>person.serial===17);
+  const assigned=ppcClassTeachers(staff,row,input.className,mohan);
+  if(!(aman?.id&&actor.ids.includes(aman.id))&&!assigned.some(person=>actor.ids.includes(person.id)))
+   throw Error('Only an assigned CT, Co-CT or additional updater can update this section.');
+ }
  if((row.revision||0)!==input.revision)throw Error('The section changed. Reopen the tracker before saving.');
  if(!input.daily||typeof input.daily!=='object'||Array.isArray(input.daily)||
   Object.entries(input.daily).some(([day,count])=>!PPC_DAYS.includes(day)||!Number.isSafeInteger(count)||count<0||count>999))

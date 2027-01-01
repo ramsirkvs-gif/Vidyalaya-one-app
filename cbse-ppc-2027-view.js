@@ -373,10 +373,12 @@ export async function openPpcTracker(host,{principal,request,button,message,with
    const stats=registrationStats([section]);
    classCell.append(el('small',todayLabel+' · '+stats.todayPercent+' · To date · '+stats.cumulativePercent,'ppc-saved-state'));
    if(section.updatedAt)classCell.append(el('small','Updated '+dateTime.format(section.updatedAt)+' IST','ppc-saved-state'));
-   const assigned=section.classTeachers||[];
+   const classTeachers=section.classTeachers||[];
+   const additionalEditors=section.additionalEditors||[];
+   const assigned=[...classTeachers,...additionalEditors];
    const teacherCell=cell(row,'');
    for(const role of ['CT','Co-CT']){
-    const teachers=assigned.filter(person=>person.role===role);
+    const teachers=classTeachers.filter(person=>person.role===role);
     if(!teachers.length)teacherCell.append(el('div',role+' · '+(role==='CT'&&section.teacher||'Unassigned')));
     for(const person of teachers){
      const contact=el('div',role+' · '+person.name);
@@ -407,6 +409,7 @@ export async function openPpcTracker(host,{principal,request,button,message,with
      teacherCell.append(contact);
     }
    }
+   for(const person of additionalEditors)teacherCell.append(el('div',person.role+' · '+person.name));
    if(!principal&&!assigned.length){
     classCell.append(el('small','CT assignment needed','ppc-saved-state'));
     cell(row,section.enrolled??'—');
@@ -524,7 +527,7 @@ export async function openPpcTracker(host,{principal,request,button,message,with
     options(staffChoice,[['','Select your name'],...assigned.map(person=>[person.id,person.name+' · '+person.role])],'');
     staffChoice.onchange=()=>{pin.value='';};
    }
-   form.append(el('h3','Confirm PPC update'),staffChoice?labelled('CT or Co-CT',staffChoice):el('p',staffName),
+   form.append(el('h3','Confirm PPC update'),staffChoice?labelled('Select your staff name',staffChoice):el('p',staffName),
     labelled('Personal PIN',pin),submit,cancel,errorText);
    let saved=false;
    form.onsubmit=async event=>{
