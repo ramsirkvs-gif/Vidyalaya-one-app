@@ -1121,20 +1121,30 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   const stored=await read(ppcPath);
   if(!actor.principal&&stored?.published===false)throw new AccessError('The PPC tracker has not been published.',403);
-  if(operation==='ppc-class-contact'){
-   const row=(stored||ppcDraft()).sections?.[input.className];
-   const section=row&&ppcView({sections:{[input.className]:row}},staff,{principal:true}).sections[0];
-   const teacher=section?.classTeachers.find(candidate=>candidate.id===input.staffId);
-   if(!teacher)throw new AccessError('Choose an assigned CT or Co-CT.',404);
-   const ids=[...new Set([teacher.id,...(staff[teacher.id].ppcAliases||[]).map(alias=>alias.id),
-    ...rollStaffIdentityIds(directory,teacher.id).filter(id=>directory[id]?.status==='active')])];
-   for(const id of ids){
-    const contact=await read('cbse/mission/staffContacts/'+id);
-    const phone=dialNumber(contact?.mobile)||dialNumber(contact?.phone);
-    if(phone)return {phone};
+  if(['ppc-class-contact','ppc-class-contacts'].includes(operation)){
+   const source=stored||ppcDraft();
+   const row=source.sections?.[input.className];
+   const sections=operation==='ppc-class-contacts'?source.sections:row?{[input.className]:row}:{};
+   const teachers=ppcView({sections},staff,{principal:true}).sections.flatMap(section=>section.classTeachers);
+   const directoryContacts=new Map();
+   async function phoneFor(teacher){
+    const ids=[...new Set([teacher.id,...(staff[teacher.id].ppcAliases||[]).map(alias=>alias.id),
+     ...rollStaffIdentityIds(directory,teacher.id).filter(id=>directory[id]?.status==='active')])];
+    for(const id of ids){
+     if(!directoryContacts.has(id))directoryContacts.set(id,read('cbse/mission/staffContacts/'+id));
+     const contact=await directoryContacts.get(id);
+     const phone=dialNumber(contact?.mobile)||dialNumber(contact?.phone);
+     if(phone)return phone;
+    }
+    return ids.map(id=>dialNumber(directory[id]?.mobile)||dialNumber(directory[id]?.phone)).find(Boolean)||'';
    }
-   const phone=ids.map(id=>dialNumber(directory[id]?.mobile)||dialNumber(directory[id]?.phone)).find(Boolean);
-   return {phone:phone||''};
+   if(operation==='ppc-class-contacts'){
+    const unique=[...new Map(teachers.map(teacher=>[teacher.id,teacher])).values()];
+    return {contacts:Object.fromEntries(await Promise.all(unique.map(async teacher=>[teacher.id,await phoneFor(teacher)])))};
+   }
+   const teacher=teachers.find(candidate=>candidate.id===input.staffId);
+   if(!teacher)throw new AccessError('Choose an assigned CT or Co-CT.',404);
+   return {phone:await phoneFor(teacher)};
   }
   if(operation==='ppc-directory')return {teachers:entries(staff).map(([id,p])=>({id,name:p.name}))};
   if(!actor.principal&&operation!=='ppc-board'&&!Object.hasOwn(staff,actor.id))throw new AccessError('An active teacher PIN is required.',403);
@@ -1199,11 +1209,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(action==='task-principal'||action==='task-read'){
    const admin=action==='task-principal',adminIdentity=admin?await principal(token):null;
    if(String(input.operation||'').startsWith('ppc-')){
-    if(!admin&&input.operation==='ppc-class-contact'){
+    if(!admin&&['ppc-class-contact','ppc-class-contacts'].includes(input.operation)){
      const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
      if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}
     }
-    if(!admin&&!['ppc-meta','ppc-directory','ppc-board','ppc-class-contact'].includes(input.operation))throw new AccessError('Use your personal PIN to open PPC.',403);
+    if(!admin&&!['ppc-meta','ppc-directory','ppc-board','ppc-class-contact','ppc-class-contacts'].includes(input.operation))throw new AccessError('Use your personal PIN to open PPC.',403);
     return ppcWorkspace(input,{principal:admin,id:'',ids:[]});
    }
    if(['pb1-samagam-preview','pb1-samagam-import'].includes(input.operation)){

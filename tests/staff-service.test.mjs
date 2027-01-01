@@ -595,6 +595,22 @@ test('PPC links Ganga’s duplicate profiles to her existing PIN account',async(
 });
 
 
+test('PPC bulk call links show saved CT and Co-CT numbers only to authorised viewers',async()=>{
+ const {service,data}=fixture();
+ data.cbse.mission.staff={
+  munya:{name:'MS. M.T. MUNYA',designation:'TGT-English',status:'active',kind:'other_support'},
+  suraj:{name:'MR. SURAJ DAHAL',designation:'TGT-Sanskrit',status:'active',kind:'other_support'}
+ };
+ data.cbse.chamber={ppc2027:{published:true,sections:{'VI A':{staffId:'support:munya',coStaffId:'support:suraj'}}}};
+ data.cbse.mission.staffContacts={'support:munya':{mobile:'9876500003'}};
+ const request={operation:'ppc-class-contacts'};
+ await assert.rejects(service('task-read',request),/staff viewing password/i);
+ const {viewerToken}=await service('view-login',{password:'synthetic-curtain'});
+ const expected={contacts:{'support:munya':'9876500003','support:suraj':''}};
+ assert.deepEqual(await service('task-read',request,'','ppc-contacts',{viewerToken}),expected);
+ assert.deepEqual(await service('task-principal',request,'principal'),expected);
+});
+
 test('PPC accepts Bamang Meha’s active PIN from her legacy spelling profile',async()=>{
  const {service,data}=fixture();
  data.cbse.mission.staff={

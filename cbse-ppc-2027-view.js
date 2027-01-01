@@ -30,6 +30,7 @@ export async function openPpcTracker(host,{principal,request,button,message,with
  const readBoard=()=>principal?send('ppc-read'):request({action:'task-read',operation:'ppc-board'});
  let classFilter='',activePanel='teachers';
  const classDrafts=new Map();
+ const callNumbers=new Map();
  let board;
  draw(await readBoard());
 
@@ -265,7 +266,24 @@ export async function openPpcTracker(host,{principal,request,button,message,with
    }catch(error){message(error.message,true);}
    finally{download.disabled=false;}
   });
-  studentPanel.append(download);
+  const contactStatus=el('p');
+  contactStatus.setAttribute('role','status');
+  const revealContacts=button('Show all CT and Co-CT call numbers',async()=>{
+   revealContacts.disabled=true;
+   try{
+    const operation='ppc-class-contacts';
+    const result=principal?await send(operation):await withStaffViewing(
+     ()=>request({action:'task-read',operation}),'View CT and Co-CT mobile numbers','Show numbers');
+    if(!result)return;
+    callNumbers.clear();
+    for(const [id,phone] of Object.entries(result.contacts))callNumbers.set(id,phone);
+    drawRows();
+    const available=[...callNumbers.values()].filter(Boolean).length;
+    contactStatus.textContent=available+' teachers with a call number · '+(callNumbers.size-available)+' without a saved number.';
+   }catch(error){contactStatus.textContent=error.message;}
+   finally{revealContacts.disabled=false;}
+  });
+  studentPanel.append(download,revealContacts,contactStatus);
   const filter=el('select');
   options(filter,[['','All classes'],...[...new Set(data.sections.map(row=>row.className.split(' ')[0]))].map(value=>[value,'Class '+value]),
    ...data.sections.map(row=>[row.className,'Section '+row.className])],classFilter);
@@ -370,17 +388,22 @@ export async function openPpcTracker(host,{principal,request,button,message,with
         ()=>request({action:'task-read',operation:'ppc-class-contact',...params}),
         'View mobile number for '+person.name,'Show number');
        if(!result)return;
-       if(!result.phone){call.replaceWith(el('small','No mobile number on file'));return;}
-       const link=el('a','Call '+role+' · '+result.phone,'button');
-       link.href='tel:'+result.phone;
-       link.setAttribute('aria-label','Call '+person.name+' at '+result.phone);
+       callNumbers.set(person.id,result.phone);
+       const link=callControl(result.phone);
        call.replaceWith(link);
-       link.focus();
+       if(result.phone)link.focus();
       }catch(error){message(error.message,true);}
       finally{call.disabled=false;}
      });
      call.setAttribute('aria-label','Call '+role+' '+person.name);
-     contact.append(el('br'),call);
+     function callControl(phone){
+      if(!phone)return el('small','No mobile number on file');
+      const link=el('a','Call '+role+' · '+phone,'button');
+      link.href='tel:'+phone;
+      link.setAttribute('aria-label','Call '+person.name+' at '+phone);
+      return link;
+     }
+     contact.append(el('br'),callNumbers.has(person.id)?callControl(callNumbers.get(person.id)):call);
      teacherCell.append(contact);
     }
    }
