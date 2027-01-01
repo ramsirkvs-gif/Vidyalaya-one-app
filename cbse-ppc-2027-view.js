@@ -356,7 +356,11 @@ export async function openPpcTracker(host,{principal,request,button,message,with
      daily:Object.fromEntries(Object.entries(changes.daily).filter(([,value])=>value!=='').map(([day,value])=>[day,Number(value)])),
      ...(principal?{staffId:changes.staffId,...(changes.coStaffId!==initial.coStaffId?{coStaffId:changes.coStaffId}:{})}:{})},section.staffId,section.teacher,assigned);
    });
-   classCell.append(saveRow);
+   const actions=body.insertRow();
+   actions.className='ppc-section-save';
+   const actionCell=actions.insertCell();
+   actionCell.colSpan=table.tHead.rows[0].cells.length;
+   actionCell.append(saveRow);
    function takeDraft(){
     return {enrolled:enrolled.value,staffId:principal?teacher.value:initial.staffId,coStaffId:principal?coTeacher.value:initial.coStaffId,
      daily:Object.fromEntries(Object.entries(inputs).map(([day,node])=>[day,node.value])),revision:draft.revision};

@@ -611,3 +611,13 @@
  background:#eaf2f9;
  box-shadow:0 1px #97afb9;
 }
+
+.ppc-section-save td {
+ padding:6px 10px;
+ background:#f3f8f6;
+}
+.ppc-section-save button {
+ position:sticky;
+ left:10px;
+ white-space:nowrap;
+}
