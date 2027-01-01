@@ -14,7 +14,7 @@ const pinInput=()=>{
 };
 const labelled=(text,node)=>{const label=el('label',text);label.append(node);return label;};
 
-export async function openPpcTracker(host,{principal,request,button,message,withStaffViewing,back}){
+export async function openPpcTracker(host,{principal,request,button,message,withStaffViewing,loadExcel,downloadWorkbook,back}){
  const link=el('a','Open PPC registration and quiz','button');
  Object.assign(link,{href:PPC_LINK,target:'_blank',rel:'noopener noreferrer'});
  const banner=el('section',undefined,'ppc-banner');
@@ -194,6 +194,44 @@ export async function openPpcTracker(host,{principal,request,button,message,with
 
   studentPanel.append(el('h3','Student registration by class'),
    el('p','Enter new registrations for each day. Totals and percentages use the section’s recorded enrolment. Existing figures were imported from the workbook’s participation columns.'));
+  const download=button('Download latest student figures (Excel)',async()=>{
+   download.disabled=true;
+   try{
+    const [latest,{ExcelJS}]=await Promise.all([readBoard(),loadExcel()]);
+    if(!download.isConnected)return;
+    const days=PPC_DAYS.filter(day=>day<=latest.today);
+    const workbook=new ExcelJS.Workbook();
+    const sheet=workbook.addWorksheet('Student registrations',{views:[{state:'frozen',xSplit:2,ySplit:1}]});
+    sheet.columns=[
+     {header:'Class',width:12},{header:'Section',width:12},{header:'Enrolled',width:12},
+     ...days.map(day=>({header:day,width:14})),
+     {header:'Registered to date',width:23},{header:'Registered %',width:18,style:{numFmt:'0.0%'}}
+    ];
+    sheet.getRow(1).font={bold:true};
+    sheet.autoFilter={from:{row:1,column:1},to:{row:latest.sections.length+1,column:sheet.columnCount}};
+    for(const section of latest.sections){
+     const [grade,letter]=section.className.split(' ');
+     const counts=days.map(day=>section.daily[day]??null);
+     const total=counts.some(count=>count!==null)?counts.reduce((sum,count)=>sum+(count??0),0):null;
+     sheet.addRow([grade,letter,section.enrolled,...counts,total,total!==null&&section.enrolled?total/section.enrolled:null]);
+    }
+    const totals=latest.sections.flatMap(section=>days.map(day=>section.daily[day]).filter(count=>count!=null));
+    const enrolled=latest.sections.reduce((sum,section)=>sum+(section.enrolled??0),0);
+    const comparable=latest.sections.filter(section=>section.enrolled!=null);
+    const registeredWithEnrolment=comparable.reduce((sum,section)=>sum+days.reduce((subtotal,day)=>subtotal+(section.daily[day]??0),0),0);
+    const hasComparable=comparable.some(section=>days.some(day=>section.daily[day]!=null));
+    const dailyTotals=days.map(day=>{
+     const counts=latest.sections.map(section=>section.daily[day]).filter(count=>count!=null);
+     return counts.length?counts.reduce((sum,count)=>sum+count,0):null;
+    });
+    const grand=sheet.addRow(['Grand total',null,enrolled||null,...dailyTotals,
+     totals.length?totals.reduce((sum,count)=>sum+count,0):null,hasComparable&&enrolled?registeredWithEnrolment/enrolled:null]);
+    grand.font={bold:true};
+    await downloadWorkbook(workbook,'PPC-Student-Registrations-'+latest.today+'.xlsx');
+   }catch(error){message(error.message,true);}
+   finally{download.disabled=false;}
+  });
+  studentPanel.append(download);
   const filter=el('select');
   options(filter,[['','All classes'],...[...new Set(data.sections.map(row=>row.className.split(' ')[0]))].map(value=>[value,'Class '+value]),
    ...data.sections.map(row=>[row.className,'Section '+row.className])],classFilter);
