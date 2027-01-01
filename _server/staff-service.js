@@ -75,7 +75,7 @@ import {teacherConversation} from '../cbse-teacher-conversation.js';
 import {resolvedViewingData,resolvedAllocations,teacherIdentityIds} from '../cbse-view-data.js';
 import {createSharedView} from './shared-view.js';
 import {defaultViewSecret} from './view-default.js';
-import {validateContact,mapLink,serializePhones,staffStudentRoles} from '../cbse-contact-model.js';
+import {validateContact,mapLink,serializePhones,staffStudentRoles,dialNumber} from '../cbse-contact-model.js';
 import {encryptDisplayPIN,decryptDisplayPIN} from './pin-vault.js';
 import {emptyFaculty,validateFaculty} from '../cbse-faculty-model.js';
 import {validatePINRows} from '../cbse-pin-import.js';
@@ -1121,6 +1121,17 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   }
   const stored=await read(ppcPath);
   if(!actor.principal&&stored?.published===false)throw new AccessError('The PPC tracker has not been published.',403);
+  if(operation==='ppc-class-contact'){
+   const row=(stored||ppcDraft()).sections?.[input.className];
+   const section=row&&ppcView({sections:{[input.className]:row}},staff,{principal:true}).sections[0];
+   const teacher=section?.classTeachers.find(candidate=>candidate.id===input.staffId);
+   if(!teacher)throw new AccessError('Choose an assigned CT or Co-CT.',404);
+   for(const id of [teacher.id,...(staff[teacher.id].ppcAliases||[]).map(alias=>alias.id)]){
+    const phone=dialNumber((await read('cbse/mission/staffContacts/'+id))?.mobile);
+    if(phone)return {phone};
+   }
+   return {phone:''};
+  }
   if(operation==='ppc-directory')return {teachers:entries(staff).map(([id,p])=>({id,name:p.name}))};
   if(!actor.principal&&operation!=='ppc-board'&&!Object.hasOwn(staff,actor.id))throw new AccessError('An active teacher PIN is required.',403);
   const view=async value=>{
@@ -1184,7 +1195,11 @@ export function createStaffService({db,auth,restTransaction,uploadSignedSlip=upl
   if(action==='task-principal'||action==='task-read'){
    const admin=action==='task-principal',adminIdentity=admin?await principal(token):null;
    if(String(input.operation||'').startsWith('ppc-')){
-    if(!admin&&!['ppc-meta','ppc-directory','ppc-board'].includes(input.operation))throw new AccessError('Use your personal PIN to open PPC.',403);
+    if(!admin&&input.operation==='ppc-class-contact'){
+     const access=await sharedView('view-version',{accessOnly:true},session.viewerToken||'');
+     if(access?.error){const error=new AccessError(access.error,access.status);error.curtainRequired=access.curtainRequired;throw error;}
+    }
+    if(!admin&&!['ppc-meta','ppc-directory','ppc-board','ppc-class-contact'].includes(input.operation))throw new AccessError('Use your personal PIN to open PPC.',403);
     return ppcWorkspace(input,{principal:admin,id:'',ids:[]});
    }
    if(['pb1-samagam-preview','pb1-samagam-import'].includes(input.operation)){

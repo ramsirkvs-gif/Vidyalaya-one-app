@@ -14,7 +14,7 @@ const pinInput=()=>{
 };
 const labelled=(text,node)=>{const label=el('label',text);label.append(node);return label;};
 
-export async function openPpcTracker(host,{principal,request,button,message,back}){
+export async function openPpcTracker(host,{principal,request,button,message,withStaffViewing,back}){
  const link=el('a','Open PPC registration and quiz','button');
  Object.assign(link,{href:PPC_LINK,target:'_blank',rel:'noopener noreferrer'});
  const banner=el('section',undefined,'ppc-banner');
@@ -284,12 +284,34 @@ export async function openPpcTracker(host,{principal,request,button,message,back
    classCell.append(el('small',todayLabel+' · '+stats.todayPercent+' · To date · '+stats.cumulativePercent,'ppc-saved-state'));
    if(section.updatedAt)classCell.append(el('small','Updated '+dateTime.format(section.updatedAt)+' IST','ppc-saved-state'));
    const assigned=section.classTeachers||[];
-   const names=[
-    'CT · '+(assigned.find(person=>person.role==='CT')?.name||section.teacher||'Unassigned'),
-    'Co-CT · '+(assigned.filter(person=>person.role==='Co-CT').map(person=>person.name).join(', ')||'Unassigned')
-   ];
    const teacherCell=cell(row,'');
-   for(const name of names)teacherCell.append(el('div',name));
+   for(const role of ['CT','Co-CT']){
+    const teachers=assigned.filter(person=>person.role===role);
+    if(!teachers.length)teacherCell.append(el('div',role+' · '+(role==='CT'&&section.teacher||'Unassigned')));
+    for(const person of teachers){
+     const contact=el('div',role+' · '+person.name);
+     const call=button('Call '+role,async()=>{
+      call.disabled=true;
+      try{
+       const params={className:section.className,staffId:person.id};
+       const result=principal?await send('ppc-class-contact',params):await withStaffViewing(
+        ()=>request({action:'task-read',operation:'ppc-class-contact',...params}),
+        'View mobile number for '+person.name,'Show number');
+       if(!result)return;
+       if(!result.phone){call.replaceWith(el('small','No mobile number on file'));return;}
+       const link=el('a','Call '+role+' · '+result.phone,'button');
+       link.href='tel:'+result.phone;
+       link.setAttribute('aria-label','Call '+person.name+' at '+result.phone);
+       call.replaceWith(link);
+       link.focus();
+      }catch(error){message(error.message,true);}
+      finally{call.disabled=false;}
+     });
+     call.setAttribute('aria-label','Call '+role+' '+person.name);
+     contact.append(el('br'),call);
+     teacherCell.append(contact);
+    }
+   }
    if(!principal&&!assigned.length){
     classCell.append(el('small','CT assignment needed','ppc-saved-state'));
     cell(row,section.enrolled??'—');

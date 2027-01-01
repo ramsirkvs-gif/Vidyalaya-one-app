@@ -579,7 +579,12 @@ test('PPC links Ganga’s duplicate profiles to her existing PIN account',async(
  assert.equal(row.revision,2);
  assert.deepEqual(board.sections[0].classTeachers,[{id:'XII:ganga',name:'LAISHRAM GANGA DEVI',role:'Co-CT'}]);
  assert.equal(board.sections[0].daily['2026-12-31'],7);
+ data.cbse.mission.staffContacts={'support:ganga':{mobile:'+91 98765 43210'}};
+ const contact={operation:'ppc-class-contact',className:'XI A',staffId:row.id};
+ await assert.rejects(service('task-read',contact),/staff viewing password/i);
  const {viewerToken}=await service('view-login',{password:'synthetic-curtain'});
+ assert.deepEqual(await service('task-read',contact,'','ppc-contact',{viewerToken}),{phone:'+919876543210'});
+ await assert.rejects(service('task-read',{...contact,className:'XII A'},'','ppc-contact',{viewerToken}),/assigned CT or Co-CT/);
  const saved=await service('pin-submit',{operation:'task-manager',taskOperation:'ppc-staff-save',
   staffId:row.id,pin:'123',registration:'yes',revision:row.revision},'','ppc-ganga',{viewerToken});
  assert.equal(saved.teachers.find(person=>person.serial===13).registration,'yes');

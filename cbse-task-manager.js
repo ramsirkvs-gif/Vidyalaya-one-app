@@ -88,7 +88,7 @@ function openTask6(){
 }
 
 function openPpc(){
- return openPpcTracker(host,{principal,request,button,message,back:()=>principal?drawPrincipal():drawStaff()});
+ return openPpcTracker(host,{principal,request,button,message,withStaffViewing,back:()=>principal?drawPrincipal():drawStaff()});
 }
 
 function catalogue(parent){
