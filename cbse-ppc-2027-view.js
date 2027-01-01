@@ -177,7 +177,25 @@ export async function openPpcTracker(host,{principal,request,button,message,with
    cell(row,value);
   }
   teacherAnalysis.append(teacherFigures);
-  staffPanel.append(teacherAnalysis,el('h3','Teacher registration status'));
+  const downloadTeachers=button('Download latest teacher status (Excel)',async()=>{
+   downloadTeachers.disabled=true;
+   try{
+    const [latest,{ExcelJS}]=await Promise.all([readBoard(),loadExcel()]);
+    if(!downloadTeachers.isConnected)return;
+    const workbook=new ExcelJS.Workbook();
+    const sheet=workbook.addWorksheet('Teacher registration',{views:[{state:'frozen',ySplit:1}]});
+    sheet.columns=[{header:'S.N.',width:9},{header:'Staff name',width:36},
+     {header:'Designation',width:28},{header:'PPC registration',width:22}];
+    sheet.getRow(1).font={bold:true};
+    const labels=new Map(PPC_STATUS);
+    for(const teacher of latest.teachers)
+     sheet.addRow([teacher.serial,teacher.name,teacher.designation,labels.get(teacher.registration)||'No information']);
+    sheet.autoFilter={from:'A1',to:'D'+sheet.rowCount};
+    await downloadWorkbook(workbook,'PPC-Teacher-Registration-'+latest.today+'.xlsx');
+   }catch(error){message(error.message,true);}
+   finally{downloadTeachers.disabled=false;}
+  });
+  staffPanel.append(teacherAnalysis,downloadTeachers,el('h3','Teacher registration status'));
   const staffTable=el('table'),staffHead=staffTable.createTHead(),staffBody=staffTable.createTBody();
   head(staffHead,['S.N.','Teacher','PPC registration']);
   for(const teacher of data.teachers){
