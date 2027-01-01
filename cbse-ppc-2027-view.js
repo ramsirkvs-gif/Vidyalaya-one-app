@@ -84,6 +84,22 @@ export async function openPpcTracker(host,{principal,request,button,message,with
     finally{check.disabled=false;}
    });
    content.append(check,report);
+   if(data.januaryReconciliation){
+    const {applied,review}=data.januaryReconciliation;
+    content.append(el('p','1 January Drive comparison · '+applied.length+' sections updated.'+
+     (review.length?' Review required for '+review.join(', ')+'.':'')));
+   }else{
+    const reconcile=button('Apply 5 higher Drive sheet totals',async()=>{
+     if(!window.confirm('Apply missing registrations for VI C, VIII B, IX C, XI E and XII D? This adds up to 46 registrations. Sections with changed figures will be skipped.'))return;
+     reconcile.disabled=true;
+     try{
+      draw(await send('ppc-reconcile-january'));
+      message('Drive sheet comparison applied. Check the section results.');
+     }catch(error){message(error.message,true);}
+     finally{reconcile.disabled=false;}
+    });
+    content.append(reconcile);
+   }
    if(data.decemberSnapshot){
     const {skippedTeachers,skippedSections}=data.decemberSnapshot;
     content.append(el('p','31 December PPC figures imported.'+

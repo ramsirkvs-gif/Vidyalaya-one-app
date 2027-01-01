@@ -69,7 +69,7 @@ export function ppcView(store,staff,actor){
   const registration=saved.registration||(confirmed||person.serial===13?'yes':'unknown');
   return {...person,registration,quiz:saved.quiz||'unknown',revision:saved.revision||0,updatedAt:saved.updatedAt||null};
  });
- return {published:!!store.published,sections,teachers,decemberSnapshot:store.decemberSnapshot||null};
+ return {published:!!store.published,sections,teachers,decemberSnapshot:store.decemberSnapshot||null,januaryReconciliation:store.januaryReconciliation||null};
 }
 
 // PPC figures supplied on 31 December. Later date cells were blank or placeholder zeros.
@@ -123,8 +123,40 @@ function applyDecemberSnapshot(store,staff,now){
  return store;
 }
 
+const januaryReconciliation={
+ 'VI C':{before:0,add:{'2026-12-29':3,'2026-12-30':2}},
+ 'VIII B':{before:23,add:{'2027-01-01':13}},
+ 'IX C':{before:0,add:{'2026-12-31':4}},
+ 'XI E':{before:0,add:{'2026-12-31':1}},
+ 'XII D':{before:0,add:{'2026-12-28':7,'2026-12-29':8,'2026-12-30':8}}
+};
+
+function reconcileJanuary(store,now){
+ if(store.januaryReconciliation)return store;
+ const applied=[],review=[];
+ for(const [className,{before,add}] of Object.entries(januaryReconciliation)){
+  const row=store.sections?.[className];
+  const daily=row?.daily||{};
+  const previous=Object.entries(daily).filter(([day])=>day<='2027-01-01').reduce((sum,[,count])=>sum+count,0);
+  const merged={...daily,...add};
+  const total=Object.values(merged).reduce((sum,count)=>sum+count,0);
+  if(!row||previous!==before||Object.keys(add).some(day=>Object.hasOwn(daily,day))||total>sectionEnrolment[className]){
+   review.push(className);
+   continue;
+  }
+  Object.assign(row,{daily:merged,revision:(row.revision||0)+1,updatedAt:now});
+  applied.push(className);
+ }
+ store.januaryReconciliation={applied,review,updatedAt:now};
+ return store;
+}
+
 export function updatePpc(current,input,staff,actor,now){
  const store=structuredClone(current||ppcDraft());
+ if(input.operation==='ppc-reconcile-january'){
+  if(!actor.principal)throw Error('Principal access required.');
+  return reconcileJanuary(store,now);
+ }
  if(input.operation==='ppc-import-december-snapshot'){
   if(!actor.principal)throw Error('Principal access required.');
   return applyDecemberSnapshot(store,staff,now);
