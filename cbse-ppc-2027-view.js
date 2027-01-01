@@ -85,7 +85,7 @@ export async function openPpcTracker(host,{principal,request,button,message,with
    });
    content.append(check,report);
    if(data.januaryReconciliation){
-    const {applied,review}=data.januaryReconciliation;
+    const {applied=[],review=[]}=data.januaryReconciliation;
     content.append(el('p','1 January Drive comparison · '+applied.length+' sections updated.'+
      (review.length?' Review required for '+review.join(', ')+'.':'')));
    }else{
