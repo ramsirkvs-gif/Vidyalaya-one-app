@@ -17,6 +17,10 @@ const labelled=(text,node)=>{const label=el('label',text);label.append(node);ret
 export async function openPpcTracker(host,{principal,request,button,message,withStaffViewing,loadExcel,downloadWorkbook,back}){
  const link=el('a','Open PPC registration and quiz','button');
  Object.assign(link,{href:PPC_LINK,target:'_blank',rel:'noopener noreferrer'});
+ link.classList.add('ppc-registration-link');
+ const campaignImage=el('img');
+ Object.assign(campaignImage,{src:'ppc-2027-share.png',alt:'',width:60,height:60});
+ link.prepend(campaignImage);
  const banner=el('section',undefined,'ppc-banner');
  const intro=el('div'),teacherSummary=el('p');
  teacherSummary.setAttribute('role','status');
